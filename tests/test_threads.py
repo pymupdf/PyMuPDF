@@ -2,6 +2,7 @@ import os
 import random
 import queue
 import threading
+import time
 
 import pymupdf
 
@@ -136,6 +137,70 @@ def test_threads_stress():
     
     for _ in range(len(threads)):
         quit_thread()
+    
+    # Ignore any warnings, which can occur for some pages in the documents.
+    wt = pymupdf.TOOLS.mupdf_warnings()
+
+
+def test_threaded_performance():
+    
+    print()
+    if os.environ.get('PYODIDE_ROOT'):
+        print('test_threads_stress(): not running on Pyodide - cannot create threads.')
+        return
+    paths = [
+            os.path.normpath(f'{__file__}/../../tests/resources/test_3594.pdf'),
+            os.path.normpath(f'{__file__}/../../tests/resources/test_3789.pdf'),
+            os.path.normpath(f'{__file__}/../../tests/resources/test_3705.pdf'),
+            os.path.normpath(f'{__file__}/../../tests/resources/test_3806.pdf'),
+            os.path.normpath(f'{__file__}/../../tests/resources/test_2871.pdf'),
+            os.path.normpath(f'{__file__}/../../tests/resources/test_4147.pdf'),
+            os.path.normpath(f'{__file__}/../../tests/resources/test_3725.pdf'),
+            os.path.normpath(f'{__file__}/../../tests/resources/test_4026.pdf'),
+            os.path.normpath(f'{__file__}/../../tests/resources/test_2904.pdf'),
+            ]
+    
+    def threadfn():
+        while 1:
+            path = queue_to_threads.get()
+            log(f'Processing: {path}')
+            t = time.time()
+            if path is None:
+                break
+            document = pymupdf.open(path)
+            for page in document:
+                for _ in range(10):
+                    text = page.get_text('text')
+            t = time.time() - t
+            log(f'Finished processing {t=}: {path}')
+        
+    queue_to_threads = queue.Queue()
+    
+    def start_thread():
+        thread = threading.Thread(target=threadfn, args=(queue_to_threads, queue_from_threads), daemon=1)
+        threads.append(thread)
+        thread.start()
+    
+    threads = list()
+    
+    for i in range(10):
+        thread = threading.Thread(target=threadfn, daemon=1)
+        threads.append(thread)
+        thread.start()
+    
+    t = time.time()
+    
+    for path in paths:
+        queue_to_threads.put(path)
+    
+    for _ in threads:
+        queue_to_threads.put(None)
+    for thread in threads:
+        thread.join()
+    
+    t = time.time() - t
+    
+    print(f'test_threaded_performance(): {t}')
     
     # Ignore any warnings, which can occur for some pages in the documents.
     wt = pymupdf.TOOLS.mupdf_warnings()
