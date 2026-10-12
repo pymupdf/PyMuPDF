@@ -145,6 +145,14 @@ The `TableFinder` class is returned by :meth:`Page.find_tables` and has related 
 
       :type: :ref:`Page`
 
+   .. method:: __len__()
+
+      The number of tables found. Same as ``len(tables)``.
+
+   .. method:: __iter__()
+
+      Iterate over the :class:`Table` objects, same as iterating over :attr:`tables`.
+
 
 .. class:: Table
 
