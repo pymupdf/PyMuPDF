@@ -2,6 +2,13 @@ Change Log
 ==========
 
 
+**Changes in next version**
+
+Other:
+
+* Added `__len__` and `__iter__` to `TableFinder`. A `TableFinder` with no tables is now falsy.
+
+
 **Changes in version 2.3** (2026-12-18)
 
 New features:
