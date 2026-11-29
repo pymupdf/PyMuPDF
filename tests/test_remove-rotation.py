@@ -4,6 +4,7 @@ import sys
 import textwrap
 import time
 
+import pipcl
 import pymupdf
 
 import gentle_compare
@@ -175,7 +176,7 @@ def _test_4394_internal(angle, cropped):
         with pymupdf.open(stream=doc.tobytes(), filetype="pdf") as saved:
             after = saved[0].get_pixmap(colorspace=pymupdf.csGRAY)
             path = os.path.normpath(f'{__file__}/../../tests/test_4394_out_{angle}_{cropped}.pdf')
-            path = os.path.relpath(path)
+            path = pipcl.relpath(path)
             ret = {
                 "rotation": angle,
                 "cropped": cropped,
