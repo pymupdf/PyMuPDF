@@ -153,7 +153,7 @@ def test_5059():
         page.remove_rotation()
         pix_rot0 = page.get_pixmap(colorspace=pymupdf.csGRAY)
         
-        path = os.path.relpath(os.path.normpath(f'{__file__}/../../tests/test_5059'))
+        path = pipcl.relpath(os.path.normpath(f'{__file__}/../../tests/test_5059'))
         pix_orig.save(f'{path}_orig.png')
         pix_rot0.save(f'{path}_rot0.png')
         pix_diff = gentle_compare.pixmaps_diff(pix_orig, pix_rot0)
