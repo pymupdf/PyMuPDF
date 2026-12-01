@@ -282,8 +282,6 @@ For a list of changes, please see file `CHANGES.md <https://github.com/pymupdf/p
 
 .. [#f1] `LlamaIndex documentation <https://docs.llamaindex.ai/en/stable/>`_
 
-.. [#f2] When using PyMuPDF Office, supported office documents are converted internally into a PDF-like format. Therefore, they **will have fixed page dimensions** and be no longer "reflowable". Consequently, the page width and page height specifications will be ignored as well in these cases.
-
 
 
 
