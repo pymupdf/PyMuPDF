@@ -2165,7 +2165,7 @@ For details on **embedded files** refer to Appendix 3.
         :returns: `None`. An exception is raised if not successful.
 
 
-    .. method:: update_stream(xref, stream, new=False, compress=True)
+    .. method:: update_stream(xref, stream, new=True, compress=True)
 
         * New in v.1.16.8
         * Changed in v1.19.2: added parameter "compress"
