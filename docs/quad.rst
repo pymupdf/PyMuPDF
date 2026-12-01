@@ -43,10 +43,13 @@ Quads can **be obtained** as results of text search methods (:meth:`Page.search_
    .. method:: __init__(self)
 
    .. method:: __init__(self, ul, ur, ll, lr)
+      :no-index:
 
    .. method:: __init__(self, quad)
+      :no-index:
 
    .. method:: __init__(self, sequence)
+      :no-index:
 
       Overloaded constructors: "ul", "ur", "ll", "lr" stand for :data:`point_like` objects (the four corners), "sequence" is a Python sequence with four :data:`point_like` objects.
 

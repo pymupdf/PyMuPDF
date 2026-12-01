@@ -30,7 +30,7 @@ A display list is populated with objects from a page, usually by executing :meth
 
 .. class:: DisplayList
 
-   .. method:: __init__(self, mediabox)
+   .. method:: __init__(self, mediabox, /)
 
       Create a new display list.
 
@@ -83,7 +83,7 @@ A display list is populated with objects from a page, usually by executing :meth
 
       :arg int flags: control which information is parsed into a text page. Default value in PyMuPDF is `3 = TEXT_PRESERVE_LIGATURES | TEXT_PRESERVE_WHITESPACE`, i.e. :data:`ligatures` are **passed through**, white spaces are **passed through** (not translated to spaces), and images are **not included**. See :ref:`TextPreserve`.
 
-      :rtype: :ref:`TextPage`
+      :rtype: :ref:`pymupdf.mupdf.FzStextPage`
       :returns: text page of the display list.
 
    .. attribute:: rect
