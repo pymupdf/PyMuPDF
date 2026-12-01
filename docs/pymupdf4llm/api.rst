@@ -32,10 +32,12 @@ The PyMuPDF4LLM API
     The version of the library as a string.
 
 .. method:: to_markdown(doc: pymupdf.Document | str, *)
+    :no-index:
 
     See :meth:`Document.to_markdown` for further details.
 
 .. method:: to_json(doc: pymupdf.Document | str,  *)
+    :no-index:
 
     See :meth:`Document.to_json` for further details.
 
@@ -44,6 +46,7 @@ The PyMuPDF4LLM API
     See :meth:`Document.to_text` for further details.
 
 .. method:: use_layout(yes: bool)
+    :no-index:
 
     See :meth:`use_layout` for further details.
 

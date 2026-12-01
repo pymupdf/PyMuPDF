@@ -172,12 +172,12 @@ There is no need to ever directly construct an :ref:`Xml` object: after creating
 
        :arg align: either one of the :ref:`TextAlign` or the `text-align <https://developer.mozilla.org/en-US/docs/Web/CSS/text-align>`_ values.
 
-    .. method:: set_attribute(key, value=None)
+    .. method:: set_attribute(key, value)
 
        Set an arbitrary key to some value (which may be empty).
 
        :arg str key: the name of the attribute.
-       :arg str value: the (optional) value of the attribute.
+       :arg str value: the value of the attribute.
 
     .. method:: get_attributes()
 

@@ -89,16 +89,22 @@ The following remarks are also valid for :ref:`IRect` objects:
    .. method:: __init__(self)
 
    .. method:: __init__(self, x0, y0, x1, y1)
+      :no-index:
 
    .. method:: __init__(self, top_left, bottom_right)
+      :no-index:
 
    .. method:: __init__(self, top_left, x1, y1)
+      :no-index:
 
    .. method:: __init__(self, x0, y0, bottom_right)
+      :no-index:
 
    .. method:: __init__(self, rect)
+      :no-index:
 
    .. method:: __init__(self, sequence)
+      :no-index:
 
       Overloaded constructors: *top_left*, *bottom_right* stand for :data:`point_like` objects, "sequence" is a Python sequence type of 4 numbers (see :ref:`SequenceTypes`), "rect" means another :data:`rect_like`, while the other parameters mean coordinates.
 

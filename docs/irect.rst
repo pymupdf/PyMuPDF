@@ -42,10 +42,13 @@ IRect is a rectangular bounding box, very similar to :ref:`Rect`, except that al
    .. method:: __init__(self)
 
    .. method:: __init__(self, x0, y0, x1, y1)
+      :no-index:
 
    .. method:: __init__(self, irect)
+      :no-index:
 
    .. method:: __init__(self, sequence)
+      :no-index:
 
       Overloaded constructors. Also see examples below and those for the :ref:`Rect` class.
 

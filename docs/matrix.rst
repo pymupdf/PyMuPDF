@@ -45,16 +45,22 @@ Please note:
    .. method:: __init__(self)
 
    .. method:: __init__(self, zoom-x, zoom-y)
+      :no-index:
 
    .. method:: __init__(self, shear-x, shear-y, 1)
+      :no-index:
 
    .. method:: __init__(self, a, b, c, d, e, f)
+      :no-index:
 
    .. method:: __init__(self, matrix)
+      :no-index:
 
    .. method:: __init__(self, degree)
+      :no-index:
 
    .. method:: __init__(self, sequence)
+      :no-index:
 
       Overloaded constructors.
 

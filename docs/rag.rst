@@ -51,8 +51,10 @@ You can convert multiple documents in a batch by iterating over them and applyin
 
 .. code-block:: python
 
+    from pathlib import Path
+
     from pymupdf import convert_batch
-    
+
     inputs = ["report.pdf", "invoice.pdf", "manual.pdf"]
     results = convert_batch(
         inputs,
@@ -62,7 +64,7 @@ You can convert multiple documents in a batch by iterating over them and applyin
     )
     for r in results:
         status = "OK" if r.success else f"FAILED: {r.error}"
-        print(f"{r.input.name}: {status}")
+        print(f"{Path(r.input).name}: {status}")
 
 
 Integration with :title:`LangChain`
