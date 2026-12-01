@@ -1063,7 +1063,11 @@ def test_5218():
             doc.update_stream(c, body.encode())
             doc.xref_set_key(page.xref, 'Contents', f'{c} 0 R')
             
-            for b in page.get_textpage(flags=0).this:
+            # Note that mupdf.FzStextBlock and fz_stext_block are POD without
+            # ref counting, so we need to keep the enclosing pymupdf.TextPage
+            # alive while we are iterating.
+            tp = page.get_textpage(flags=0)
+            for b in tp.this:
                 if b.m_internal.type == 0:
                     for l in b:
                         for ch in l:
