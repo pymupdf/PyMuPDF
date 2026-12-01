@@ -262,11 +262,11 @@
             <td class="yes">
                 <br/>
                 <small>See:
-                    <a style="color:black;" href="page.html#Page.insert_htmlbox">Page.insert_htmlbox</a>
+                    <a style="color:black;" href="classes/page.html#Page.insert_htmlbox">Page.insert_htmlbox</a>
                     <br/>or:<br/>
-                    <a style="color:black;" href="page.html#Page.insert_textbox ">Page.insert_textbox</a>
+                    <a style="color:black;" href="classes/page.html#Page.insert_textbox">Page.insert_textbox</a>
                     <br/>or:<br/>
-                    <a style="color:black;" href="textwriter.html">TextWriter</a>
+                    <a style="color:black;" href="classes/textwriter.html">TextWriter</a>
                 <small>
             </td>
             <td class="no"></td>

@@ -9,7 +9,7 @@ Contains a number of functions and classes for the experienced user. To be used 
    :maxdepth: 1
 
    functions
-   device
+   classes/device-wrapper
    coop_low
 
 .. include:: footer.rst

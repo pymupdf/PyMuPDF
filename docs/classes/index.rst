@@ -1,0 +1,49 @@
+.. include:: ../header.rst
+
+.. raw:: html
+
+    <script>
+        document.getElementById("headerSearchWidget").action = '../search.html';
+    </script>
+
+============
+Classes
+============
+
+.. toctree::
+   :maxdepth: 2
+
+   annot.rst
+   archive-class.rst
+   batch-result.rst
+   chunk-metadata.rst
+   chunk.rst
+   chunked-document.rst
+   colorspace.rst
+   device-wrapper.rst
+   displaylist.rst
+   document.rst
+   document-writer-class.rst
+   font.rst
+   form-fields.rst
+   identity.rst
+   irect.rst
+   link.rst
+   linkdest.rst
+   matrix.rst
+   outline.rst
+   page.rst
+   pixmap.rst
+   point.rst
+   quad.rst
+   rect.rst
+   shape.rst
+   story-class.rst
+   textpage.rst
+   textwriter.rst
+   tools.rst
+   widget.rst
+   xml-class.rst
+
+
+.. include:: ../footer.rst

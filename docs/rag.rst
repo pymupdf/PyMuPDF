@@ -116,9 +116,9 @@ Basic queries with chunked documents can be made as follows:
     **API reference**
 
     - :meth:`Document.to_chunks`
-    - :doc:`chunked-document`
-    - :doc:`chunk`
-    - :doc:`chunk-metadata`
+    - :doc:`classes/chunked-document`
+    - :doc:`classes/chunk`
+    - :doc:`classes/chunk-metadata`
     
     
 

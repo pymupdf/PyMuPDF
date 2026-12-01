@@ -9,7 +9,7 @@ Resources
 --------------------
 
 
-For **Office** file support `try PyMuPDF Office <pymupdf-office>`.
+For **Office** file support :doc:`try PyMuPDF Office <pymupdf-office/index>`.
 
 
 |
