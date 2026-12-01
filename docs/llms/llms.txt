@@ -39,28 +39,28 @@ PyMuPDF is hosted on [GitHub](https://github.com/pymupdf/PyMuPDF) and registered
 
 ## API Reference
 
-- [Document](https://pymupdf.readthedocs.io/en/latest/document.html): Core class for opening and manipulating documents
-- [Page](https://pymupdf.readthedocs.io/en/latest/page.html): Represents a single document page
-- [Pixmap](https://pymupdf.readthedocs.io/en/latest/pixmap.html): Raster image representation
-- [Annot](https://pymupdf.readthedocs.io/en/latest/annot.html): PDF annotation class
-- [Rect / IRect](https://pymupdf.readthedocs.io/en/latest/rect.html): Rectangle geometry
-- [Point](https://pymupdf.readthedocs.io/en/latest/point.html): Point geometry
-- [Matrix](https://pymupdf.readthedocs.io/en/latest/matrix.html): Transformation matrix
-- [Font](https://pymupdf.readthedocs.io/en/latest/font.html): Font handling
-- [TextPage](https://pymupdf.readthedocs.io/en/latest/textpage.html): Low-level text extraction
-- [TextWriter](https://pymupdf.readthedocs.io/en/latest/textwriter.html): Write text to pages
-- [Shape](https://pymupdf.readthedocs.io/en/latest/shape.html): Draw shapes on pages
-- [Story](https://pymupdf.readthedocs.io/en/latest/story-class.html): HTML-based document generation
-- [Widget](https://pymupdf.readthedocs.io/en/latest/widget.html): PDF form fields
-- [Archive](https://pymupdf.readthedocs.io/en/latest/archive-class.html): Access to archive files (zip, tar, etc.)
-- [DisplayList](https://pymupdf.readthedocs.io/en/latest/displaylist.html): Cached page rendering
-- [DocumentWriter](https://pymupdf.readthedocs.io/en/latest/document-writer-class.html): Output document writer
-- [Colorspace](https://pymupdf.readthedocs.io/en/latest/colorspace.html): Color space definitions
-- [Outline](https://pymupdf.readthedocs.io/en/latest/outline.html): Table of contents / bookmarks
-- [Link / linkDest](https://pymupdf.readthedocs.io/en/latest/link.html): Hyperlinks and link destinations
-- [Quad](https://pymupdf.readthedocs.io/en/latest/quad.html): Quadrilateral geometry
-- [Tools](https://pymupdf.readthedocs.io/en/latest/tools.html): Global configuration and utility functions
-- [Xml](https://pymupdf.readthedocs.io/en/latest/xml-class.html): XML node for Story content
+- [Document](https://pymupdf.readthedocs.io/en/latest/classes/document.html): Core class for opening and manipulating documents
+- [Page](https://pymupdf.readthedocs.io/en/latest/classes/page.html): Represents a single document page
+- [Pixmap](https://pymupdf.readthedocs.io/en/latest/classes/pixmap.html): Raster image representation
+- [Annot](https://pymupdf.readthedocs.io/en/latest/classes/annot.html): PDF annotation class
+- [Rect / IRect](https://pymupdf.readthedocs.io/en/latest/classes/rect.html): Rectangle geometry
+- [Point](https://pymupdf.readthedocs.io/en/latest/classes/point.html): Point geometry
+- [Matrix](https://pymupdf.readthedocs.io/en/latest/classes/matrix.html): Transformation matrix
+- [Font](https://pymupdf.readthedocs.io/en/latest/classes/font.html): Font handling
+- [TextPage](https://pymupdf.readthedocs.io/en/latest/classes/textpage.html): Low-level text extraction
+- [TextWriter](https://pymupdf.readthedocs.io/en/latest/classes/textwriter.html): Write text to pages
+- [Shape](https://pymupdf.readthedocs.io/en/latest/classes/shape.html): Draw shapes on pages
+- [Story](https://pymupdf.readthedocs.io/en/latest/classes/story-class.html): HTML-based document generation
+- [Widget](https://pymupdf.readthedocs.io/en/latest/classes/widget.html): PDF form fields
+- [Archive](https://pymupdf.readthedocs.io/en/latest/classes/archive-class.html): Access to archive files (zip, tar, etc.)
+- [DisplayList](https://pymupdf.readthedocs.io/en/latest/classes/displaylist.html): Cached page rendering
+- [DocumentWriter](https://pymupdf.readthedocs.io/en/latest/classes/document-writer-class.html): Output document writer
+- [Colorspace](https://pymupdf.readthedocs.io/en/latest/classes/colorspace.html): Color space definitions
+- [Outline](https://pymupdf.readthedocs.io/en/latest/classes/outline.html): Table of contents / bookmarks
+- [Link / linkDest](https://pymupdf.readthedocs.io/en/latest/classes/link.html): Hyperlinks and link destinations
+- [Quad](https://pymupdf.readthedocs.io/en/latest/classes/quad.html): Quadrilateral geometry
+- [Tools](https://pymupdf.readthedocs.io/en/latest/classes/tools.html): Global configuration and utility functions
+- [Xml](https://pymupdf.readthedocs.io/en/latest/classes/xml-class.html): XML node for Story content
 - [Functions](https://pymupdf.readthedocs.io/en/latest/functions.html): Standalone utility functions
 - [Constants and Enumerations](https://pymupdf.readthedocs.io/en/latest/vars.html): All named constants
 - [Operator Algebra](https://pymupdf.readthedocs.io/en/latest/algebra.html): Geometry object operations

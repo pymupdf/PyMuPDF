@@ -129,7 +129,7 @@ Yet others are handy, general-purpose utilities.
         state can be reused across documents.
     :type persistent: bool
 
-    :returns: A list of :doc:`batch-result` instances for non-streaming mode, or
+    :returns: A list of :doc:`classes/batch-result` instances for non-streaming mode, or
         a generator yielding those results as they complete when ``streaming`` is
         enabled.
     :rtype: list or iterator
