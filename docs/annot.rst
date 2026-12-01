@@ -283,7 +283,7 @@ There is a parent-child relationship between an annotation and its page. If the 
         * Otherwise, only the following :ref:`AnnotationTypes` can be rotated: 'Square', 'Circle', 'Caret', 'Text', 'FileAttachment', 'Ink', 'Line', 'Polyline', 'Polygon', and 'Stamp'. For all others the method is a no-op.
 
 
-   .. method:: set_border(border=None, width=None, style=None, dashes=None, clouds=None)
+   .. method:: set_border(border=None, width=-1, style=None, dashes=None, clouds=-1)
 
       * Changed in version 1.16.9: Allow specification without using a dictionary. The direct parameters are used if *border* is not a dictionary.
 

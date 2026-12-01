@@ -141,13 +141,13 @@ Using this object entails three steps:
    .. note:: Use these methods as often as is required -- there is no technical limit (except memory constraints of your system). You can also mix :meth:`append` and text boxes and have multiple of both. Text positioning is exclusively controlled by the insertion point. Therefore there is no need to adhere to any order. *(Changed in v1.18.0:)* Raise an exception for an unsupported font -- checked via :attr:`Font.is_writable`.
 
 
-   .. method:: write_text(page, color=None, opacity=None, overlay=True, morph=None, matrix=None, render_mode=0, oc=0)
+   .. method:: write_text(page, color=None, opacity=-1, overlay=True, morph=None, matrix=None, render_mode=0, oc=0)
 
       Write the TextWriter text to a page, which is the only mandatory parameter. The other parameters can be used to temporarily override the values used when the TextWriter was created.
 
       :arg page: write to this :ref:`Page`.
       :arg sequ color: override the value of the TextWriter for this output.
-      :arg float opacity: override the value of the TextWriter for this output.
+      :arg float opacity: override the value of the TextWriter for this output. The default ``-1`` (or ``None``) keeps the TextWriter's own :attr:`opacity`.
       :arg bool overlay: put in foreground (default) or background.
       :arg sequ morph: modify the text appearance by applying a matrix to it. If provided, this must be a sequence *(fixpoint, matrix)* with a point-like *fixpoint* and a matrix-like *matrix*. A typical example is rotating the text around *fixpoint*.
       :arg matrix_like matrix: a matrix to apply to the text directly (without a fixpoint), as an alternative to *morph*. Only one of *matrix* and *morph* may be given.
