@@ -73,28 +73,30 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
 
 .. class:: Pixmap
 
-   .. method:: __init__(self, colorspace, irect, alpha=False)
+   .. method:: __init__(self, colorspace, irect, alpha=0, /)
 
       **New empty pixmap:** Create an empty pixmap of size and origin given by the rectangle. So, *irect.top_left* designates the top left corner of the pixmap, and its width and height are *irect.width* resp. *irect.height*. Note that the image area is **not initialized** and will contain crap data -- use eg. :meth:`clear_with` or :meth:`set_rect` to be sure.
 
       :arg colorspace: colorspace.
       :type colorspace: :ref:`Colorspace`
 
-      :arg irect_like irect: The pixmap's position and dimension.
+      :arg irect: The pixmap's position and dimension, given as an :ref:`IRect`, a :ref:`Rect` or a tuple of 4 numbers. A list is not accepted.
 
-      :arg bool alpha: Specifies whether transparency bytes should be included. Default is ``False``.
+      :arg int alpha: Specifies whether transparency bytes should be included. Default is ``0``.
 
-   .. method:: __init__(self, colorspace, source)
+   .. method:: __init__(self, colorspace, source, /)
+      :no-index:
 
       **Copy and set colorspace:** Copy *source* pixmap converting colorspace. Any colorspace combination is possible, but source colorspace must not be ``None``.
 
-      :arg colorspace: desired **target** colorspace. This **may also be** ``None``. In this case, a "masking" pixmap is created: its :attr:`Pixmap.samples` will consist of the source's alpha bytes only.
+      :arg colorspace: desired **target** colorspace. This **may also be** ``None``. In this case, a "masking" pixmap is created: its :attr:`Pixmap.samples` will consist of the source's alpha bytes only. The source must then have an alpha channel, otherwise a ``RuntimeError`` is raised.
       :type colorspace: :ref:`Colorspace`
 
       :arg source: the source pixmap.
       :type source: :ref:`Pixmap`.
 
-   .. method:: __init__(self, source, mask)
+   .. method:: __init__(self, source, mask, /)
+      :no-index:
 
       * New in v1.18.18
 
@@ -103,10 +105,11 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
       :arg source: pixmap without alpha channel.
       :type source: :ref:`Pixmap`.
 
-      :arg mask: a mask pixmap. Must be a graysale pixmap.
+      :arg mask: a mask pixmap. Must be a grayscale pixmap.
       :type mask: :ref:`Pixmap`.
 
-   .. method:: __init__(self, source, width, height, [clip])
+   .. method:: __init__(self, source, width, height, [clip], /)
+      :no-index:
 
       **Copy and scale:** Copy *source* pixmap, scaling new width and height values -- the image will appear stretched or shrunk accordingly. Supports partial copying. The source colorspace may be ``None``.
 
@@ -121,7 +124,8 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
 
       .. note:: If width or height do not *represent* integers (i.e. `value.is_integer() != True`), then the resulting pixmap **will have an alpha channel**.
 
-   .. method:: __init__(self, source, alpha=1)
+   .. method:: __init__(self, source, alpha=1, /)
+      :no-index:
 
       **Copy and add or drop alpha:** Copy *source* and add or drop its alpha channel. Identical copy if *alpha* equals *source.alpha*. If an alpha channel is added, its values will be set to 255.
 
@@ -138,22 +142,25 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
          >>> bm = wx.Bitmap.FromBufferAndAlpha(pix.width, pix.height, pixcolors.samples, pixalpha.samples)
 
 
-   .. method:: __init__(self, filename)
+   .. method:: __init__(self, filename, /)
+      :no-index:
 
       **From a file:** Create a pixmap from *filename*. All properties are inferred from the input. The origin of the resulting pixmap is *(0, 0)*.
 
-      :arg str filename: Path of the image file.
+      :arg str,pathlib.Path,file filename: Path of the image file, given as a string or a ``pathlib.Path``. An open file object is also accepted: the image is then read from the file named by its ``name`` attribute.
 
-   .. method:: __init__(self, stream)
+   .. method:: __init__(self, stream, /)
+      :no-index:
 
       **From memory:** Create a pixmap from a memory area. All properties are inferred from the input. The origin of the resulting pixmap is *(0, 0)*.
 
-      :arg bytes,bytearray,BytesIO stream: Data containing a complete, valid image. Could have been created by e.g. *stream = bytearray(open('image.file', 'rb').read())*. Type *bytes* is supported in **Python 3 only**, because *bytes == str* in Python 2 and the method will interpret the stream as a filename.
+      :arg bytes,bytearray,BytesIO stream: Data containing a complete, valid image. Could have been created by e.g. *stream = bytearray(open('image.file', 'rb').read())*.
 
          *Changed in version 1.14.13:* *io.BytesIO* is now also supported.
 
 
-   .. method:: __init__(self, colorspace, width, height, samples, alpha)
+   .. method:: __init__(self, colorspace, width, height, samples, alpha, /)
+      :no-index:
 
       **From plain pixels:** Create a pixmap from *samples*. Each pixel must be represented by a number of bytes as controlled by the *colorspace* and *alpha* parameters. The origin of the resulting pixmap is *(0, 0)*. This method is useful when raw image data are provided by some other program -- see :ref:`FAQ`.
 
@@ -164,9 +171,9 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
 
       :arg int height: image height
 
-      :arg bytes,bytearray,BytesIO samples:  an area containing all pixels of the image. Must include alpha values if specified.
+      :arg bytes,bytearray samples:  an area containing all pixels of the image. Must include alpha values if specified.
 
-         *Changed in version 1.14.13:* (1) *io.BytesIO* can now also be used. (2) Data are now **copied** to the pixmap, so may safely be deleted or become unavailable.
+         *Changed in version 1.14.13:* Data are now **copied** to the pixmap, so may safely be deleted or become unavailable.
 
       :arg bool alpha: whether a transparency channel is included.
 
@@ -176,22 +183,23 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
          2. Starting with version 1.14.13, the samples data are **copied** to the pixmap.
 
 
-   .. method:: __init__(self, doc, xref)
+   .. method:: __init__(self, doc, xref, /)
+      :no-index:
 
-      **From a PDF image:** Create a pixmap from an image **contained in PDF** *doc* identified by its :data:`xref`. All pimap properties are set by the image. Have a look at `extract-from-pages.py <https://github.com/pymupdf/PyMuPDF-Utilities/blob/master/examples/extract-images/extract-from-pages.py>`_ and `extract-from-xref.py <https://github.com/pymupdf/PyMuPDF-Utilities/blob/master/examples/extract-images/extract-from-xref.py>`_ to see how this can be used to recover all of a PDF's images.
+      **From a PDF image:** Create a pixmap from an image **contained in PDF** *doc* identified by its :data:`xref`. All pixmap properties are set by the image. Have a look at `extract-from-pages.py <https://github.com/pymupdf/PyMuPDF-Utilities/blob/master/examples/extract-images/extract-from-pages.py>`_ and `extract-from-xref.py <https://github.com/pymupdf/PyMuPDF-Utilities/blob/master/examples/extract-images/extract-from-xref.py>`_ to see how this can be used to recover all of a PDF's images.
 
       :arg doc: an opened |PDF| document.
       :type doc: :ref:`Document`
 
       :arg int xref: the :data:`xref` of an image object. For example, you can make a list of images used on a particular page with :meth:`Document.get_page_images`, which also shows the :data:`xref` numbers of each image.
 
-   .. method:: clear_with([value [, irect]])
+   .. method:: clear_with(value=None, bbox=None)
 
       Initialize the samples area.
 
       :arg int value: if specified, values from 0 to 255 are valid. Each color byte of each pixel will be set to this value, while alpha will be set to 255 (non-transparent) if present. If omitted, then all bytes (including any alpha) are cleared to *0x00*.
 
-      :arg irect_like irect: the area to be cleared. Omit to clear the whole pixmap. Can only be specified, if *value* is also specified.
+      :arg irect_like bbox: the area to be cleared. Omit to clear the whole pixmap. Can only be specified, if *value* is also specified.
 
    .. method:: tint_with(black, white)
 
@@ -217,6 +225,8 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
 
    .. method:: flip_rotate(mode)
 
+      * New in v2.0
+
       Rotate the pixmap by a multiple of 90 degrees or flip it horizontally or vertically.
 
       :arg int mode: ``mode`` is an integer to specify the desired action. Also see :ref:`PixmapTransformations`. The following values are supported:
@@ -229,11 +239,11 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
 
       :returns: A new pixmap with the requested rotation or flip applied. The original pixmap is not changed. If an unsupported mode value is provided, a warning is issued and the original pixmap is returned.
 
-   .. method:: shrink(n)
+   .. method:: shrink(factor)
 
-      Shrink the pixmap by dividing both, its width and height by 2\ :sup:``n``.
+      Shrink the pixmap by dividing both, its width and height by 2\ :sup:``factor``.
 
-      :arg int n: determines the new pixmap (samples) size. For example, a value of 2 divides width and height by 4 and thus results in a size of one 16\ :sup:`th` of the original. Values less than 1 are ignored with a warning.
+      :arg int factor: determines the new pixmap (samples) size. For example, a value of 2 divides width and height by 4 and thus results in a size of one 16\ :sup:`th` of the original. Values less than 1 are ignored with a warning.
 
       .. note:: Use this methods to reduce a pixmap's size retaining its proportion. The pixmap is changed "in place". If you want to keep original and also have more granular choices, use the resp. copy constructor above.
 
@@ -244,8 +254,8 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
       :arg int x: the column number of the pixel. Must be in `range(pix.width)`.
       :arg int y: the line number of the pixel, Must be in `range(pix.height)`.
 
-      :rtype: list
-      :returns: a list of color values and, potentially the alpha value. Its length and content depend on the pixmap's colorspace and the presence of an alpha. For RGBA pixmaps the result would e.g. be *[r, g, b, a]*. All items are integers in `range(256)`.
+      :rtype: tuple
+      :returns: a tuple of color values and, potentially the alpha value. Its length and content depend on the pixmap's colorspace and the presence of an alpha. For RGBA pixmaps the result would e.g. be *(r, g, b, a)*. All items are integers in `range(256)`.
 
    .. method:: set_pixel(x, y, color)
 
@@ -255,11 +265,11 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
       :arg int y: the line number of the pixel. Must be in `range(pix.height)`.
       :arg sequence color: the desired pixel value given as a sequence of integers in `range(256)`. The length of the sequence must equal :attr:`Pixmap.n`, which includes any alpha byte.
 
-   .. method:: set_rect(irect, color)
+   .. method:: set_rect(bbox, color)
 
       *New in version 1.14.8:* Set the pixels of a rectangle to a value.
 
-      :arg irect_like irect: the rectangle to be filled with the value. The actual area is the intersection of this parameter and :attr:`Pixmap.irect`. For an empty intersection (or an invalid parameter), no change will happen.
+      :arg irect_like bbox: the rectangle to be filled with the value. The actual area is the intersection of this parameter and :attr:`Pixmap.irect`. For an empty intersection (or an invalid parameter), no change will happen.
       :arg sequence color: the desired value, given as a sequence of integers in `range(256)`. The length of the sequence must equal :attr:`Pixmap.n`, which includes any alpha byte.
 
       :rtype: bool
@@ -292,7 +302,7 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
       :arg int yres: resolution in y direction.
 
 
-   .. method:: set_alpha(alphavalues, premultiply=1, opaque=None)
+   .. method:: set_alpha(alphavalues=None, premultiply=1, opaque=None, matte=None)
 
       * Changed in v 1.18.13
 
@@ -301,26 +311,30 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
       :arg bytes,bytearray,BytesIO alphavalues: the new alpha values. If provided, its length must be at least *width * height*. If omitted (`None`), all alpha values are set to 255 (no transparency). *Changed in version 1.14.13:* *io.BytesIO* is now also accepted.
       :arg bool premultiply: *New in v1.18.13:* whether to premultiply color components with the alpha value.
       :arg list,tuple opaque: ignore the alpha value and set this color to fully transparent. A sequence of integers in `range(256)` with a length of :attr:`Pixmap.n`. Default is ``None``. For example, a typical choice for RGB would be `opaque=(255, 255, 255)` (white).
+      :arg list,tuple matte: the background color the pixmap's colors were pre-blended with. A sequence of integers in `range(256)` with a length of :attr:`Pixmap.n` minus the alpha byte. If given, each color component `c` is replaced by `(c - matte) * alpha / 255` and *premultiply* is ignored. Default is ``None``.
 
 
-   .. method:: invert_irect([irect])
+   .. method:: invert_irect(bbox=None)
 
-      Invert the color of all pixels in :ref:`IRect` *irect*. Will have no effect if colorspace is ``None``.
+      Invert the color of all pixels in :ref:`IRect` *bbox*. Will have no effect if colorspace is ``None``.
 
-      :arg irect_like irect: The area to be inverted. Omit to invert everything.
+      :arg irect_like bbox: The area to be inverted. Omit to invert everything.
 
-   .. method:: copy(source, irect)
+      :rtype: bool
+      :returns: ``False`` if the pixmap has no colorspace (nothing is changed), else ``True``.
 
-      Copy the *irect* part of the *source* pixmap into the corresponding area of this one. The two pixmaps may have different dimensions and can each have :data:`CS_GRAY` or :data:`CS_RGB` colorspaces, but they currently **must** have the same alpha property [#f2]_. The copy mechanism automatically adjusts discrepancies between source and target like so:
+   .. method:: copy(src, bbox)
+
+      Copy the *bbox* part of the *src* pixmap into the corresponding area of this one. The two pixmaps may have different dimensions and can each have :data:`CS_GRAY` or :data:`CS_RGB` colorspaces, but they currently **must** have the same alpha property [#f2]_. The copy mechanism automatically adjusts discrepancies between source and target like so:
 
       If copying from :data:`CS_GRAY` to :data:`CS_RGB`, the source gray-shade value will be put into each of the three rgb component bytes. If the other way round, *(r + g + b) / 3* will be taken as the gray-shade value of the target.
 
-      Between *irect* and the target pixmap's rectangle, an "intersection" is calculated at first. This takes into account the rectangle coordinates and the current attribute values :attr:`Pixmap.x` and :attr:`Pixmap.y` (which you are free to modify for this purpose via :meth:`Pixmap.set_origin`). Then the corresponding data of this intersection are copied. If the intersection is empty, nothing will happen.
+      Between *bbox* and the target pixmap's rectangle, an "intersection" is calculated at first. This takes into account the rectangle coordinates and the current attribute values :attr:`Pixmap.x` and :attr:`Pixmap.y` (which you are free to modify for this purpose via :meth:`Pixmap.set_origin`). Then the corresponding data of this intersection are copied. If the intersection is empty, nothing will happen.
 
-      :arg source: source pixmap.
-      :type source: :ref:`Pixmap`
+      :arg src: source pixmap.
+      :type src: :ref:`Pixmap`
 
-      :arg irect_like irect: The area to be copied.
+      :arg irect_like bbox: The area to be copied.
 
       .. note:: Example: Suppose you have two pixmaps, `pix1` and `pix2` and you want to copy the lower right quarter of `pix2` to `pix1` such that it starts at the top-left point of `pix1`. Use the following snippet::
 

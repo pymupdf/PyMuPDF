@@ -51,8 +51,10 @@ You can convert multiple documents in a batch by iterating over them and applyin
 
 .. code-block:: python
 
+    from pathlib import Path
+
     from pymupdf import convert_batch
-    
+
     inputs = ["report.pdf", "invoice.pdf", "manual.pdf"]
     results = convert_batch(
         inputs,
@@ -62,23 +64,13 @@ You can convert multiple documents in a batch by iterating over them and applyin
     )
     for r in results:
         status = "OK" if r.success else f"FAILED: {r.error}"
-        print(f"{r.input.name}: {status}")
+        print(f"{Path(r.input).name}: {status}")
 
 
 Integration with :title:`LangChain`
 -------------------------------------
 
-It is simple to integrate directly with :title:`LangChain` by using their dedicated loader as follows:
-
-
-.. code-block:: python
-
-    from langchain_community.document_loaders import PyMuPDFLoader
-    loader = PyMuPDFLoader("example.pdf")
-    data = loader.load()
-
-
-See `LangChain Using PyMuPDF <https://python.langchain.com/docs/modules/data_connection/document_loaders/pdf/#using-pymupdf>`_ for full details.
+It is simple to integrate directly with :title:`LangChain` by using a dedicated loader as follows, see :doc:`langchain/index` for full details.
 
 
 Integration with :title:`LlamaIndex`
