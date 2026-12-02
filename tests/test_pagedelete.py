@@ -203,3 +203,25 @@ def test_5240():
     document.delete_pages(from_page=-2, to_page=-1)
     document = make_document()
     document.delete_pages(-2, -1)
+
+
+def test_5270():
+    state = dict()
+    for destination in 'FEFF0041', 'FEFFD800':
+        print(f'{destination=}', flush=1)
+        with pymupdf.open() as document:
+            for number in range(3):
+                document.new_page().insert_text((40, 40), f'synthetic page {number}')
+            xref = document.get_new_xref()
+            document.update_object(xref, f'<</Type /Annot /Subtype /Link /Rect [0 0 20 20] /A <</S /GoTo /D <{destination}>>>>>')
+            document.xref_set_key(document.page_xref(0), 'Annots', f'[{xref} 0 R]')
+            document.save(os.path.normpath(f'{__file__}/../../tests/test_5270_out.pdf'))
+            try:
+                document.delete_page(1)
+            except Exception as e:
+                state[destination] = e
+                raise
+            print(f'{len(document)=}')
+            assert len(document) == 2
+
+    print(f'{state=}')
