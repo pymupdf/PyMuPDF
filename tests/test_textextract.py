@@ -1075,7 +1075,7 @@ def test_5218():
                             if ch.m_internal.c != 0xfde2:
                                 num_errors += 1
     print(f'{num_errors=}')
-    if pymupdf.mupdf_version_tuple >= (1, 29):
+    if pymupdf.mupdf_version_tuple >= (1, 28, 8):
         assert not num_errors
     else:
         assert num_errors
