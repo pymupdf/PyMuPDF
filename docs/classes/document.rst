@@ -23,20 +23,6 @@
 
     <cite style="font-size:12px;color:#c0c0c0;background:transparent;border:1px solid #c0c0c0;border-radius:5px;padding:3px;">Only if <a href="../functions.html#use_layout">use_layout()</a> is <span style="font-family:monospace;">False</span></cite>
 
-
-.. Add this method when it is released in v2.2
-      .. method:: get_form_fields(repair=False, verbose=False)
-
-      * New in v2.2
-
-      PDF only: Return all form fields as a :class:`FormFields` object. If :data:`repair` is ``True``, attempt to repair any inconsistencies in the form fields. If :data:`verbose` is ``True``, print information about any repairs recommended or performed.
-
-      :arg bool repair: attempt to repair any inconsistencies in the form fields. Default is ``False``.
-      :arg bool verbose: print information about recommended or performed repairs. Default is ``False``.
-      :rtype: :ref:`FormFields`
-      :returns: a ``FormFields`` object containing information about all form fields and widgets of the PDF.
-
-
 .. _Document:
 
 ================
