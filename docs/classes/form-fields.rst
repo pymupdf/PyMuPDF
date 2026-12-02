@@ -45,7 +45,7 @@ The combination of these two approaches ensures that the FormFields object has a
 :meth:`FormFields.to_json`                    Export form fields to JSON
 :meth:`FormFields.from_json`                  Import form field values from a JSON string
 :meth:`FormFields.to_pandas`                  Export form fields to a Pandas DataFrame
-:meth:`FormFields.repair_field_widget`        Convert a |field-widget| to parent-child format
+:meth:`FormFields.repair_field_widget`        Convert a |field widget| to parent-child format
 :meth:`FormFields.repair_flat_rbg`            Convert a |flat RBG| to parent-child format
 :meth:`FormFields.repair_flat_field`          Convert a flat form field to parent-child format
 :meth:`FormFields.refresh`                    Update the ``FormFields`` object
@@ -326,7 +326,7 @@ The combination of these two approaches ensures that the FormFields object has a
 
 .. [#f2] Similar to a |flat RBG|, a |flat field| is one that does not have the standard parent-child hierarchy in the PDF structure. It consists of a collection of widget annotations sharing the same name, but without a parent field dictionary. The field dictionary object itself does not exist. Supporting PDF viewers recognize this situation and temporarily create the parent field as needed.
 
-.. [#f3] A |field-widget| is an object that combines both the form field and its visual widget annotation into a single dictionary object. It has no ``/Parent`` and is referenced by both, the PDF catalog's ``/AcroForm(Fields`` array and the page's ``/Annots`` array. While this is legal as per the PDF specifications, using this structure is explicitly discouraged, see ISO 32000-2:2020, section 12.7.2.
+.. [#f3] A |field widget| is an object that combines both the form field and its visual widget annotation into a single dictionary object. It has no ``/Parent`` and is referenced by both, the PDF catalog's ``/AcroForm(Fields`` array and the page's ``/Annots`` array. While this is legal as per the PDF specifications, using this structure is explicitly discouraged, see ISO 32000-2:2020, section 12.7.2.
 
 .. [#f4] PDF ``/Template`` objects represent page **templates**. They are not accessible like normal pages (via the PDF's page tree). They are most commonly used for dynamically adding pages when dealing with form fields. In this case, ``/Template`` pages also contain field and widget definitions. In PyMuPDF, only ``FormFields`` detects form fields on template pages. It provides read-only access to these fields / widgets, allowing inspection but not modification.
 
