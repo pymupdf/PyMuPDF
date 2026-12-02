@@ -1013,7 +1013,9 @@ def test_5201():
                     num_errors += 1
 
         print(f'{num_errors=}')
-        if pymupdf.mupdf_version_tuple >= (1, 28, 5):
+        if pymupdf.mupdf_version_tuple >= (1, 29):
+            assert num_errors == 0
+        elif pymupdf.mupdf_version_tuple >= (1, 28, 5):
             # Bug introduced in mupdf-1.28.5.
             assert num_errors
         else:
