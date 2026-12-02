@@ -66,37 +66,21 @@
 
 .. names of glossary terms
 
-.. |Radio Button Group| raw:: html
+.. |Radio Button Group| replace:: :ref:`Radio Button Group <Glossary_radio-button-group>`
 
-    <a href="glossary.html#glossary-radio-button-group">Radio Button Group</a>
+.. |RBG| replace:: :ref:`RBG <Glossary_radio-button-group>`
 
-.. |RBG| raw:: html
+.. |flat Radio Button Group| replace:: :ref:`flat Radio Button Group <Glossary_flat-radio-button-group>`
 
-    <a href="glossary.html#glossary-radio-button-group">RBG</a>
+.. |flat RBG| replace:: :ref:`flat RBG <Glossary_flat-radio-button-group>`
 
-.. |flat Radio Button Group| raw:: html
+.. |flat field| replace:: :ref:`flat field <Glossary_flat-field>`
 
-    <a href="glossary.html#glossary-flat-radio-button-group">flat Radio Button Group</a>
+.. |Radio Button Groups| replace:: :ref:`Radio Button Groups <Glossary_radio-button-groups>`
 
-.. |flat RBG| raw:: html
+.. |RBGs| replace:: :ref:`RBGs <Glossary_radio-button-groups>`
 
-    <a href="glossary.html#glossary-flat-radio-button-group">flat RBG</a>
-
-.. |flat field| raw:: html
-
-    <a href="glossary.html#glossary-flat-field">flat field</a>
-
-.. |Radio Button Groups| raw:: html
-
-    <a href="glossary.html#glossary-radio-button-groups">Radio Button Groups</a>
-
-.. |RBGs| raw:: html
-
-    <a href="glossary.html#glossary-radio-button-groups">RBGs</a>
-
-.. |field-widget| raw:: html
-
-    <a href="glossary.html#glossary-field-widget">field-widget</a>
+.. |field widget| replace:: :ref:`field widget <Glossary_field-widget>`
 
 .. raw:: html
 
