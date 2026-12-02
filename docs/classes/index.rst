@@ -22,7 +22,7 @@ Classes
    colorspace.rst
    device-wrapper.rst
    displaylist.rst
-   document.rst
+   document/index.rst
    document-writer-class.rst
    font.rst
    form-fields.rst
