@@ -32,7 +32,7 @@ Classes
    linkdest.rst
    matrix.rst
    outline.rst
-   page.rst
+   page/index.rst
    pixmap.rst
    point.rst
    quad.rst
