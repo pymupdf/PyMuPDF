@@ -104,7 +104,7 @@ Document Permissions
 ----------------------------
 
 ====================== =======================================================================
-Code                   Permitted Action
+Code                   Permitted Action with User Password
 ====================== =======================================================================
 PDF_PERM_PRINT         Print the document
 PDF_PERM_MODIFY        Modify the document's contents
