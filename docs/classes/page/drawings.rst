@@ -17,7 +17,7 @@ Page: vector graphics
 
 Methods of :ref:`Page` for extracting vector graphics (lines, curves, rectangles and fills) and for drawing new ones. For drawing several objects in one go, use :meth:`Page.new_shape` and the :ref:`Shape` class.
 
-For the other :ref:`Page` methods and attributes, see :doc:`index`.
+For the parameters these methods share (color, fill, line width, dashes, opacity and morphing), see :ref:`Shape_Page_CommonParams`. For the other :ref:`Page` methods and attributes, see :doc:`index`.
 
 
 Extracting vector graphics

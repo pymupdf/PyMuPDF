@@ -17,7 +17,7 @@ Page: inserting text and pages
 
 Methods of :ref:`Page` for writing text and HTML onto a page, installing fonts, and placing the content of another PDF page.
 
-For the other :ref:`Page` methods and attributes, see :doc:`index`.
+For the parameters these methods share (font name, font size, color, opacity, render mode and morphing), see :ref:`Shape_Page_CommonParams`. For the other :ref:`Page` methods and attributes, see :doc:`index`.
 
 
 Inserting text
