@@ -275,7 +275,7 @@ Changing images and colors
         or :data:`OCMD`. Ignored after the first of multiple insertions. The
         property is stored with the generated PDF image object and therefore
         controls the image's visibility throughout the PDF.
-      :arg overlay: see :ref:`CommonParms`.
+      :arg overlay: see :ref:`Shape_Page_CommonParams`.
       :arg pixmap: a pixmap containing the image.
       :arg int rotate: rotate the image.
         Must be an integer multiple of 90 degrees.
