@@ -864,7 +864,9 @@ Starting with version 1.16.0, |PDF| decryption and encryption (using passwords) 
 
    Method :meth:`Document.authenticate` will automatically establish access rights according to the password used.
 
-The following snippet creates a new |PDF| and encrypts it with separate user and owner passwords. Permissions are granted to print, copy and annotate, but no changes are allowed to someone authenticating with the user password.
+The following snippet creates a new |PDF| and encrypts it with separate user and owner passwords. 
+With the user password, permissions are granted to print, copy and annotate,
+but no changes are allowed.
 
 
 .. code-block:: python
