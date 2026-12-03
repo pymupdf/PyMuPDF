@@ -1079,3 +1079,11 @@ def test_5218():
         assert not num_errors
     else:
         assert num_errors
+
+def test_5319():
+    path = os.path.normpath(f'{__file__}/../../tests/resources/test_5319.pdf')
+    doc = pymupdf.open(path)
+    page = doc[0]
+    text = page.get_text(sort=True)
+    assert "7,0" in text
+    assert "12,9" in text
