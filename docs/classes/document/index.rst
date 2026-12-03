@@ -13,6 +13,9 @@
 Document
 ================
 
+Introduction
+------------
+
 .. highlight:: python
 
 This class represents a document. It can be constructed from a file or from memory.
