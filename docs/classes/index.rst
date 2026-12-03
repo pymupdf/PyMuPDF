@@ -45,5 +45,12 @@ Classes
    widget.rst
    xml-class.rst
 
+----
+
+.. toctree::
+   :maxdepth: 1
+
+   shape-page-common-parameters.rst
+
 
 .. include:: ../footer.rst

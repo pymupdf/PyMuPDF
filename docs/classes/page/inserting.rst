@@ -50,12 +50,6 @@ Inserting text
       :arg float lineheight: a factor to override the line height calculated from font properties. If not `None`, a line height of `fontsize * lineheight` will be used.
       :arg bool set_simple: applicable only if *fontfile* is given: treat the font as a "simple" font, i.e. one that only uses character codes up to 255. See :meth:`Page.insert_font`.
 
-      |history_begin|
-
-      * Changed in v1.18.4
-
-      |history_end|
-
 
    .. index::
       pair: align; insert_textbox
@@ -104,12 +98,6 @@ Inserting text
       :arg overlay: see :meth:`Shape.commit`.
 
       For other args, see `Shape.insert_textbox`.
-
-      |history_begin|
-
-      * Changed in v1.18.4
-
-      |history_end|
 
 
    .. index::
@@ -175,7 +163,7 @@ Inserting text
 
       |history_begin|
 
-      * New in v1.26.5:
+      * New in v1.26.5
 
         * do additional scaling to fit long words.
         *
@@ -203,15 +191,9 @@ Inserting text
       :arg bool overlay: put the text in foreground or background.
       :arg bool keep_proportion: maintain the aspect ratio.
       :arg float rotate: rotate the text by an arbitrary angle.
-      :arg int oc: the :data:`xref` of an :data:`OCG` or :data:`OCMD`. (New in v1.18.4)
+      :arg int oc: the :data:`xref` of an :data:`OCG` or :data:`OCMD`.
 
       .. note:: Parameters *overlay, keep_proportion, rotate* and *oc* have the same meaning as in :meth:`Page.show_pdf_page`.
-
-      |history_begin|
-
-      * New in v1.16.18
-
-      |history_end|
 
 
    .. index::
@@ -313,8 +295,8 @@ Inserting other pages
 
       :arg bool overlay: put image in foreground (default) or background.
 
-      :arg int oc: (:data:`xref`) make visibility dependent on this :data:`OCG` / :data:`OCMD` (which must be defined in the target PDF) [#f9]_. (New in v1.18.3)
-      :arg float rotate: show the source rectangle rotated by some angle. Any angle is supported (changed in v1.14.11). (New in v1.14.10)
+      :arg int oc: (:data:`xref`) make visibility dependent on this :data:`OCG` / :data:`OCMD` (which must be defined in the target PDF) [#f9]_.
+      :arg float rotate: show the source rectangle rotated by some angle. Any angle is supported.
 
       :arg rect_like clip: choose which part of the source page to show. Default is the full page, else must be finite and its intersection with the source page must not be empty.
 
@@ -343,13 +325,6 @@ Inserting other pages
 
       .. image:: ../../images/img-showpdfpage.*
          :scale: 70
-
-      |history_begin|
-
-      * Changed in v1.14.11: Parameter *reuse_xref* has been deprecated. Position the source rectangle centered in target rectangle. Any rotation angle is now supported.
-      * Changed in v1.18.3: New parameter `oc`.
-
-      |history_end|
 
 
 .. rubric:: Footnotes

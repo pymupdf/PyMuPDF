@@ -55,7 +55,7 @@ Standard and XML metadata.
 
         :arg dict m: A dictionary with the same keys as *metadata* (see below). All keys are optional. A PDF's format and encryption method cannot be set or changed and will be ignored. If any value should not contain data, do not specify its key or set the value to `None`. If you use *{}* all metadata information will be cleared to the string *"none"*. If you want to selectively change only some values, modify a copy of *doc.metadata* and use it as the argument. Arbitrary unicode values are possible if specified as UTF-8-encoded.
 
-        *(Changed in v1.18.4)* Empty values or "none" are no longer written, but completely omitted.
+        Empty values or "none" are no longer written, but completely omitted.
 
 
     .. method:: get_xml_metadata()
@@ -74,8 +74,6 @@ Standard and XML metadata.
 
 
     .. method:: xref_xml_metadata()
-
-        * New in v1.16.8
 
         PDF only: Return the :data:`xref` of the document's XML metadata.
 
@@ -120,7 +118,7 @@ Read and change the outline (bookmarks).
             - bold: true if bold item text or omitted. PDF only.
             - italic: true if italic item text, or omitted. PDF only.
             - collapse: true if sub-items are folded, or omitted. PDF only.
-            - nameddest: target name if kind=4. PDF only. (New in 1.23.7.)
+            - nameddest: target name if kind=4. PDF only. *(New in v1.23.7)*
 
 
     .. method:: set_toc(toc, collapse=1)
@@ -145,12 +143,12 @@ Read and change the outline (bookmarks).
 
             - **dest** (optional) is a dictionary or a number. If a number, it will be interpreted as the desired height (in points) this entry should point to on the page. Use a dictionary (like the one given as output by `get_toc(False)`) for a detailed control of the bookmark's properties, see :meth:`Document.get_toc` for a description.
 
-        :arg int collapse: *(new in v1.16.9)* controls the hierarchy level beyond which outline entries should initially show up collapsed. The default 1 will hence only display level 1, higher levels must be unfolded using the PDF viewer. To unfold everything, specify either a large integer, 0 or None.
+        :arg int collapse: controls the hierarchy level beyond which outline entries should initially show up collapsed. The default 1 will hence only display level 1, higher levels must be unfolded using the PDF viewer. To unfold everything, specify either a large integer, 0 or None.
 
         :rtype: int
         :returns: the number of inserted, resp. deleted items.
 
-        Changed in v1.23.8: Destination 'to' coordinates should now be in the
+        *(Changed in v1.23.8)* Destination 'to' coordinates should now be in the
         same coordinate system as those returned by `get_toc()` (internally they
         are now transformed with `page.cropbox` and `page.rotation_matrix`). So
         for example `set_toc(get_toc())` now gives unchanged destination 'to'
@@ -158,9 +156,6 @@ Read and change the outline (bookmarks).
 
 
     .. method:: set_toc_item(idx, dest_dict=None, kind=None, pno=None, uri=None, title=None, to=None, filename=None, zoom=0)
-
-        * New in v1.17.7
-        * Changed in v1.18.6
 
         PDF only: Changes the TOC item identified by its index. Change the item **title**, **destination**, **appearance** (color, bold, italic) or collapsing sub-items -- or to remove the item altogether.
 
@@ -200,10 +195,7 @@ Read and change the outline (bookmarks).
 
     .. method:: del_toc_item(idx)
 
-        * New in v1.17.7
-        * Changed in v1.18.14: no longer remove the item's text, but show it grayed-out.
-
-        PDF only: Remove this TOC item. This is a high-speed method, which **disables** the respective item, but leaves the overall TOC structure intact. Physically, the item still exists in the TOC tree, but is shown grayed-out and will no longer point to any destination.
+        PDF only: Remove this TOC item. This is a high-speed method, which **disables** the respective item (its text is shown grayed-out), but leaves the overall TOC structure intact. Physically, the item still exists in the TOC tree, but is shown grayed-out and will no longer point to any destination.
 
         This also implies that you can reassign the item to a new destination using :meth:`Document.set_toc_item`, when required.
 

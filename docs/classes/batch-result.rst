@@ -10,6 +10,8 @@
 BatchResult
 ===========
 
+|new_in_v2_0|
+
 The :class:`BatchResult` object represents the outcome of converting a single
 source document during a batch conversion run.
 

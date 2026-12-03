@@ -84,8 +84,6 @@ Please note:
 
    .. method:: norm()
 
-      * New in version 1.16.0
-      
       Return the Euclidean norm of the matrix as a vector.
 
    .. method:: prerotate(theta)

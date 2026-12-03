@@ -79,13 +79,11 @@ There is a parent-child relationship between an annotation and its page. If the 
 
    .. method:: get_pixmap(matrix=pymupdf.Identity, dpi=None, colorspace=pymupdf.csRGB, alpha=False)
 
-      * Changed in v1.19.2: added support of dpi parameter.
-
       Creates a pixmap from the annotation as it appears on the page in untransformed coordinates. The pixmap's :ref:`IRect` equals *Annot.rect.irect* (see below). **All parameters are keyword only.**
 
       :arg matrix_like matrix: a matrix to be used for image creation. Default is :ref:`Identity`.
 
-      :arg int dpi: (new in v1.19.2) desired resolution in dots per inch. If not `None`, the matrix parameter is ignored.
+      :arg int dpi: desired resolution in dots per inch. If not `None`, the matrix parameter is ignored.
 
       :arg colorspace: a colorspace to be used for image creation. Default is ``pymupdf.csRGB``.
       :type colorspace: :ref:`Colorspace`
@@ -116,8 +114,6 @@ There is a parent-child relationship between an annotation and its page. If the 
 
    .. method:: get_text(option="text", clip=None, flags=None)
 
-      * New in 1.18.0
-
       Retrieves the content of the annotation in a variety of formats -- much like the same method for :ref:`Page`.. This currently only delivers relevant data for annotation types 'FreeText' and 'Stamp'. Other types return an empty string (or equivalent objects).
 
       :arg str option: the desired format - one of the following values. Please note that this method works exactly like the same-named method of :ref:`Page`.
@@ -136,8 +132,6 @@ There is a parent-child relationship between an annotation and its page. If the 
       :arg int flags: (keyword only) control the amount of data returned. Defaults to simple text extraction.
 
    .. method:: get_textbox(rect)
-
-      * New in 1.18.0
 
       Return the annotation text. Mostly (except line breaks) equal to :meth:`Annot.get_text` with the "text" option.
 
@@ -162,16 +156,14 @@ There is a parent-child relationship between an annotation and its page. If the 
 
    .. method:: set_info(info=None, content=None, title=None, creationDate=None, modDate=None, subject=None)
 
-      * Changed in version 1.16.10
-
       Changes annotation properties. These include dates, contents, subject and author (title). Changes for *name* and *id* will be ignored. The update happens selectively: To leave a property unchanged, set it to ``None``. To delete existing data, use an empty string.
 
       :arg dict info: a dictionary compatible with the *info* property (see below). All entries must be strings. If this argument is not a dictionary, the other arguments are used instead -- else they are ignored.
-      :arg str content: *(new in v1.16.10)* see description in :attr:`info`.
-      :arg str title: *(new in v1.16.10)* see description in :attr:`info`.
-      :arg str creationDate: *(new in v1.16.10)* date of annot creation. If given, should be in PDF datetime format.
-      :arg str modDate: *(new in v1.16.10)* date of last modification. If given, should be in PDF datetime format.
-      :arg str subject: *(new in v1.16.10)* see description in :attr:`info`.
+      :arg str content: see description in :attr:`info`.
+      :arg str title: see description in :attr:`info`.
+      :arg str creationDate: date of annot creation. If given, should be in PDF datetime format.
+      :arg str modDate: date of last modification. If given, should be in PDF datetime format.
+      :arg str subject: see description in :attr:`info`.
 
    .. method:: set_line_ends(start, end)
 
@@ -201,8 +193,6 @@ There is a parent-child relationship between an annotation and its page. If the 
 
    .. method:: set_irt_xref(xref)
 
-      * New in v1.19.3
-
       Set annotation to be "In Response To" another one.
 
       :arg int xref: The :data:`xref` of another annotation.
@@ -212,16 +202,12 @@ There is a parent-child relationship between an annotation and its page. If the 
 
    .. method:: set_open(is_open)
 
-      * New in v1.18.4
-
       Set the annotation's Popup annotation to open or closed -- **or** the annotation itself, if its type is 'Text' ("sticky note").
 
       :arg bool is_open: the desired open state.
 
 
    .. method:: set_popup(rect)
-
-      * New in v1.18.4
 
       Create a Popup annotation for the annotation and specify its rectangle. If the Popup already exists, only its rectangle is updated.
 
@@ -241,8 +227,6 @@ There is a parent-child relationship between an annotation and its page. If the 
 
    .. attribute:: blendmode
 
-      * New in v1.18.4
-
       The annotation's blend mode. See :ref:`AdobeManual`, page 324 for explanations.
 
       :rtype: str
@@ -251,8 +235,6 @@ There is a parent-child relationship between an annotation and its page. If the 
 
    .. method:: set_blendmode(blend_mode)
 
-      * New in v1.16.14
-      
       Set the annotation's blend mode. See :ref:`AdobeManual`, page 324 for explanations. The blend mode can also be set in :meth:`Annot.update`.
 
       :arg str blend_mode: set the blend mode. Use :meth:`Annot.update` to reflect this in the visual appearance. For predefined values see :ref:`BlendModes`. Use `PDF_BM_Normal` to **remove** a blend mode.
@@ -260,8 +242,6 @@ There is a parent-child relationship between an annotation and its page. If the 
 
    .. method:: set_name(name)
 
-      * New in version 1.16.0
-      
       Change the name field of any annotation type. For 'FileAttachment' and 'Text' annotations, this is the icon name, for 'Stamp' annotations the text in the stamp. The visual result (if any) depends on your PDF viewer. See also :ref:`mupdficons`.
 
       :arg str name: the new name.
@@ -291,11 +271,9 @@ There is a parent-child relationship between an annotation and its page. If the 
 
    .. method:: set_border(border=None, width=-1, style=None, dashes=None, clouds=-1)
 
-      * Changed in version 1.16.9: Allow specification without using a dictionary. The direct parameters are used if *border* is not a dictionary.
+      * Changed in v1.22.5: Support of the "cloudy" border effect.
 
-      * Changed in version 1.22.5: Support of the "cloudy" border effect.
-
-      PDF only: Change border width, dashing, style and cloud effect. See the :attr:`Annot.border` attribute for more details.
+      PDF only: Change border width, dashing, style and cloud effect. See the :attr:`Annot.border` attribute for more details. You can pass a *border* dictionary or the individual parameters, which are used if *border* is not a dictionary.
 
 
       :arg dict border: a dictionary as returned by the :attr:`border` property, with keys *"width"* (*float*), *"style"* (*str*),  *"dashes"* (*sequence*) and *clouds* (*int*). Omitted keys will leave the resp. property unchanged. Set the border argument to `None` (the default) to use the other arguments.
@@ -337,8 +315,6 @@ There is a parent-child relationship between an annotation and its page. If the 
 
    .. method:: delete_responses()
 
-      * New in version 1.16.12
-      
       Delete annotations referring to this one. This includes any 'Popup' annotations and all annotations responding to it.
 
 
@@ -364,13 +340,13 @@ There is a parent-child relationship between an annotation and its page. If the 
          * :meth:`Annot.update_file`
          * :meth:`Annot.set_info` (except any changes to *"content"*)
 
-      All arguments are optional. *(Changed in v1.16.14)* Blend mode and opacity are applicable to **all annotation types**. The other arguments are mostly special use, as described below.
+      All arguments are optional. Blend mode and opacity are applicable to **all annotation types**. The other arguments are mostly special use, as described below.
 
       Color specifications may be made in the usual format used in PuMuPDF as sequences of floats ranging from 0.0 to 1.0 (including both). The sequence length must be 1, 3 or 4 (supporting GRAY, RGB and CMYK colorspaces respectively). For GRAY, just a float is also acceptable.
 
-      :arg str blend_mode: *(new in v1.16.14)* **valid for all annotation types:** change or set the annotation's blend mode. For valid values see :ref:`BlendModes`.
+      :arg str blend_mode: **valid for all annotation types:** change or set the annotation's blend mode. For valid values see :ref:`BlendModes`.
 
-      :arg float opacity: *(new in v1.16.14)* **valid for all annotation types:** change or set the annotation's transparency. Valid values are *0 <= opacity < 1*.
+      :arg float opacity: **valid for all annotation types:** change or set the annotation's transparency. Valid values are *0 <= opacity < 1*.
 
       :arg float fontsize: change :data:`fontsize` of the text. 'FreeText' annotations only.
 
@@ -382,7 +358,7 @@ There is a parent-child relationship between an annotation and its page. If the 
 
       :arg sequence,float fill_color: the fill color.
 
-      :arg bool cross_out: *(new in v1.17.2)* add two diagonal lines to the annotation rectangle. 'Redact' annotations only. If not desired, ``False`` must be specified even if the annotation was created with ``False``.
+      :arg bool cross_out: add two diagonal lines to the annotation rectangle. 'Redact' annotations only. If not desired, ``False`` must be specified even if the annotation was created with ``False``.
 
       :arg int rotate: new rotation value. Default (-1) means no change. Supports 'FreeText' and several other annotation types (see :meth:`Annot.set_rotation`), [#f1]_. Only choose 0, 90, 180, or 270 degrees for 'FreeText'. Otherwise any integer is acceptable.
 
@@ -418,8 +394,6 @@ There is a parent-child relationship between an annotation and its page. If the 
       Updates the content of an attached file. All arguments are optional. No arguments lead to a no-op.
 
       :arg bytes|bytearray|BytesIO buffer_: the new file content. Omit to only change meta-information.
-
-         *(Changed in version 1.14.13)* *io.BytesIO* is now also supported.
 
       :arg str filename: new filename to associate with the file.
 
@@ -471,7 +445,7 @@ There is a parent-child relationship between an annotation and its page. If the 
 
       :rtype: :ref:`Rect`
       
-      * Changed in version 2.3:
+      * Changed in v2.3
       
         * The returned rect is now consistent with the rect set by `set_rect()`.
         * It may differ slightly from earlier versions:
@@ -481,7 +455,7 @@ There is a parent-child relationship between an annotation and its page. If the 
         * Some attributes are defined by quads so do not have a rect attribute (e.g. StrikeOut).
           In this case we return the bounds rect.
           
-        * Also see the (new in 2.3) `bound` attribute.
+        * Also see the *(New in v2.3)* `bound` attribute.
 
    .. attribute:: next
 
@@ -508,7 +482,7 @@ There is a parent-child relationship between an annotation and its page. If the 
       * *creationDate* -- creation timestamp.
       * *modDate* -- last modified timestamp.
       * *subject* -- subject.
-      * *id* -- *(new in version 1.16.10)* a unique identification of the annotation. This is taken from PDF key */NM*. Annotations added by PyMuPDF will have a unique name, which appears here.
+      * *id* -- a unique identification of the annotation. This is taken from PDF key */NM*. Annotations added by PyMuPDF will have a unique name, which appears here.
 
       :rtype: dict
 
@@ -601,10 +575,12 @@ There is a parent-child relationship between an annotation and its page. If the 
 
       :rtype: dict
 
-    .. attribute:: bounds
-      
-      The attribute's boundary rect.
-      
+   .. attribute:: bounds
+
+      |new_in_v2_3|
+
+      The annotation's boundary rect.
+
       :rtype: :ref:`Rect`
 
 .. _mupdficons:

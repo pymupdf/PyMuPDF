@@ -61,13 +61,13 @@ Extracting text
 
       :arg rect-like clip: restrict the extraction to this rectangle. If ``None`` (default), the visible part of the page is taken. Any content (text, images) that is **not fully contained** in ``clip`` will be completely omitted. To avoid clipping altogether use ``clip=pymupdf.INFINITE_RECT()``. Only then the extraction will contain all items. This parameter has **no effect** on options "html", "xhtml" and "xml".
 
-      :arg int flags: indicator bits to control whether to include images or how text should be handled with respect to white spaces and :data:`ligatures`. See :ref:`TextPreserve` for available indicators and :ref:`text_extraction_flags` for default settings. (New in v1.16.2)
+      :arg int flags: indicator bits to control whether to include images or how text should be handled with respect to white spaces and :data:`ligatures`. See :ref:`TextPreserve` for available indicators and :ref:`text_extraction_flags` for default settings.
 
       :arg textpage: use a previously created :ref:`TextPage`. This reduces execution time **very significantly:** by more than 50% and up to 95%, depending on the extraction option. If specified, the 'flags' and 'clip' arguments are ignored, because they are textpage-only properties. If omitted, a new, temporary textpage will be created.
 
       :arg bool sort: sort the output by vertical, then horizontal coordinates. In many cases, this should suffice to generate a "natural" reading order. Has no effect on (X)HTML and XML. For options "blocks", "dict", "json", "rawdict", "rawjson", sorting happens by coordinates `(y1, x0)` of the respective block bbox. For options "words" and "text", the text lines are completely re-synthesized to follow the reading sequence and appearance in the document -- which even establishes the original layout to some extent.
 
-      :arg str delimiters: use these characters as *additional* word separators with the "words" output option (ignored otherwise). By default, all white spaces (including non-breaking space `0xA0`) indicate start and end of a word. Now you can specify more characters causing this. For instance, the default will return `"john.doe@outlook.com"` as **one** word. If you specify `delimiters="@."` then the **four** words `"john"`, `"doe"`, `"outlook"`, `"com"` will be returned. Other possible uses include ignoring punctuation characters `delimiters=string.punctuation`. The "word" strings will not contain any delimiting character. (New in v1.23.5)
+      :arg str delimiters: use these characters as *additional* word separators with the "words" output option (ignored otherwise). By default, all white spaces (including non-breaking space `0xA0`) indicate start and end of a word. Now you can specify more characters causing this. For instance, the default will return `"john.doe@outlook.com"` as **one** word. If you specify `delimiters="@."` then the **four** words `"john"`, `"doe"`, `"outlook"`, `"com"` will be returned. Other possible uses include ignoring punctuation characters `delimiters=string.punctuation`. The "word" strings will not contain any delimiting character. *(New in v1.23.5)*
 
       :arg float tolerance: only used for option "text" with `sort=True`: words are considered to be on the same line if their top or bottom coordinates differ by no more than this value. Default is 3.
 
@@ -81,9 +81,6 @@ Extracting text
 
       |history_begin|
 
-      * Changed in v1.19.0: added `textpage` parameter
-      * Changed in v1.19.1: added `sort` parameter
-      * Changed in v1.19.6: added new constants for defining default flags per method.
       * Changed in v1.23.5: added `delimiters` parameter
       * Changed in v1.24.11: changed the effect of `sort_True` for "text" and "words" to closely follow natural reading sequence.
 
@@ -101,19 +98,12 @@ Extracting text
       :arg rect-like rect: rect-like.
       :arg textpage: a :ref:`TextPage` to use. If omitted, a new, temporary textpage will be created.
 
-      :returns: a string with interspersed linebreaks where necessary. It is based on dedicated code (changed in v1.19.0). A typical use is checking the result of :meth:`Page.search_for`:
+      :returns: a string with interspersed linebreaks where necessary. It is based on dedicated code. A typical use is checking the result of :meth:`Page.search_for`:
 
         >>> rl = page.search_for("currency:")
         >>> page.get_textbox(rl[0])
         'Currency:'
         >>>
-
-      |history_begin|
-
-      * New in v1.17.7
-      * Changed in v1.19.0: add `textpage` parameter
-
-      |history_end|
 
 
    .. index::
@@ -126,18 +116,11 @@ Extracting text
 
       :arg int flags: indicator bits controlling the content available for subsequent text extractions and searches -- see the parameter of :meth:`Page.get_text`.
 
-      :arg rect-like clip: restrict extracted text to this area. (New in v1.17.7)
+      :arg rect-like clip: restrict extracted text to this area.
 
       :arg matrix_like matrix: a matrix applied to the page when creating the text page. Default (``None``) is the identity matrix, so coordinates are in page units.
 
       :returns: :ref:`TextPage`
-
-      |history_begin|
-
-      * New in v1.16.5
-      * Changed in v1.17.7: introduced `clip` parameter.
-
-      |history_end|
 
 
    .. index::
@@ -177,9 +160,7 @@ Extracting text
 
       |history_begin|
 
-      * New in v.1.19.0
-      * Changed in v1.19.1: support full and partial OCRing a page.
-      * changed in v1.27.2: For partial OCR, **all** page areas outside legible text are now OCRed, not just those within images. This means that OCR will now also be performed for vector graphics, and for text containing illegible characters.
+      * Changed in v1.27.2: For partial OCR, **all** page areas outside legible text are now OCRed, not just those within images. This means that OCR will now also be performed for vector graphics, and for text containing illegible characters.
 
       |history_end|
 
@@ -201,10 +182,10 @@ Searching text
       Search for *text* on a page. Wrapper for :meth:`TextPage.search`.
 
       :arg str text: Text to search for. May contain spaces. Upper / lower case is ignored, but only works for ASCII characters: For example, "COMPÉTENCES" will not be found if text is "compétences" -- "compÉtences" however will. Similar is true for German umlauts and the like.
-      :arg rect_like clip: only search within this area. (New in v1.18.2)
+      :arg rect_like clip: only search within this area.
       :arg bool quads: Return object type :ref:`Quad` instead of :ref:`Rect`.
       :arg int flags: Control the data extracted by the underlying :ref:`TextPage`. By default, ligatures and white spaces are kept, and hyphenation [#f8]_ is detected.
-      :arg textpage: use a previously created :ref:`TextPage`. This reduces execution time **significantly.** If specified, the 'flags' and 'clip' arguments are ignored. If omitted, a temporary textpage will be created. (New in v1.19.0)
+      :arg textpage: use a previously created :ref:`TextPage`. This reduces execution time **significantly.** If specified, the 'flags' and 'clip' arguments are ignored. If omitted, a temporary textpage will be created.
 
       :rtype: list
 
@@ -236,15 +217,10 @@ Searching text
 
          The `matches` list will contain the words matching the given pattern. In the same way you can select `span["text"]` from the output of `page.get_text("dict")`.
 
-      |history_begin|
-
-      * Changed in v1.18.2: added `clip` parameter. Remove `hit_max` parameter. Add default "dehyphenate".
-      * Changed in v1.19.0: added `textpage` parameter.
-
-      |history_end|
-
 
    .. method:: search_for_fuzzy(needle, *, max_edits, clip=None, textpage=None)
+
+      |new_in_v2_2|
 
       Search for approximate occurrences of *needle*, using Levenshtein edit
       distance. No additional package is required. This is a separate Python
@@ -299,12 +275,6 @@ Searching text
 
       Approximate matches are candidates for review. An edit can change a number,
       sign or negation; a small distance does not establish equivalent meaning.
-
-      |history_begin|
-
-      * New in v2.2
-
-      |history_end|
 
 
 .. rubric:: Footnotes

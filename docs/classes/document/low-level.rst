@@ -28,12 +28,9 @@ Objects and keys
 
     .. method:: xref_object(xref, compressed=False, ascii=False)
 
-        * New in v1.16.8
-        * Changed in v1.18.10
-
         PDF only: Return the definition source of a PDF object.
 
-        :arg int xref: the object's :data:`xref`. *Changed in v1.18.10:* A value of `-1` returns the PDF trailer source.
+        :arg int xref: the object's :data:`xref`. A value of `-1` returns the PDF trailer source.
         :arg bool compressed: whether to generate a compact output with no line breaks or spaces.
         :arg bool ascii: whether to ASCII-encode binary data.
 
@@ -43,11 +40,9 @@ Objects and keys
 
     .. method:: xref_get_keys(xref)
 
-        * New in v1.18.7
-
         PDF only: Return the PDF dictionary keys of the :data:`dictionary` object provided by its xref number.
 
-        :arg int xref: the :data:`xref`. *(Changed in v1.18.10)* Use `-1` to access the special dictionary "PDF trailer".
+        :arg int xref: the :data:`xref`. Use `-1` to access the special dictionary "PDF trailer".
 
         :rtype: list
 
@@ -66,11 +61,9 @@ Objects and keys
 
     .. method:: xref_get_key(xref, key)
 
-        * New in v1.18.7
-
         PDF only: Return type and value of a PDF dictionary key of a :data:`dictionary` object given by its xref.
 
-        :arg int xref: the :data:`xref`. *Changed in v1.18.10:* Use `-1` to access the special dictionary "PDF trailer".
+        :arg int xref: the :data:`xref`. Use `-1` to access the special dictionary "PDF trailer".
 
         :arg str key: the desired PDF key. Must **exactly** match (case-sensitive) one of the keys contained in :meth:`Document.xref_get_keys`.
 
@@ -113,14 +106,11 @@ Objects and keys
 
     .. method:: xref_set_key(xref, key, value)
 
-        * New in v1.18.7, changed in v 1.18.13
-        * Changed in v1.19.4: remove a key "physically" if set to "null".
-
         PDF only: Set (add, update, delete) the value of a PDF key for the :data:`dictionary` object given by its xref.
 
         .. caution:: This is an expert function: if you do not know what you are doing, there is a high risk to render (parts of) the PDF unusable. Please do consult :ref:`AdobeManual` about object specification formats (page 18) and the structure of special dictionary types like page objects.
 
-        :arg int xref: the :data:`xref`. *Changed in v1.18.13:* To update the PDF trailer, specify -1.
+        :arg int xref: the :data:`xref`. To update the PDF trailer, specify -1.
         :arg str key: the desired PDF key (without leading "/"). Must not be empty. Any valid PDF key -- whether already present in the object (which will be overwritten) -- or new. It is possible to use PDF path notation like `"Resources/ExtGState"` -- which sets the value for key `"/ExtGState"` as a sub-object of `"/Resources"`.
         :arg str value: the value for the key. It must be a non-empty string and, depending on the desired PDF object type, the following rules must be observed. There is some syntax checking, but **no type checking** and no checking if it makes sense PDF-wise, i.e. **no semantics checking**. Upper / lower case is important!
 
@@ -131,7 +121,7 @@ Objects and keys
         * **dict** -- a string like `"<< ... >>"`. The brackets are required and must enclose a valid PDF dictionary definition. The empty dictionary `"<<>>"` is possible and *equivalent* to removing the key.
         * **int** -- an integer formatted **as a string**.
         * **float** -- a float formatted **as a string**. Scientific notation (with exponents) is **not allowed by PDF**.
-        * **null** -- the string `"null"`. This is the PDF equivalent to Python's `None` and causes the key to be ignored -- however not necessarily removed, resp. removed on saves with garbage collection. *Changed in v1.19.4:* If the key is no path hierarchy (i.e. contains no slash "/"), then it will be completely removed.
+        * **null** -- the string `"null"`. This is the PDF equivalent to Python's `None` and causes the key to be ignored -- however not necessarily removed, resp. removed on saves with garbage collection. If the key is no path hierarchy (i.e. contains no slash "/"), then it will be completely removed.
         * **bool** -- one of the strings `"true"` or `"false"`.
         * **name** -- a valid PDF name with a leading slash like this: `"/PageLayout"`. See page 16 of the :ref:`AdobeManual`.
         * **string** -- a valid PDF string. **All PDF strings must be enclosed by brackets**. Denote the empty string as `"()"`. Depending on its content, the possible brackets are
@@ -151,8 +141,6 @@ Objects and keys
 
     .. method:: update_object(xref, text, page=None)
 
-        * New in v1.16.8
-
         PDF only: Replace object definition of :data:`xref` with the provided string. The xref may also be new, in which case this instruction completes the object definition. If a page object is also given, its links and annotations will be reloaded afterwards.
 
         :arg int xref: :data:`xref` number.
@@ -166,8 +154,6 @@ Objects and keys
 
 
     .. method:: Document.xref_copy(source, target, *, keep=None)
-
-        * New in v1.19.5
 
         PDF Only: Make ``target`` xref an exact copy of ``source``. If ``source`` is a :data:`stream`, then this data is also copied.
 
@@ -186,14 +172,10 @@ Objects and keys
 
     .. method:: pdf_catalog()
 
-        * New in v1.16.8
-
         PDF only: Return the :data:`xref` number of the PDF catalog (or root) object. Use that number with :meth:`Document.xref_object` to see its source.
 
 
     .. method:: pdf_trailer(compressed=False, ascii=False)
-
-        * New in v1.16.8
 
         PDF only: Return the trailer source of the PDF,  which is usually located at the PDF file's end. This is :meth:`Document.xref_object` with an :data:`xref` argument of -1.
 
@@ -211,8 +193,6 @@ Streams
 
     .. method:: xref_stream(xref)
 
-        * New in v1.16.8
-
         PDF only: Return the **decompressed** contents of the :data:`xref` stream object.
 
         :arg int xref: :data:`xref` number.
@@ -223,8 +203,6 @@ Streams
 
     .. method:: xref_stream_raw(xref)
 
-        * New in v1.16.8
-
         PDF only: Return the **unmodified** (esp. **not decompressed**) contents of the :data:`xref` stream object. Otherwise equal to :meth:`Document.xref_stream`.
 
         :rtype: bytes
@@ -233,17 +211,13 @@ Streams
 
     .. method:: update_stream(xref, stream, new=True, compress=True)
 
-        * New in v.1.16.8
-        * Changed in v1.19.2: added parameter "compress"
-        * Changed in v1.19.6: deprecated parameter "new". Now confirms that the object is a PDF dictionary object.
-
         Replace the stream of an object identified by :data:`xref`, which must be a PDF dictionary. If the object is no :data:`stream`, it will be turned into one. The function automatically performs a compress operation ("deflate") where beneficial.
 
         :arg int xref: :data:`xref` number.
 
         :arg bytes|bytearray|BytesIO stream: the new content of the stream.
 
-        *(Changed in v1.14.13:)* *io.BytesIO* objects are now also supported.
+        *io.BytesIO* objects are now also supported.
 
         :arg bool new: *deprecated* and ignored. Will be removed some time after v1.20.0.
         :arg bool compress: whether to compress the inserted stream. If `True` (default), the stream will be inserted using `/FlateDecode` compression (if beneficial), otherwise the stream will inserted as is.

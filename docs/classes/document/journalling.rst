@@ -28,14 +28,10 @@ Journalling
 
     .. method:: journal_enable()
 
-        * New in v1.19.0
-
         PDF only: Enable journalling. Use this before you start logging operations.
 
 
     .. method:: journal_start_op(name=None)
-
-        * New in v1.19.0
 
         PDF only: Start journalling an *"operation"* identified by a string "name". Updates will fail for a journal-enabled PDF, if no operation has been started.
 
@@ -44,14 +40,10 @@ Journalling
 
     .. method:: journal_stop_op()
 
-        * New in v1.19.0
-
         PDF only: Stop the current operation. The updates between start and stop of an operation belong to the same unit of work and will be undone / redone together.
 
 
     .. method:: journal_position()
-
-        * New in v1.19.0
 
         PDF only: Return the numbers of the current operation and the total operation count.
 
@@ -60,14 +52,10 @@ Journalling
 
     .. method:: journal_op_name(step)
 
-        * New in v1.19.0
-
         PDF only: Return the name of operation number *step.*
 
 
     .. method:: journal_can_do()
-
-        * New in v1.19.0
 
         PDF only: Show whether forward ("redo") and / or backward ("undo") executions are possible from the current journal position.
 
@@ -76,21 +64,15 @@ Journalling
 
     .. method:: journal_undo()
 
-        * New in v1.19.0
-
         PDF only: Revert (undo) the current step in the journal. This moves towards the journal's top.
 
 
     .. method:: journal_redo()
 
-        * New in v1.19.0
-
         PDF only: Re-apply (redo) the current step in the journal. This moves towards the journal's bottom.
 
 
     .. method:: journal_save(filename)
-
-        * New in v1.19.0
 
         PDF only: Save the journal to a file.
 
@@ -99,16 +81,12 @@ Journalling
 
     .. method:: journal_load(filename)
 
-        * New in v1.19.0
-
         PDF only: Load journal from a file. Enables journalling for the document. If journalling is already enabled, an exception is raised.
 
         :arg str,fp filename: the filename (str) of the journal or a file object opened as "rb" (or an `io.BytesIO()` object).
 
 
     .. method:: save_snapshot(filename)
-
-        * New in v1.19.0
 
         PDF only: Saves a "snapshot" of the document. This is a PDF document with a special, incremental-save format compatible with journalling -- therefore no save options are available. Saving a snapshot is not possible for new documents.
 

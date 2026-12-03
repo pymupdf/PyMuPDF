@@ -119,8 +119,8 @@ Finding tables
 
       |history_begin|
 
-      * New in version 1.23.0
-      * Changed in version 1.23.19: new argument `add_lines`.
+      * New in v1.23.0
+      * Changed in v1.23.19: new argument `add_lines`.
 
       |history_end|
 

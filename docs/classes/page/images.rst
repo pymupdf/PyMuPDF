@@ -41,7 +41,7 @@ Rendering
      All parameters are *keyword-only.*
 
      :arg matrix_like matrix: default is :ref:`Identity`.
-     :arg int dpi: desired resolution in x and y direction. If not `None`, the `"matrix"` parameter is ignored. (New in v1.19.2)
+     :arg int dpi: desired resolution in x and y direction. If not `None`, the `"matrix"` parameter is ignored.
      :arg colorspace: The desired colorspace, one of "GRAY", "RGB" or "CMYK" (case insensitive). Or specify a :ref:`Colorspace`, ie. one of the predefined ones: :data:`csGRAY`, :data:`csRGB` or :data:`csCMYK`.
      :type colorspace: str or :ref:`Colorspace`
      :arg irect_like clip: restrict rendering to the intersection of this area with the page's rectangle.
@@ -49,7 +49,6 @@ Rendering
 
        |history_begin|
 
-       Changed in v1.14.17
          The default alpha value is now ``False``.
 
          * Generated with *alpha=True*
@@ -63,7 +62,7 @@ Rendering
 
        |history_end|
 
-     :arg bool annots: *(new in version 1.16.0)* whether to also render annotations or to suppress them. You can create pixmaps for annotations separately.
+     :arg bool annots: whether to also render annotations or to suppress them. You can create pixmaps for annotations separately.
 
      :rtype: :ref:`Pixmap`
      :returns: Pixmap of the page. For fine-controlling the generated image, the by far most important parameter is **matrix**. E.g. you can increase or decrease the image resolution by using **Matrix(xzoom, yzoom)**. If zoom > 1, you will get a higher resolution: zoom=2 will double the number of pixels in that direction and thus generate a 2 times larger image. Non-positive values will flip horizontally, resp. vertically. Similarly, matrices also let you rotate or shear, and you can combine effects via e.g. matrix multiplication. See the :ref:`Matrix` section to learn more.
@@ -88,12 +87,6 @@ Rendering
                ...:
             In [11]:
 
-     |history_begin|
-
-     * Changed in v1.19.2: added support of parameter dpi.
-
-     |history_end|
-
 
    .. index::
       pair: matrix; get_svg_image
@@ -103,7 +96,7 @@ Rendering
      Create an SVG image from the page. Only full page images are currently supported.
 
      :arg matrix_like matrix: a matrix, default is :ref:`Identity`.
-     :arg bool text_as_path: -- controls how text is represented. ``True`` outputs each character as a series of elementary draw commands, which leads to a more precise text display in browsers, but a **very much larger** output for text-oriented pages. Display quality for ``False`` relies on the presence of the referenced fonts on the current system. For missing fonts, the internet browser will fall back to some default -- leading to unpleasant appearances. Choose ``False`` if you want to parse the text of the SVG. (New in v1.17.5)
+     :arg bool text_as_path: -- controls how text is represented. ``True`` outputs each character as a series of elementary draw commands, which leads to a more precise text display in browsers, but a **very much larger** output for text-oriented pages. Display quality for ``False`` relies on the presence of the referenced fonts on the current system. For missing fonts, the internet browser will fall back to some default -- leading to unpleasant appearances. Choose ``False`` if you want to parse the text of the SVG.
 
      :returns: a UTF-8 encoded string that contains the image. Because SVG has XML syntax it can be saved in a text file, the standard extension is `.svg`.
 
@@ -129,9 +122,9 @@ Images and other resources
 
       Return a list of meta information dictionaries for all images displayed by the page. This works for all document types.
 
-      :arg bool hashes: Compute the MD5 hashcode for each encountered image, which allows identifying image duplicates. This adds the key `"digest"` to the output, whose value is a 16 byte `bytes` object. (New in v1.18.13)
+      :arg bool hashes: Compute the MD5 hashcode for each encountered image, which allows identifying image duplicates. This adds the key `"digest"` to the output, whose value is a 16 byte `bytes` object.
 
-      :arg bool xrefs: **PDF only.** Try to find the :data:`xref` for each image. Implies `hashes=True`. Adds the `"xref"` key to the dictionary. If not found, the value is 0, which means, the image is either "inline" or its xref is undetectable for some reason. Please note that this option has an extended response time, because the MD5 hashcode will be computed at least two times for each image with an xref. (New in v1.18.13)
+      :arg bool xrefs: **PDF only.** Try to find the :data:`xref` for each image. Implies `hashes=True`. Adds the `"xref"` key to the dictionary. If not found, the value is 0, which means, the image is either "inline" or its xref is undetectable for some reason. Please note that this option has an extended response time, because the MD5 hashcode will be computed at least two times for each image with an xref.
 
       :rtype: list[dict]
       :returns: A list of dictionaries. This includes information for **exactly those** images, that are shown on the page -- including *"inline images"*. The dictionary layout is similar to that of image blocks in `page.get_text("dict")`.
@@ -159,13 +152,6 @@ Images and other resources
 
          Multiple occurrences of the same image are always reported. You can detect duplicates by comparing their `digest` values.
 
-      |history_begin|
-
-      * New in v1.18.11
-      * Changed in v1.18.13: added image MD5 hashcode computation and :data:`xref` search.
-
-      |history_end|
-
 
    .. index::
       pair: transform; get_image_rects
@@ -184,12 +170,6 @@ Images and other resources
       :rtype: list
       :returns: Boundary boxes and respective transformation matrices for each image occurrence on the page. If the item is not on the page, an empty list `[]` is returned.
 
-      |history_begin|
-
-      New in v1.18.13
-
-      |history_end|
-
 
    .. index::
       pair: transform; get_image_bbox
@@ -198,32 +178,19 @@ Images and other resources
 
       PDF only: Return boundary box and transformation matrix of an embedded image.
 
+      Only images referenced directly by the page, or by a Form XObject directly referenced by the page, are considered. If the page does not actually display the image, an infinite rectangle is returned. Formally invalid parameters raise an exception.
+
       :arg list,str name: an item of the list :meth:`Page.get_images` with *full=True* specified, or the reference **name** entry of such an item, which is item[-3] (or item[7] respectively).
-      :arg bool transform: return the matrix used to transform the image rectangle to the bbox on the page (new in v1.18.11). Default is just the bbox. If true, then a tuple `(bbox, matrix)` is returned.
+      :arg bool transform: return the matrix used to transform the image rectangle to the bbox on the page. Default is just the bbox. If true, then a tuple `(bbox, matrix)` is returned.
 
       :rtype: :ref:`Rect` or (:ref:`Rect`, :ref:`Matrix`)
       :returns: the boundary box of the image -- optionally also its transformation matrix.
 
-        |history_begin|
-
-        * (Changed in v1.16.7): If the page in fact does not display this image, an infinite rectangle is returned now. In previous versions, an exception was raised. Formally invalid parameters still raise exceptions.
-        * (Changed in v1.17.0): Only images referenced directly by the page are considered. This means that images occurring in embedded PDF pages are ignored and an exception is raised.
-        * (Changed in v1.18.5): Removed the restriction introduced in v1.17.0: any item of the page's image list may be specified.
-        * (Changed in v1.18.11): Partially re-instated a restriction: only those images are considered, that are either directly referenced by the page or by a Form XObject directly referenced by the page.
-        * (Changed in v1.18.11): Optionally also return the transformation matrix together with the bbox as the tuple `(bbox, transform)`.
-
-        |history_end|
 
       .. note::
 
          1. Be aware that :meth:`Page.get_images` may contain "dead" entries i.e. images, which the page **does not display**. This is no error, but intended by the PDF creator. No exception will be raised in this case, but an infinite rectangle is returned. You can avoid this from happening by executing :meth:`Page.clean_contents` before this method.
          2. The image's "transformation matrix" is defined as the matrix, for which the expression `bbox / transform == pymupdf.Rect(0, 0, 1, 1)` is true, lookup details here: :ref:`ImageTransformation`.
-
-      |history_begin|
-
-      * Changed in v1.18.11: return image transformation matrix
-
-      |history_end|
 
 
    .. method:: get_xobjects()
@@ -350,32 +317,6 @@ Changing images and colors
            :meth:`Document.convert_to_pdf` for how to obtain intermediary PDFs
            usable for that method.
 
-      |history_begin|
-
-      * Changed in v1.14.1: By default, the image keeps its aspect ratio.
-      * Changed in v1.14.11: Added args `keep_proportion`, `rotate`.
-      * Changed in v1.14.13:
-
-        *
-          The image is now always placed **centered** in the rectangle, i.e.
-          the centers of image and rectangle are equal.
-        * Added support for `stream` as `io.BytesIO`.
-
-      * Changed in v1.17.6:
-        Insertion rectangle no longer needs to have a non-empty intersection
-        with the page's :attr:`Page.cropbox` [#f5]_.
-      * Changed in v1.18.1: Added `mask` arg.
-      * Changed in v1.18.3: Added `oc` arg.
-      * Changed in v1.18.13:
-
-        * Allow providing the image as the xref of an existing one.
-        * Added `xref` arg.
-        * Return `xref` of stored image.
-
-      * Changed in v1.19.3: deprecate and ignore `alpha` arg.
-
-      |history_end|
-
 
    .. index::
       pair: filename; replace_image
@@ -446,7 +387,6 @@ Changing images and colors
 
 .. rubric:: Footnotes
 
-.. [#f5] The previous algorithm caused images to be **shrunk** to this intersection. Now the image can be anywhere on :attr:`Page.mediabox`, potentially being invisible or only partially visible if the cropbox (representing the visible page part) is smaller.
 
 .. [#f10] This value is always 96, the default of the PDF interpreter. It **does not reflect** the resolution of the image itself. If you need the image's resolution, use the :meth:`Pixmap.xres` and :meth:`Pixmap.yres` attributes of the :ref:`Pixmap` created from the image binary.
 

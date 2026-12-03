@@ -30,7 +30,7 @@ Forms
 
     ``False`` if this is not a PDF or has no form fields, otherwise the number of root form fields (fields with no ancestors).
 
-    *(Changed in v1.16.4)* Returns the total number of (root) form fields.
+    Returns the total number of (root) form fields.
 
     :type: bool,int
 
@@ -44,7 +44,7 @@ Forms
 
     .. method:: get_form_fields(repair=False, verbose=False)
 
-        * New in v2.2
+        |new_in_v2_2|
 
         PDF only: Return all form fields and widgets as a :class:`FormFields` object.
 
@@ -56,14 +56,12 @@ Forms
 
     .. method:: recalculate_form()
 
-        * New in v2.2
+        |new_in_v2_2|
 
         PDF only: Recalculate the form fields of the document. All form fields containing cross-field calculation code (JavaScript) will be updated by executing their scripts.
 
 
     .. method:: need_appearances(value=None)
-
-        * New in v1.17.4
 
         PDF only: Get or set the */NeedAppearances* property of Form PDFs. Quote: *"(Optional) A flag specifying whether to construct appearance streams and appearance dictionaries for all widget annotations in the document ... Default value: false."* This may help controlling the behavior of some readers / viewers.
 

@@ -33,7 +33,7 @@ Adding annotations
       :arg point_like point: the top left point of a 20 x 20 rectangle containing the MuPDF-provided "note" icon.
 
       :arg str text: the commentary text. This will be shown on double clicking or hovering over the icon. May contain any Latin characters.
-      :arg str icon: choose one of "Note" (default), "Comment", "Help", "Insert", "Key", "NewParagraph", "Paragraph" as the visual symbol for the embodied text [#f4]_. (New in v1.16.0)
+      :arg str icon: choose one of "Note" (default), "Comment", "Help", "Insert", "Key", "NewParagraph", "Paragraph" as the visual symbol for the embodied text [#f4]_.
 
       :rtype: :ref:`Annot`
       :returns: the created annotation. Stroke color yellow = (1, 1, 0), no fill color support.
@@ -98,12 +98,6 @@ Adding annotations
       :rtype: :ref:`Annot`
       :returns: the created annotation.
 
-      |history_begin|
-
-      * Changed in v1.19.6: add border color parameter
-
-      |history_end|
-
 
    .. method:: add_caret_annot(point)
 
@@ -117,12 +111,6 @@ Adding annotations
       .. image:: ../../images/img-caret-annot.*
          :scale: 70
 
-      |history_begin|
-
-      * New in v1.16.0
-
-      |history_end|
-
 
    .. method:: add_file_annot(point, buffer_, filename, ufilename=None, desc=None, icon="PushPin")
 
@@ -132,12 +120,10 @@ Adding annotations
 
       :arg bytes,bytearray,BytesIO buffer_: the data to be stored (actual file content, any data, etc.).
 
-         Changed in v1.14.13: *io.BytesIO* is now also supported.
-
       :arg str filename: the filename to associate with the data.
       :arg str ufilename: the optional PDF unicode version of filename. Defaults to filename.
       :arg str desc: an optional description of the file. Defaults to filename.
-      :arg str icon: choose one of "PushPin" (default), "Graph", "Paperclip", "Tag" as the visual symbol for the attached data [#f4]_. (New in v1.16.0)
+      :arg str icon: choose one of "PushPin" (default), "Graph", "Paperclip", "Tag" as the visual symbol for the attached data [#f4]_.
 
       :rtype: :ref:`Annot`
       :returns: the created annotation.  Stroke color yellow = (1, 1, 0), no fill color support.
@@ -196,18 +182,18 @@ Adding annotations
         Therefore, we **strongly recommend** to use the `quads` option for text searches, to ensure correct annotations. A similar consideration applies to marking **text spans** extracted with the "dict" / "rawdict" options of :meth:`Page.get_text`. For more details on how to compute quadrilaterals in this case, see section "How to Mark Non-horizontal Text" of :ref:`FAQ`.
 
       :arg rect_like,quad_like,list,tuple quads:
-        the location(s) -- rectangle(s) or quad(s) -- to be marked. (Changed in v1.14.20)
+        the location(s) -- rectangle(s) or quad(s) -- to be marked.
         A list or tuple must consist of :data:`rect_like` or :data:`quad_like` items (or even a mixture of either).
         Every item must be finite, convex and not empty (as applicable).
-        **Set this parameter to** ``None`` if you want to use the following arguments (Changed in v1.16.14).
+        **Set this parameter to** ``None`` if you want to use the following arguments.
         And vice versa: if not ``None``, the remaining parameters must be ``None``.
 
-      :arg point_like start: start text marking at this point. Defaults to the top-left point of *clip*. Must be provided if `quads` is ``None``. (New in v1.16.14)
-      :arg point_like stop: stop text marking at this point. Defaults to the bottom-right point of *clip*. Must be used if `quads` is ``None``. (New in v1.16.14)
-      :arg rect_like clip: only consider text lines intersecting this area. Defaults to the page rectangle. Only use if `start` and `stop` are provided. (New in v1.16.14)
+      :arg point_like start: start text marking at this point. Defaults to the top-left point of *clip*. Must be provided if `quads` is ``None``.
+      :arg point_like stop: stop text marking at this point. Defaults to the bottom-right point of *clip*. Must be used if `quads` is ``None``.
+      :arg rect_like clip: only consider text lines intersecting this area. Defaults to the page rectangle. Only use if `start` and `stop` are provided.
 
-      :rtype: :ref:`Annot` or ``None`` (changed in v1.16.14).
-      :returns: the created annotation. If *quads* is an empty list, **no annotation** is created (changed in v1.16.14).
+      :rtype: :ref:`Annot` or ``None``.
+      :returns: the created annotation. If *quads* is an empty list, **no annotation** is created.
 
       .. note::
         You can use parameters *start*, *stop* and *clip* to highlight consecutive lines between the points *start* and *stop* (starting with v1.16.14).
@@ -303,12 +289,6 @@ Accessing and deleting annotations
                   ...:     page = doc.reload_page(page)
                In [6]:
 
-      |history_begin|
-
-      * New in v1.16.4
-
-      |history_end|
-
 
    .. attribute:: first_annot
 
@@ -328,24 +308,12 @@ Accessing and deleting annotations
 
       .. note:: Methods :meth:`Page.annot_names`, :meth:`Page.annot_xrefs` provide lists of names or xrefs, respectively, from where an item may be picked and loaded via this method.
 
-      |history_begin|
-
-      * New in v1.17.1
-
-      |history_end|
-
 
    .. method:: annot_names()
 
       PDF only: return a list of the names of annotations, widgets and links. Technically, these are the */NM* values of every PDF object found in the page's */Annots*  array.
 
       :rtype: list
-
-      |history_begin|
-
-      * New in v1.16.10
-
-      |history_end|
 
 
    .. method:: annot_xrefs()
@@ -355,16 +323,10 @@ Accessing and deleting annotations
       :rtype: list
       :returns: a list of items *(xref, type)* where type is the annotation type. Use the type to tell apart links, fields and annotations, see :ref:`AnnotationTypes`.
 
-      |history_begin|
-
-      * New in v1.17.1
-
-      |history_end|
-
 
    .. method:: delete_annot(annot)
 
-      * The removal will now include any bound 'Popup' or response annotations and related objects (changed in v1.16.6).
+      * The removal will now include any bound 'Popup' or response annotations and related objects.
 
       PDF only: Delete annotation from the page and return the next one.
 

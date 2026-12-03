@@ -29,8 +29,6 @@ Like annotations, widgets also lose connection to their page when the page becom
 
     .. method:: button_states
 
-      *New in version 1.18.15*
-
        Return the names of On / Off (i.e. selected / clicked or not) states a button field may have. While the 'Off' state usually is also named like so, the 'On' state is often given a name relating to the functional context, for example 'Yes', 'Female', etc.
 
        This method helps finding out the possible values of :attr:`field_value` in these cases.
@@ -43,7 +41,7 @@ Like annotations, widgets also lose connection to their page when the page becom
 
     .. method:: on_state
 
-      * New in version 1.22.2
+      * New in v1.22.2
 
        Return the value of the "ON" state of check boxes and radio buttons. For check boxes this is always the value "Yes". For radio buttons, this is the value to select / activate the button.
 
@@ -167,43 +165,33 @@ Like annotations, widgets also lose connection to their page when the page becom
 
     .. attribute:: script
 
-       * New in version 1.16.12
-
        JavaScript text (unicode) for an action associated with the widget, or ``None``. This is the only script action supported for **button type** widgets.
 
     .. attribute:: script_stroke
-
-       * New in version 1.16.12
 
        JavaScript text (unicode) to be performed when the user types a key-stroke into a text field or combo box or modifies the selection in a scrollable list box. This action can check the keystroke for validity and reject or modify it. ``None`` if not present.
 
     .. attribute:: script_format
 
-       * New in version 1.16.12
-
        JavaScript text (unicode) to be performed before the field is formatted to display its current value. This action can modify the field's value before formatting. ``None`` if not present.
 
     .. attribute:: script_change
-
-       * New in version 1.16.12
 
        JavaScript text (unicode) to be performed when the field's value is changed. This action can check the new value for validity. ``None`` if not present.
 
     .. attribute:: script_calc
 
-       * New in version 1.16.12
-
        JavaScript text (unicode) to be performed to recalculate the value of this field when that of another field changes. ``None`` if not present.
 
     .. attribute:: script_blur
 
-       * New in version 1.22.6
+       * New in v1.22.6
 
        JavaScript text (unicode) to be performed on losing the focus of this field. ``None`` if not present.
 
     .. attribute:: script_focus
 
-       * New in version 1.22.6
+       * New in v1.22.6
 
        JavaScript text (unicode) to be performed on focusing this field. ``None`` if not present.
 

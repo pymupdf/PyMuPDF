@@ -63,7 +63,7 @@ The combination of these two approaches ensures that the FormFields object has a
 
 .. class:: FormFields
 
-   * New in v2.2
+   |new_in_v2_2|
 
    .. method:: __init__(doc, repair=False, verbose=False)
 

@@ -192,12 +192,6 @@ In a nutshell, this is what you can do with PyMuPDF:
 
       :returns: the label string like "vii" for Roman numbering or "" if not defined.
 
-      |history_begin|
-
-      * New in v1.18.6
-
-      |history_end|
-
 
    .. attribute:: number
 

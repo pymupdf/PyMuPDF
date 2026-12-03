@@ -104,8 +104,6 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
    .. method:: __init__(self, source, mask, /)
       :no-index:
 
-      * New in v1.18.18
-
       **Copy and add image mask:** Copy *source* pixmap, add an alpha channel with transparency data from a mask pixmap.
 
       :arg source: pixmap without alpha channel.
@@ -162,8 +160,6 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
 
       :arg bytes,bytearray,BytesIO stream: Data containing a complete, valid image. Could have been created by e.g. *stream = bytearray(open('image.file', 'rb').read())*.
 
-         *Changed in version 1.14.13:* *io.BytesIO* is now also supported.
-
 
    .. method:: __init__(self, colorspace, width, height, samples, alpha, /)
       :no-index:
@@ -179,7 +175,7 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
 
       :arg bytes,bytearray samples:  an area containing all pixels of the image. Must include alpha values if specified.
 
-         *Changed in version 1.14.13:* Data are now **copied** to the pixmap, so may safely be deleted or become unavailable.
+         Data are **copied** to the pixmap, so may safely be deleted or become unavailable.
 
       :arg bool alpha: whether a transparency channel is included.
 
@@ -231,7 +227,7 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
 
    .. method:: flip_rotate(mode)
 
-      * New in v2.0
+      |new_in_v2_0|
 
       Rotate the pixmap by a multiple of 90 degrees or flip it horizontally or vertically.
 
@@ -265,7 +261,7 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
 
    .. method:: set_pixel(x, y, color)
 
-      *New in version 1.14.7:* Manipulate the pixel at location (x, y) (column, line).
+      Manipulate the pixel at location (x, y) (column, line).
 
       :arg int x: the column number of the pixel. Must be in `range(pix.width)`.
       :arg int y: the line number of the pixel. Must be in `range(pix.height)`.
@@ -273,7 +269,7 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
 
    .. method:: set_rect(bbox, color)
 
-      *New in version 1.14.8:* Set the pixels of a rectangle to a value.
+      Set the pixels of a rectangle to a value.
 
       :arg irect_like bbox: the rectangle to be filled with the value. The actual area is the intersection of this parameter and :attr:`Pixmap.irect`. For an empty intersection (or an invalid parameter), no change will happen.
       :arg sequence color: the desired value, given as a sequence of integers in `range(256)`. The length of the sequence must equal :attr:`Pixmap.n`, which includes any alpha byte.
@@ -288,8 +284,6 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
 
    .. method:: set_origin(x, y)
 
-      * New in v1.17.7
-
       Set the x and y values of the pixmap's top-left point.
 
       :arg int x: x coordinate
@@ -298,11 +292,7 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
 
    .. method:: set_dpi(xres, yres)
 
-      * New in v1.16.17
-
-      * Changed in v1.18.0: When saving as a PNG image, these values will be stored now.
-
-      Set the resolution (dpi) in x and y direction.
+      Set the resolution (dpi) in x and y direction. When saving as a PNG image, these values are stored in the file.
 
       :arg int xres: resolution in x direction.
       :arg int yres: resolution in y direction.
@@ -310,12 +300,10 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
 
    .. method:: set_alpha(alphavalues=None, premultiply=1, opaque=None, matte=None)
 
-      * Changed in v 1.18.13
-
       Change the alpha values. The pixmap must have an alpha channel.
 
-      :arg bytes,bytearray,BytesIO alphavalues: the new alpha values. If provided, its length must be at least *width * height*. If omitted (`None`), all alpha values are set to 255 (no transparency). *Changed in version 1.14.13:* *io.BytesIO* is now also accepted.
-      :arg bool premultiply: *New in v1.18.13:* whether to premultiply color components with the alpha value.
+      :arg bytes,bytearray alphavalues: the new alpha values. If provided, its length must be at least *width * height*. If omitted (`None`), all alpha values are set to 255 (no transparency).
+      :arg bool premultiply: whether to premultiply color components with the alpha value.
       :arg list,tuple opaque: ignore the alpha value and set this color to fully transparent. A sequence of integers in `range(256)` with a length of :attr:`Pixmap.n`. Default is ``None``. For example, a typical choice for RGB would be `opaque=(255, 255, 255)` (white).
       :arg list,tuple matte: the background color the pixmap's colors were pre-blended with. A sequence of integers in `range(256)` with a length of :attr:`Pixmap.n` minus the alpha byte. If given, each color component `c` is replaced by `(c - matte) * alpha / 255` and *premultiply* is ignored. Default is ``None``.
 
@@ -374,8 +362,9 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
 
    .. method:: tobytes(output="png", jpg_quality=95)
 
-      * New in version 1.14.5: Return the pixmap as a *bytes* memory object of the specified format -- similar to :meth:`save`.
       * Changed in v1.22.0: Added **direct JPEG support**. Image quality can be influenced via new parameter "jpg_quality".
+
+      Return the pixmap as a *bytes* memory object of the specified format -- similar to :meth:`save`.
 
       :arg str output: The desired image format. The default is "png". For possible values see :ref:`PixmapOutput`.
       :arg int jpg_quality: The desired image quality, default 95. Only applies to JPEG images, else ignored. This parameter trades quality against file size. A value of 98 is close to lossless. Higher values should not lead to better quality.
@@ -386,8 +375,6 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
       :arg str output: The requested image format. The default is "png". For other possible values see :ref:`PixmapOutput`.
 
    .. method:: pdfocr_save(filename, compress=True, language="eng", tessdata=None)
-
-      * New in v1.19.0
 
       * Changed in v1.22.5: Support of new parameter for Tesseract's tessdata.
 
@@ -401,8 +388,6 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
       .. note:: **Will fail** if Tesseract is not installed or if the environment variable "TESSDATA_PREFIX" is not set to the `tessdata` folder name and not provided as parameter.
 
    .. method:: pdfocr_tobytes(compress=True, language="eng", tessdata=None)
-
-      * New in v1.19.0
 
       * Changed in v1.22.5: Support of new parameter for Tesseract's tessdata.
 
@@ -449,8 +434,6 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
 
    ..  method:: pil_tobytes(*args, **kwargs)
 
-      * New in v1.17.3
-
       Return an image as a bytes object in the specified format using Pillow. For example `stream = pix.pil_tobytes(format="WEBP", optimize=True, dpi=(150, 150))`. Also see above. For details on other parameters see the Pillow documentation.
 
       :raises ImportError: if Pillow is not installed.
@@ -459,8 +442,6 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
 
 
    ..  method:: warp(quad, width, height)
-
-      * New in v1.19.3
 
       Return a new pixmap by "warping" the quad such that the quad corners become the new pixmap's corners. The target pixmap's `irect` will be `(0, 0, width, height)`.
 
@@ -477,12 +458,9 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
 
    ..  method:: color_count(colors=False, clip=None)
 
-      * New in v1.19.2
-      * Changed in v1.19.3
-
       Determine the pixmap's unique colors and their count.
 
-      :arg bool colors: *(changed in v1.19.3)* If `True` return a dictionary of color pixels and their usage count, else just the number of unique colors.
+      :arg bool colors: If `True` return a dictionary of color pixels and their usage count, else just the number of unique colors.
       :arg rect_like clip: a rectangle inside :attr:`Pixmap.irect`. If provided, only those pixels are considered. This allows inspecting sub-rectangles of a given pixmap directly -- instead of building sub-pixmaps.
       :rtype: dict or int
       :returns: either the number of colors, or a dictionary with the items `pixel: count`. The pixel key is a `bytes` object of length :attr:`Pixmap.n`.
@@ -494,8 +472,6 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
 
 
    ..  method:: color_topusage(clip=None)
-
-      * New in v1.19.3
 
       Return the most frequently used color and its relative frequency.
 
@@ -534,16 +510,12 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
 
    .. attribute:: is_monochrome
 
-      * New in v1.19.2
-
       Is `True` for a gray pixmap which only has the colors black and white.
 
       :type: bool
 
 
    .. attribute:: is_unicolor
-
-      * New in v1.19.2
 
       Is `True` if all pixels are identical (any colorspace). Where applicable, pixels with different alpha values will be treated as different colors.
 
@@ -563,14 +535,12 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
       This area can be passed to other graphics libraries like PIL (Python Imaging Library) to do additional processing like saving the pixmap in other image formats.
 
       .. note::
-         * The underlying data is typically a **large** memory area, from which a `bytes` copy is made for this attribute ... each time you access it: for example an RGB-rendered letter page has a samples size of almost 1.4 MB. So consider assigning a new variable to it or use the `memoryview` version :attr:`Pixmap.samples_mv` (new in v1.18.17).
+         * The underlying data is typically a **large** memory area, from which a `bytes` copy is made for this attribute... each time you access it: for example an RGB-rendered letter page has a samples size of almost 1.4 MB. So consider assigning a new variable to it or use the `memoryview` version :attr:`Pixmap.samples_mv`.
          * Any changes to the underlying data are available only after accessing this attribute again. This is different from using the memoryview version.
 
       :type: bytes
 
    .. attribute:: samples_mv
-
-      * New in v1.18.17
 
       Like :attr:`Pixmap.samples`, but in Python `memoryview` format. It is built pointing to the memory in the pixmap -- not from a copy of it. So its creation speed is independent from the pixmap size, and any changes to pixels will be available immediately.
 
@@ -591,8 +561,6 @@ Have a look at the :ref:`FAQ` section to see some pixmap usage "at work".
       :type: memoryview
 
    .. attribute:: samples_ptr
-
-      * New in v1.18.17
 
       Python pointer to the pixel area. This is a special integer format, which can be used by supporting applications (such as PyQt) to directly address the samples area and thus build their images extremely fast. For example::
 
