@@ -8,11 +8,13 @@ Fixed issues:
 
 * **Fixed** `4755 <https://github.com/pymupdf/PyMuPDF/issues/4755>`_: Unexpected behavior of annot.set_rect() with carets and strikeouts
 * **Fixed** `5270 <https://github.com/pymupdf/PyMuPDF/issues/5270>`_: delete_page() raises a SWIG TypeError when another page has an invalid UTF-16 GoTo destination
+* **Fixed** `5310 <https://github.com/pymupdf/PyMuPDF/issues/5310>`_: Document.extract_image raises "pixmap may not have alpha to save as JPEG" for a CMYK JPEG with a soft mask
 
 Other:
 
 * Modified return value from `Annot.rect` attribute.
 * Added `Annot.bounds` attribute.
+* Improved method `Document.recalculate_form() <https://pymupdf.readthedocs.io/en/latest/document.html#Document.recalculate_form>`_: we now generate new appearance streams for the widgets of form fields that are subject to cross-field calculations via JavaScript.
 
 
 **Changes in version 2.2** (2026-11-26)
