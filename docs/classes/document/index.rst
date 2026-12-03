@@ -216,7 +216,7 @@ The :ref:`Document` API is split across these pages:
 
         :arg float fontsize: the default :data:`fontsize` for reflowable document types. This parameter is ignored if none of the parameters ``rect`` or ``width`` and ``height`` are specified. Will be used to calculate the page layout.
 
-        :arg Archive archive: An optional :ref:`Archive` object to use as a source for resources like fonts and images. *(new in v1.28.0)*
+        :arg Archive archive: An optional :ref:`Archive` object to use as a source for resources like fonts and images. *(New in v1.28.0)*
 
         :raises TypeError: if the *type* of any parameter does not conform.
         :raises FileNotFoundError: if the file / path cannot be found. Re-implemented as subclass of `RuntimeError`.
@@ -300,8 +300,6 @@ The :ref:`Document` API is split across these pages:
 
 
     .. attribute:: is_repaired
-
-    * New in v1.18.2
 
     ``True`` if PDF has been repaired during open (because of major structure issues). Always ``False`` for non-PDF documents. If true, more details have been stored in `TOOLS.mupdf_warnings()`, and :meth:`Document.can_save_incrementally` will return ``False``.
 

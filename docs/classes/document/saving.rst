@@ -31,7 +31,7 @@ Write the document to a file, to a file object or to ``bytes``.
 
         PDF documents are saved in their **current state**.
 
-        Non-PDF documents are saved in PDF format. *(new in v1.28.0)*
+        Non-PDF documents are saved in PDF format. *(New in v1.28.0)*
 
         :arg str,Path,fp filename: The file path, `pathlib.Path` or file object to save to. A file object must have been created before via `open(...)` or `io.BytesIO()`. Choosing `io.BytesIO()` is similar to :meth:`Document.tobytes` below, which equals the `getvalue()` output of an internally created `io.BytesIO()`.
 
@@ -47,8 +47,8 @@ Write the document to a file, to a file object or to ``bytes``.
 
         :arg int deflate: Deflate (compress) uncompressed streams. See: :ref:`Compressing Files <CompressingFiles>` for full details on this parameter.
 
-        :arg bool deflate_images: *(new in v1.18.3)* Deflate (compress) uncompressed image streams [#f4]_.
-        :arg bool deflate_fonts: *(new in v1.18.3)* Deflate (compress) uncompressed fontfile streams [#f4]_.
+        :arg bool deflate_images: Deflate (compress) uncompressed image streams [#f4]_.
+        :arg bool deflate_fonts: Deflate (compress) uncompressed fontfile streams [#f4]_.
 
         :arg bool incremental: Only save changes to the PDF. Excludes "garbage" and "linear". Can only be used if *filename* is a string or a `pathlib.Path` and equal to :attr:`Document.name`. Cannot be used for files that are decrypted or repaired and also in some other cases. To be sure, check :meth:`Document.can_save_incrementally`. If this is false, saving to a new file is required.
 
@@ -69,17 +69,17 @@ Write the document to a file, to a file object or to ``bytes``.
 
         :arg bool appearance: (re)create the appearance streams of annotations and widgets while saving.
 
-        :arg int permissions: *(new in v1.16.0)* Set the desired permission levels. See :ref:`PermissionCodes` for possible values. Default is granting all.
+        :arg int permissions: Set the desired permission levels. See :ref:`PermissionCodes` for possible values. Default is granting all.
 
-        :arg int encryption: *(new in v1.16.0)* set the desired encryption method. See :ref:`EncryptionMethods` for possible values.
+        :arg int encryption: set the desired encryption method. See :ref:`EncryptionMethods` for possible values.
 
-        :arg str owner_pw: *(new in v1.16.0)* set the document's owner password. *(Changed in v1.18.3)* If not provided, the user password is taken if provided. The string length must not exceed 40 characters.
+        :arg str owner_pw: set the document's owner password. If not provided, the user password is taken if provided. The string length must not exceed 40 characters.
 
-        :arg str user_pw: *(new in v1.16.0)* set the document's user password. The string length must not exceed 40 characters.
+        :arg str user_pw: set the document's user password. The string length must not exceed 40 characters.
 
         :arg bool preserve_metadata: keep the document's metadata unchanged during the clean-up steps of saving (MuPDF write option `do_preserve_metadata`). Default is ``True``.
 
-        :arg int use_objstms: *(new in v1.24.0)* compression option that converts eligible PDF object definitions to information that is stored in some other object's :data:`stream` data. Depending on the `deflate` parameter value, the converted object definitions will be compressed -- which can lead to very significant file size reductions.
+        :arg int use_objstms: *(New in v1.24.0)* compression option that converts eligible PDF object definitions to information that is stored in some other object's :data:`stream` data. Depending on the `deflate` parameter value, the converted object definitions will be compressed -- which can lead to very significant file size reductions.
 
             See: :ref:`Compressing Files <CompressingFiles>` for full details on this parameter.
 
@@ -91,10 +91,10 @@ Write the document to a file, to a file object or to ``bytes``.
 
         See: :ref:`Compressing Files <CompressingFiles>` for full details on this parameter.
 
-        :arg bool raise_on_repair: *(new in v1.27.0)* If true we raise an exception if the save caused a repair.
+        :arg bool raise_on_repair: *(New in v1.27.0)* If true we raise an exception if the save caused a repair.
             This is useful because repairs can cause changes to be lost.
 
-        :arg bool reproducible: *(new in v1.28.2)* aim for reproducible (deterministic) output: the MuPDF version banner and `/Producer` value are not written. Combine with `no_new_id=True` if the file identifier should not change either.
+        :arg bool reproducible: *(New in v1.28.2)* aim for reproducible (deterministic) output: the MuPDF version banner and `/Producer` value are not written. Combine with `no_new_id=True` if the file identifier should not change either.
 
         Also see `Document.repair()`.
 
@@ -117,8 +117,6 @@ Write the document to a file, to a file object or to ``bytes``.
 
     .. method:: ez_save(filename, garbage=3, clean=False, deflate=True, deflate_images=True, deflate_fonts=True, incremental=False, ascii=False, expand=False, linear=False, pretty=False, encryption=PDF_ENCRYPT_NONE, permissions=4095, owner_pw=None, user_pw=None, no_new_id=True, preserve_metadata=True, use_objstms=1, compression_effort=0, raise_on_repair=False, reproducible=False)
 
-        * New in v1.18.11
-
         PDF only: The same as :meth:`Document.save` but with changed defaults `garbage=3, deflate=True, deflate_images=True, deflate_fonts=True, no_new_id=True, use_objstms=1`. All parameters have the same meaning as in :meth:`Document.save`. Note that the positional parameter sequence differs from :meth:`Document.save` (parameter `appearance` is not supported), so please use keywords for everything except `filename`.
 
 
@@ -133,21 +131,15 @@ Write the document to a file, to a file object or to ``bytes``.
 
     .. method:: tobytes(garbage=0, clean=False, deflate=False, deflate_images=False, deflate_fonts=False, incremental=False, ascii=False, expand=0, linear=False, no_new_id=False, appearance=False, pretty=False, encryption=PDF_ENCRYPT_NONE, permissions=4095, owner_pw=None, user_pw=None, preserve_metadata=True, use_objstms=0, compression_effort=0, raise_on_repair=False, reproducible=False)
 
-        * Changed in v1.18.7
-        * Changed in v1.19.0
         * Changed in v1.24.1
 
         PDF only: Writes the **current content of the document** to a bytes object instead of to a file. Obviously, you should be wary about memory requirements. The meanings of the parameters exactly equal those in :meth:`save`. Chapter :ref:`FAQ` contains an example for using this method as a pre-processor to `pdfrw <https://pypi.python.org/pypi/pdfrw/0.3>`_.
-
-        *(Changed in v1.16.0)* for extended encryption support.
 
         :rtype: bytes
         :returns: a bytes object containing the complete document.
 
 
     .. method:: can_save_incrementally()
-
-        * New in v1.16.0
 
         Check whether the document can be saved incrementally. Use it to choose the right option without encountering exceptions.
 
@@ -177,9 +169,7 @@ Shrink a PDF before saving it. Afterwards, save with garbage collection and comp
 
         |history_begin|
 
-        * New in v1.18.7
-        * Changed in v1.18.9
-        * Changed in v1.24.2 use native function of MuPDF.
+        * Changed in v1.24.2: use native function of MuPDF.
 
         |history_end|
 
@@ -279,8 +269,6 @@ Remove sensitive data, make annotations and form fields a permanent part of the 
     :no-index:
 
     .. method:: scrub(attached_files=True, clean_pages=True, embedded_files=True, hidden_text=True, javascript=True, metadata=True, redactions=True, redact_images=0, remove_links=True, reset_fields=True, reset_responses=True, thumbnails=True, xml_metadata=True)
-
-        * New in v1.16.14
 
         PDF only: Remove potentially sensitive data from the PDF. This function is inspired by the similar "Sanitize" function in Adobe Acrobat products. The process is configurable by a number of options.
 

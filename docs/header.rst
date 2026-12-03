@@ -17,6 +17,25 @@
 
     <div style="width:100%; text-align:right"><b>This class is for PDF only.</b></div>
 
+.. "New in" badges for APIs added in PyMuPDF 2.x. Put one on the first line
+   of the method / attribute / class body.
+
+.. |new_in_v2_0| raw:: html
+
+    <span class="new-in-badge" style="display:inline-block;padding:1px 10px;border-radius:999px;background-image:linear-gradient(to right,#ea5842,#f0804a);color:#fff;font-size:12px;font-weight:600;line-height:1.7;letter-spacing:0.02em;">New in v2.0</span>
+
+.. |new_in_v2_1| raw:: html
+
+    <span class="new-in-badge" style="display:inline-block;padding:1px 10px;border-radius:999px;background-image:linear-gradient(to right,#ea5842,#f0804a);color:#fff;font-size:12px;font-weight:600;line-height:1.7;letter-spacing:0.02em;">New in v2.1</span>
+
+.. |new_in_v2_2| raw:: html
+
+    <span class="new-in-badge" style="display:inline-block;padding:1px 10px;border-radius:999px;background-image:linear-gradient(to right,#ea5842,#f0804a);color:#fff;font-size:12px;font-weight:600;line-height:1.7;letter-spacing:0.02em;">New in v2.2</span>
+
+.. |new_in_v2_3| raw:: html
+
+    <span class="new-in-badge" style="display:inline-block;padding:1px 10px;border-radius:999px;background-image:linear-gradient(to right,#ea5842,#f0804a);color:#fff;font-size:12px;font-weight:600;line-height:1.7;letter-spacing:0.02em;">New in v2.3</span>
+
 
 .. names of common things
 

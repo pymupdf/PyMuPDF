@@ -12,7 +12,7 @@
 ChunkedDocument
 ================
 
-* New in v2.0
+|new_in_v2_0|
 
 .. class:: ChunkedDocument
 

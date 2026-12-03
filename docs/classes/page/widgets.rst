@@ -45,12 +45,6 @@ Form fields
       :rtype: generator
       :returns: a :ref:`Widget` for each iteration.
 
-      |history_begin|
-
-      * New in v1.16.4
-
-      |history_end|
-
 
    .. attribute:: first_widget
 
@@ -70,12 +64,6 @@ Form fields
 
       .. note:: This is similar to the analogous method :meth:`Page.load_annot` -- except that here only the xref is supported as identifier.
 
-      |history_begin|
-
-      * New in v1.19.6
-
-      |history_end|
-
 
    .. method:: delete_widget(widget)
 
@@ -87,24 +75,14 @@ Form fields
       :rtype: :ref:`Widget`
       :returns: the widget following the deleted one. Please remember that physical removal requires saving to a new file with garbage > 0.
 
-      |history_begin|
-
-      (New in v1.18.4)
-
-      |history_end|
-
 
    .. method:: repair_flat_rbgs()
+
+      |new_in_v2_0|
 
       PDF only: Repair *"flat"* radio button groups on the page. When multiple radio button widgets share the same field name, have no ``/Parent`` pointer, and there is no Form Field with a ``/Kids`` array, then these widgets are considered to represent a "flat" Radio Button Group. Although discouraged by the PDF specification, some tools still generate this RBG variant and many PDF viewers support it.
 
       The method converts all flat RBGs on the page to the standard format without impacting the page's appearance or the behavior of the groups or widgets.
-
-      |history_begin|
-
-      * New in v2.0
-
-      |history_end|
 
 
 .. include:: ../../footer.rst

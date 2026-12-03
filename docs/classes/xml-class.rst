@@ -71,11 +71,11 @@ There is no need to ever directly construct an :ref:`Xml` object: after creating
 :meth:`~.add_class`              Set (add) a “class” attribute.
 :meth:`~.set_text_indent`        Set indentation for first textblock line. Only works for block-level nodes.
 :attr:`~.tagname`                Either the HTML tag name like :htmlTag:`p` or `None` if a text node.
-:attr:`~.text`                   Either the node's text or `None` if a tag node.
+:attr:`~Xml.text`                Either the node's text or `None` if a tag node.
 :attr:`~.is_text`                Check if the node is a text.
 :attr:`~.first_child`            Contains the first node one level below this one (or `None`).
 :attr:`~.last_child`             Contains the last node one level below this one (or `None`).
-:attr:`~.next`                   The next node at the same level (or `None`).
+:attr:`~Xml.next`                The next node at the same level (or `None`).
 :attr:`~.previous`               The previous node at the same level.
 :attr:`~.root`                   The top node of the DOM, which hence has the tagname :htmlTag:`html`.
 ================================ ===========================================================================================

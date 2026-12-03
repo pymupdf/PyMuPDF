@@ -48,11 +48,9 @@ Get :ref:`Page` objects and basic page information.
 
     .. method:: load_page(page_id)
 
-        * Changed in v1.17.0: For document types supporting a so-called "chapter structure" (like EPUB), pages can also be loaded via the combination of chapter number and relative page number, instead of the absolute page number. This should **significantly speed up access** for large documents.
-
         Create a :ref:`Page` object for further processing (like rendering, text searching, etc.).
 
-        :arg int,tuple page_id: *(Changed in v1.17.0)*
+        :arg int,tuple page_id:
 
             Either a 0-based page number, or a tuple *(chapter, pno)*. For an **integer**, any `-∞ < page_id < page_count` is acceptable. While page_id is negative, :attr:`page_count` will be added to it. For example: to load the last page, you can use *doc.load_page(-1)*. After this you have page.number = doc.page_count - 1.
 
@@ -73,8 +71,6 @@ Get :ref:`Page` objects and basic page information.
 
     .. method:: reload_page(page)
 
-        * New in v1.16.10
-
         PDF only: Provide a new copy of a page after finishing and updating all pending changes.
 
         :arg page: page object.
@@ -88,8 +84,6 @@ Get :ref:`Page` objects and basic page information.
 
 
     .. method:: pages(start=None, [stop=None, [step=None]])
-
-        * New in v1.16.4
 
         A generator for a range of pages. Parameters have the same meaning as in the built-in function *range()*. Intended for expressions of the form *"for page in doc.pages(start, stop, step): ..."*.
 
@@ -109,8 +103,6 @@ Get :ref:`Page` objects and basic page information.
 
     .. method:: page_cropbox(pno)
 
-        * New in v1.17.7
-
         PDF only: Return the unrotated page rectangle -- **without loading the page** (via :meth:`Document.load_page`). This is meant for internal purpose requiring best possible performance.
 
         :arg int pno: 0-based page number.
@@ -119,8 +111,6 @@ Get :ref:`Page` objects and basic page information.
 
 
     .. method:: page_xref(pno)
-
-        * New in v1.17.7
 
         PDF only: Return the :data:`xref` of the page -- **without loading the page** (via :meth:`Document.load_page`). This is meant for internal purpose requiring best possible performance.
 
@@ -168,7 +158,6 @@ Change the page structure of a PDF.
 
         :arg int pno: page number index (zero-indexed) at which to insert page. Special values -1 and `doc.page_count` insert **after** the last page.
 
-            Changed in v1.14.12
             This is now a positional parameter
 
         For the other parameters, please consult the aforementioned methods.
@@ -181,15 +170,10 @@ Change the page structure of a PDF.
 
         PDF only: Delete a page given by its 0-based number in `-∞ < pno < page_count`.
 
-        * Changed in v1.18.14: support Python's `del` statement.
-
         :arg int pno: the page to be deleted. Negative number count backwards from the end of the document (like with indices). Default is the last page.
 
 
     .. method:: delete_pages(*args, **kw)
-
-        * Changed in v1.18.13: more flexibility specifying pages to delete.
-        * Changed in v1.18.14: support Python's `del` statement.
 
         PDF only: Delete multiple pages given as 0-based numbers.
 
@@ -203,11 +187,11 @@ Change the page structure of a PDF.
 
         **Format 4:** One positional parameter of type *list*, *tuple* or *range()* of page numbers. The items of this sequence may be in any order and may contain duplicates.
 
-        **Format 5:** *(New in v1.18.14)* Using the Python `del` statement and index / slice notation is now possible.
+        **Format 5:** Using the Python `del` statement and index / slice notation is now possible.
 
         .. note::
 
-            *(Changed in v1.14.17, optimized in v1.17.7)* In an effort to maintain a valid PDF structure, this method and :meth:`delete_page` will also deactivate items in the table of contents which point to deleted pages. "Deactivation" here means, that the bookmark will point to nowhere and the title will be shown grayed-out by supporting PDF viewers. The overall TOC structure is left intact.
+            In an effort to maintain a valid PDF structure, this method and :meth:`delete_page` will also deactivate items in the table of contents which point to deleted pages. "Deactivation" here means, that the bookmark will point to nowhere and the title will be shown grayed-out by supporting PDF viewers. The overall TOC structure is left intact.
 
             It will also remove any **links on remaining pages** which point to a deleted one. This action may have an extended response time for documents with many pages.
 
@@ -238,8 +222,6 @@ Change the page structure of a PDF.
 
 
     .. method:: fullcopy_page(pno, to=-1)
-
-        * New in v1.14.17
 
         PDF only: Make a full copy (duplicate) of a page.
 
@@ -288,16 +270,12 @@ Read and set the page labels of a PDF, for example "iv" or "A-12".
 
     .. method:: get_page_labels()
 
-        * New in v1.18.7
-
         PDF only: Extract the list of page label definitions. Typically used for modifications before feeding it into :meth:`Document.set_page_labels`.
 
         :returns: a list of dictionaries as defined in :meth:`Document.set_page_labels`.
 
 
     .. method:: set_page_labels(labels)
-
-        * New in v1.18.6
 
         PDF only: Add or update the page label definitions of the PDF.
 
@@ -317,8 +295,6 @@ Read and set the page labels of a PDF, for example "iv" or "A-12".
 
 
     .. method:: get_page_numbers(label, only_one=False)
-
-        * New in v 1.18.6
 
         PDF only: Return a list of page numbers that have the specified label -- note that labels may not be unique in a PDF. This implies a sequential search through **all page numbers** to compare their labels.
 
@@ -340,8 +316,6 @@ For document types with chapters (currently EPUB), pages can be addressed by the
 
     .. Attribute:: chapter_count
 
-    * New in v1.17.0
-
     Contains the number of chapters in the document. Always at least 1. Relevant only for document types with chapter support (EPUB currently). Other documents will return 1.
 
     :type: int
@@ -349,16 +323,12 @@ For document types with chapters (currently EPUB), pages can be addressed by the
 
     .. Attribute:: last_location
 
-    * New in v1.17.0
-
     Contains (chapter, pno) of the document's last page. Relevant only for document types with chapter support (EPUB currently). Other documents will return `(0, page_count - 1)` and `(0, -1)` if it has no pages.
 
     :type: int
 
 
     .. method:: chapter_page_count(chapter)
-
-        * New in v.1.17.0
 
         Return the number of pages of a chapter.
 
@@ -370,8 +340,6 @@ For document types with chapters (currently EPUB), pages can be addressed by the
 
     .. method:: next_location(page_id)
 
-        * New in v.1.17.0
-
         Return the location of the following page.
 
         :arg tuple page_id: the current page id. This must be a tuple *(chapter, pno)* identifying an existing page.
@@ -381,8 +349,6 @@ For document types with chapters (currently EPUB), pages can be addressed by the
 
     .. method:: prev_location(page_id)
 
-        * New in v.1.17.0
-
         Return the locator of the preceding page.
 
         :arg tuple page_id: the current page id. This must be a tuple *(chapter, pno)* identifying an existing page.
@@ -391,8 +357,6 @@ For document types with chapters (currently EPUB), pages can be addressed by the
 
 
     .. method:: make_bookmark(loc)
-
-        * New in v.1.17.3
 
         Return a page pointer in a reflowable document. After re-layouting the document, the result of this method can be used to find the new location of the page.
 
@@ -405,8 +369,6 @@ For document types with chapters (currently EPUB), pages can be addressed by the
 
 
     .. method:: find_bookmark(bm)
-
-        * New in v.1.17.3
 
         Return the new page location after re-layouting the document.
 

@@ -52,8 +52,6 @@ This class is a collection of utility methods and attributes, mainly around memo
 
    .. method:: set_annot_stem(stem=None)
 
-      * New in v1.18.6
-
       Set or inquire the prefix for the id of new annotations, fields or links.
 
       :arg str stem: if omitted, the current value is returned, default is "fitz". Annotations, fields / widgets and links technically are subtypes of the same type of object (`/Annot`) in PDF documents. An `/Annot` object may be given a unique identifier within a page. For each of the applicable subtypes, PyMuPDF generates identifiers "stem-Annn", "stem-Wnnn" or "stem-Lnnn" respectively. The number "nnn" is used to enforce the required uniqueness.
@@ -63,8 +61,6 @@ This class is a collection of utility methods and attributes, mainly around memo
 
 
    .. method:: set_small_glyph_heights(on=None)
-
-      * New in v1.18.5
 
       Set or inquire reduced bbox heights in text extract and text search methods.
 
@@ -77,8 +73,6 @@ This class is a collection of utility methods and attributes, mainly around memo
 
    .. method:: set_subset_fontnames(on=None)
 
-      * New in v1.18.9
-
       Control suppression of subset fontname tags in text extractions.
 
       :arg bool on: if omitted / `None`, the current setting is returned. Arguments evaluating to `True` or `False` set a global variable. If `True`, options "dict", "json", "rawdict" and "rawjson" will return e.g. `"NOHSJV+Calibri-Light"`, otherwise only `"Calibri-Light"` (the default). The setting remains in effect until changed again.
@@ -90,8 +84,6 @@ This class is a collection of utility methods and attributes, mainly around memo
 
 
    .. method:: unset_quad_corrections(on=None)
-
-      * New in v1.18.10
 
       Enable / disable PyMuPDF-specific code, that tries to rebuild valid character quads when encountering nonsense in :meth:`Page.get_text` text extractions. This code depends on certain font properties (ascender and descender), which do not exist in rare situations and cause segmentation faults when trying to access them. This method sets a global parameter in PyMuPDF, which suppresses execution of this code.
 
@@ -111,8 +103,6 @@ This class is a collection of utility methods and attributes, mainly around memo
 
    .. method:: show_aa_level()
 
-      * New in version 1.16.14
-      
       Return the current anti-aliasing values. These values control the rendering quality of graphics and text elements.
 
       :rtype: dict
@@ -121,16 +111,12 @@ This class is a collection of utility methods and attributes, mainly around memo
 
    .. method:: set_aa_level(level)
 
-      * New in version 1.16.14
-      
       Set the new number of bits to use for anti-aliasing. The same value is taken currently for graphics and text rendering. This might change in a future MuPDF release.
 
       :arg int level: an integer ranging between 0 and 8. Value outside this range will be silently changed to valid values. The value will remain in effect throughout the current session or until changed again.
 
 
    .. method:: reset_mupdf_warnings()
-
-      * New in version 1.16.0
 
       Empty MuPDF warnings message buffer.
 
@@ -148,8 +134,6 @@ This class is a collection of utility methods and attributes, mainly around memo
 
           :returns: The current setting as ``True`` or ``False``.
 
-          * New in version 1.16.8
-
 
    .. method:: mupdf_display_warnings(on=None)
 
@@ -164,16 +148,12 @@ This class is a collection of utility methods and attributes, mainly around memo
 
           :returns: The current setting as ``True`` or ``False``.
 
-          * New in version 1.16.8
-
 
    .. method:: mupdf_warnings(reset=True)
 
-      * New in version 1.16.0
-
       Return all stored MuPDF messages as a string with interspersed line-breaks.
 
-      :arg bool reset: *(new in version 1.16.7)* whether to automatically empty the store.
+      :arg bool reset: whether to automatically empty the store.
 
 
    .. attribute:: fitz_config

@@ -14,8 +14,6 @@ TextWriter
 
 |pdf_only_class|
 
-* New in v1.16.18
-
 This class represents a MuPDF *text* object. The basic idea is to **decouple (1) text preparation, and (2) text output** to PDF pages.
 
 During **preparation**, a text writer stores any number of text pieces ("spans") together with their positions and individual font information. The **output** of the writer's prepared content may happen multiple times to any PDF page with a compatible page size.
@@ -71,9 +69,6 @@ Using this object entails three steps:
 
    .. method:: append(pos, text, font=None, fontsize=11, language=None, right_to_left=False, small_caps=0)
 
-      * *Changed in v1.18.9*
-      * *Changed in v1.18.15*
-
       Add some new text in horizontal writing.
 
       :arg point_like pos: start position of the text, the bottom left point of the first character.
@@ -81,8 +76,8 @@ Using this object entails three steps:
       :arg font: a :ref:`Font`. If omitted, `pymupdf.Font("helv")` will be used.
       :arg float fontsize: the :data:`fontsize`, a positive number, default 11.
       :arg str language: the language to use, e.g. "en" for English. Meaningful values should be compliant with the ISO 639 standards 1, 2, 3 or 5. Reserved for future use: currently has no effect as far as we know.
-      :arg bool right_to_left: *(New in v1.18.9)* whether the text should be written from right to left. Applicable for languages like Arabian or Hebrew. Default is ``False``. If ``True``, any Latin parts within the text will automatically converted. There are no other consequences, i.e. :attr:`TextWriter.last_point` will still be the rightmost character, and there neither is any alignment taking place. Hence you may want to use :meth:`TextWriter.fill_textbox` instead.
-      :arg bool small_caps: *(New in v1.18.15)* look for the character's Small Capital version in the font. If present, take that value instead. Otherwise the original character (this font or the fallback font) will be taken. The fallback font will never return small caps. For example, this snippet::
+      :arg bool right_to_left: whether the text should be written from right to left. Applicable for languages like Arabian or Hebrew. Default is ``False``. If ``True``, any Latin parts within the text will automatically converted. There are no other consequences, i.e. :attr:`TextWriter.last_point` will still be the rightmost character, and there neither is any alignment taking place. Hence you may want to use :meth:`TextWriter.fill_textbox` instead.
+      :arg bool small_caps: look for the character's Small Capital version in the font. If present, take that value instead. Otherwise the original character (this font or the fallback font) will be taken. The fallback font will never return small caps. For example, this snippet::
 
          >>> doc = pymupdf.open()
          >>> page = doc.new_page()
@@ -98,12 +93,10 @@ Using this object entails three steps:
          .. image:: ../images/img-smallcaps.*
 
 
-      :returns: :attr:`text_rect` and :attr:`last_point`. *(Changed in v1.18.0:)* Raises an exception for an unsupported font -- checked via :attr:`Font.is_writable`.
+      :returns: :attr:`text_rect` and :attr:`last_point`. Raises an exception for an unsupported font -- checked via :attr:`Font.is_writable`.
 
 
    .. method:: appendv(pos, text, font=None, fontsize=11, language=None, small_caps=0)
-
-      *Changed in v1.18.15*
 
       Add some new text in vertical, top-to-bottom writing.
 
@@ -112,39 +105,35 @@ Using this object entails three steps:
       :arg font: a :ref:`Font`. If omitted, `pymupdf.Font("helv")` will be used.
       :arg float fontsize: the :data:`fontsize`, a positive float, default 11.
       :arg str language: the language to use, e.g. "en" for English. Meaningful values should be compliant with the ISO 639 standards 1, 2, 3 or 5. Reserved for future use: currently has no effect as far as we know.
-      :arg bool small_caps: *(New in v1.18.15)* see :meth:`append`.
+      :arg bool small_caps: see :meth:`append`.
 
-      :returns: :attr:`text_rect` and :attr:`last_point`. *(Changed in v1.18.0:)* Raises an exception for an unsupported font -- checked via :attr:`Font.is_writable`.
+      :returns: :attr:`text_rect` and :attr:`last_point`. Raises an exception for an unsupported font -- checked via :attr:`Font.is_writable`.
 
    .. method:: fill_textbox(rect, text, pos=None, font=None, fontsize=11, lineheight=None, align=0, warn=None, right_to_left=False, small_caps=False)
-
-      * Changed in 1.17.3: New parameter `pos` to specify where to start writing within rectangle.
-      * Changed in v1.18.9: Return list of lines which do not fit in rectangle. Support writing right-to-left (e.g. Arabian, Hebrew).
-      * Changed in v1.18.15: Prefer small caps if supported by the font.
 
       Fill a given rectangle with text in horizontal writing mode. This is a convenience method to use as an alternative for :meth:`append`.
 
       :arg rect_like rect: the area to fill. No part of the text will appear outside of this.
       :arg str,sequ text: the text. Can be specified as a (UTF-8) string or a list / tuple of strings. A string will first be converted to a list using *splitlines()*. Every list item will begin on a new line (forced line breaks).
-      :arg point_like pos: *(new in v1.17.3)* start storing at this point. Default is a point near rectangle top-left.
+      :arg point_like pos: start storing at this point. Default is a point near rectangle top-left.
       :arg font: the :ref:`Font`, default `pymupdf.Font("helv")`.
       :arg float fontsize: the :data:`fontsize`.
       :arg float lineheight: a factor to override the line height calculated from font properties. If not ``None``, a line height of `fontsize * lineheight` is used. Otherwise `fontsize * (font.ascender - font.descender)` is used, or `fontsize * 1.2` if that difference is not greater than 1.
       :arg int align: text alignment. Use one of TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, TEXT_ALIGN_RIGHT or TEXT_ALIGN_JUSTIFY.
-      :arg bool warn: on text overflow do nothing (``None``), warn (``True``), or raise an exception (``False``). Overflow text will never be written. **Changed in v1.18.9:**
+      :arg bool warn: on text overflow do nothing (``None``), warn (``True``), or raise an exception (``False``). Overflow text will never be written.
 
         * Default is ``None``.
         * The list of overflow lines will be returned.
         * When ``None`` or ``True`` the partial text will be written.
         * When ``False``, and an exception is raised, the text *will not* be written.
 
-      :arg bool right_to_left: *(New in v1.18.9)* whether the text should be written from right to left. Applicable for languages like Arabian or Hebrew. Default is ``False``. If ``True``, any Latin parts are automatically reverted. You must still set the alignment (if you want right alignment), it does not happen automatically -- the other alignment options remain available as well.
-      :arg bool small_caps: *(New in v1.18.15)* see :meth:`append`.
+      :arg bool right_to_left: whether the text should be written from right to left. Applicable for languages like Arabian or Hebrew. Default is ``False``. If ``True``, any Latin parts are automatically reverted. You must still set the alignment (if you want right alignment), it does not happen automatically -- the other alignment options remain available as well.
+      :arg bool small_caps: see :meth:`append`.
 
       :rtype: list
-      :returns: *New in v1.18.9* -- List of lines that did not fit in the rectangle. Each item is a tuple `(text, length)` containing a string and its length (on the page).
+      :returns: -- List of lines that did not fit in the rectangle. Each item is a tuple `(text, length)` containing a string and its length (on the page).
 
-   .. note:: Use these methods as often as is required -- there is no technical limit (except memory constraints of your system). You can also mix :meth:`append` and text boxes and have multiple of both. Text positioning is exclusively controlled by the insertion point. Therefore there is no need to adhere to any order. *(Changed in v1.18.0:)* Raise an exception for an unsupported font -- checked via :attr:`Font.is_writable`.
+.. note:: Use these methods as often as is required -- there is no technical limit (except memory constraints of your system). You can also mix :meth:`append` and text boxes and have multiple of both. Text positioning is exclusively controlled by the insertion point. Therefore there is no need to adhere to any order. Raise an exception for an unsupported font -- checked via :attr:`Font.is_writable`.
 
 
    .. method:: write_text(page, color=None, opacity=-1, overlay=True, morph=None, matrix=None, render_mode=0, oc=0)
@@ -161,7 +150,7 @@ Using this object entails three steps:
 
          .. image:: ../images/img-rendermode.*
 
-      :arg int oc: *(new in v1.18.4)* the :data:`xref` of an :data:`OCG` or :data:`OCMD`.
+      :arg int oc: the :data:`xref` of an :data:`OCG` or :data:`OCMD`.
 
 
    .. attribute:: text_rect

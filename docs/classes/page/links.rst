@@ -43,12 +43,6 @@ Reading links
       :rtype: generator
       :returns: an entry of :meth:`Page.get_links()` for each iteration.
 
-      |history_begin|
-
-      * New in v1.16.4
-
-      |history_end|
-
 
    .. attribute:: first_link
 

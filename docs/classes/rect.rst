@@ -25,7 +25,7 @@ The following remarks are also valid for :ref:`IRect` objects:
    3. Rect(P\ :sub:`(x0,y1)`, P\ :sub:`(x1,y0)`\ )
    4. Rect(P\ :sub:`(x1,y0)`, P\ :sub:`(x0,y1)`\ )
 
-**(Changed in v1.19.0)** Hence some classification:
+Some classification:
 
 * A rectangle is called **valid** if `x0 <= x1` and `y0 <= y1` (i.e. the bottom right point is "south-eastern" to the top left one), otherwise **invalid**. Of the four alternatives above, **only the first** is valid. Please take into account, that in MuPDF's coordinate system, the y-axis is oriented from **top to bottom**. Invalid rectangles have been called infinite in earlier versions.
 
@@ -196,8 +196,6 @@ The following remarks are also valid for :ref:`IRect` objects:
 
    .. method:: torect(r)
 
-      * New in version 1.19.3
-      
       Compute the matrix which transforms this rectangle to a given one.
 
       :arg rect_like r: the target rectangle. Must not be empty or infinite.
@@ -206,8 +204,6 @@ The following remarks are also valid for :ref:`IRect` objects:
 
    .. method:: morph(p, m)
 
-      * New in version 1.17.0
-      
       Return a new quad after applying a matrix to the rectangle using the fixed point `p`.
 
       :arg point_like p: the fixed point.
@@ -216,8 +212,6 @@ The following remarks are also valid for :ref:`IRect` objects:
 
    .. method:: norm()
 
-      * New in version 1.16.0
-      
       Return the Euclidean norm of the rectangle treated as a vector of four numbers.
 
    .. method:: normalize()

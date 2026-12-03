@@ -80,7 +80,7 @@ Convert the whole document to an output format.
         use_ocr: bool = True, \
         write_images: bool = False) -> str | list[dict]
 
-        * New in v2.0
+        |new_in_v2_0|
 
         Reads the pages of the file and outputs the text of its pages in |Markdown| format. How this should happen in detail can be influenced by a number of parameters. Please note that **support for building page chunks** from the |Markdown| text is supported.
 
@@ -138,7 +138,7 @@ Convert the whole document to an output format.
 
         :arg callable ocr_function: |PyMuPDFLayoutMode_Valid| if you want to provide your own :ref:`OCR function <ocr_custom_adaptor>`, specify it here. If omitted (`None`), one of the available built-in OCR engines will be used.
 
-        :arg str ocr_language: |PyMuPDFLayoutMode_Valid| specify the language to be used by the Tesseract OCR engine. Default is "eng" (English). Make sure that the respective language data files are installed. Remember to use correct Tesseract language codes. Multiple languages can be specified by concatenating the respective codes with a plus sign "+", for example "eng+deu" for English and German. If RapidOCR is used for text recognition, the codes of some languages select a RapidOCR recognition model, see :ref:`OCR Language Support <ocr_language_support>`. *(new in v2.2)*
+        :arg str ocr_language: |PyMuPDFLayoutMode_Valid| specify the language to be used by the Tesseract OCR engine. Default is "eng" (English). Make sure that the respective language data files are installed. Remember to use correct Tesseract language codes. Multiple languages can be specified by concatenating the respective codes with a plus sign "+", for example "eng+deu" for English and German. If RapidOCR is used for text recognition, the codes of some languages select a RapidOCR recognition model, see :ref:`OCR Language Support <ocr_language_support>`. *(New in v2.2)*
 
         :arg bool page_chunks: if `True` the output will be a list of `Document.page_count` dictionaries (one per page). Each dictionary has the following structure:
 
@@ -202,7 +202,7 @@ Convert the whole document to an output format.
 
     .. method:: to_chunks(**kwargs) -> ChunkedDocument
 
-        * New in v2.0
+        |new_in_v2_0|
 
         Creates retrieval-oriented chunks from a document.
 
@@ -241,7 +241,7 @@ Convert the whole document to an output format.
 
     .. method:: to_json(**kwargs) -> str
 
-        * New in v2.0
+        |new_in_v2_0|
 
         Parses the document and the specified pages and converts the result into a :ref:`JSON formatted string <json_output_structure>`.
 
@@ -251,7 +251,7 @@ Convert the whole document to an output format.
 
         :arg bool use_ocr: |PyMuPDFLayoutMode_Valid| use :ref:`OCR capability <pymupdf_layout_ocr_support>` to help analyse the page.
 
-        :arg str ocr_language: |PyMuPDFLayoutMode_Valid| specify the language to be used by the Tesseract OCR engine. Default is "eng" (English). Make sure that the respective language data files are installed. Remember to use correct Tesseract language codes. Multiple languages can be specified by concatenating the respective codes with a plus sign "+", for example "eng+deu" for English and German. If RapidOCR is used for text recognition, the codes of some languages select a RapidOCR recognition model, see :ref:`OCR Language Support <ocr_language_support>`. *(new in v2.2)*
+        :arg str ocr_language: |PyMuPDFLayoutMode_Valid| specify the language to be used by the Tesseract OCR engine. Default is "eng" (English). Make sure that the respective language data files are installed. Remember to use correct Tesseract language codes. Multiple languages can be specified by concatenating the respective codes with a plus sign "+", for example "eng+deu" for English and German. If RapidOCR is used for text recognition, the codes of some languages select a RapidOCR recognition model, see :ref:`OCR Language Support <ocr_language_support>`. *(New in v2.2)*
 
         :arg int ocr_dpi: |PyMuPDFLayoutMode_Valid| specify the desired image resolution in dots per inch for applying OCR to the intermediate image of the page. Default value is 150. Only relevant if the page has been determined to profit from OCR (no or few text, most of the page covered by images or character-like vectors, etc.). Large values may increase the OCR precision but increase memory requirements and processing time. There also is a risk of over-sharpening the image which may decrease OCR precision. So the default value should probably be sufficiently high.
 
@@ -284,7 +284,7 @@ Convert the whole document to an output format.
 
     .. method:: to_text(**kwargs) -> str
 
-        * New in v2.0
+        |new_in_v2_0|
 
         Reads the pages of the file and outputs the text of its pages in plain text (|TXT|) format.
 
@@ -292,7 +292,7 @@ Convert the whole document to an output format.
 
         :arg bool use_ocr: |PyMuPDFLayoutMode_Valid| use :ref:`OCR capability <pymupdf_layout_ocr_support>` to help analyse the page.
 
-        :arg str ocr_language: |PyMuPDFLayoutMode_Valid| specify the language to be used by the Tesseract OCR engine. Default is "eng" (English). Make sure that the respective language data files are installed. Remember to use correct Tesseract language codes. Multiple languages can be specified by concatenating the respective codes with a plus sign "+", for example "eng+deu" for English and German. If RapidOCR is used for text recognition, the codes of some languages select a RapidOCR recognition model, see :ref:`OCR Language Support <ocr_language_support>`. *(new in v2.2)*
+        :arg str ocr_language: |PyMuPDFLayoutMode_Valid| specify the language to be used by the Tesseract OCR engine. Default is "eng" (English). Make sure that the respective language data files are installed. Remember to use correct Tesseract language codes. Multiple languages can be specified by concatenating the respective codes with a plus sign "+", for example "eng+deu" for English and German. If RapidOCR is used for text recognition, the codes of some languages select a RapidOCR recognition model, see :ref:`OCR Language Support <ocr_language_support>`. *(New in v2.2)*
 
         :arg int ocr_dpi: |PyMuPDFLayoutMode_Valid| specify the desired image resolution in dots per inch for applying OCR to the intermediate image of the page. Default value is 150. Only relevant if the page has been determined to profit from OCR (no or few text, most of the page covered by images or character-like vectors, etc.). Large values may increase the OCR precision but increase memory requirements and processing time. There also is a risk of over-sharpening the image which may decrease OCR precision. So the default value should probably be sufficiently high.
 
@@ -460,9 +460,6 @@ Read the content of a page by its page number, without loading a :ref:`Page` obj
 
     .. method:: get_page_xobjects(pno)
 
-        * New in v1.16.13
-        * Changed in v1.18.11
-
         PDF only: Return a list of all XObjects referenced by a page.
 
         :arg int pno: page number, 0-based, `-∞ < pno < page_count`.
@@ -473,7 +470,7 @@ Read the content of a page by its page number, without loading a :ref:`Page` obj
         * **xref** (*int*) is the XObject's :data:`xref`.
         * **name** (*str*) is the symbolic name to reference the XObject.
         * **invoker** (*int*) the :data:`xref` of the invoking XObject or zero if the page directly invokes it.
-        * **bbox** (:ref:`Rect`) the boundary box of the XObject's location on the page **in untransformed coordinates**. To get actual, non-rotated page coordinates, multiply with the page's transformation matrix :attr:`Page.transformation_matrix`. *Changed in v.18.11:* the bbox is now formatted as :ref:`Rect`.
+        * **bbox** (:ref:`Rect`) the boundary box of the XObject's location on the page **in untransformed coordinates**. To get actual, non-rotated page coordinates, multiply with the page's transformation matrix :attr:`Page.transformation_matrix`. *(Changed in v18.11)* the bbox is now formatted as :ref:`Rect`.
 
 
     .. method:: get_page_fonts(pno, full=False)
@@ -578,8 +575,6 @@ Read the content of a page by its page number, without loading a :ref:`Page` obj
 
     .. method:: Document.extract_font(xref, info_only=False, named=None)
 
-        * Changed in v1.19.4: return a dictionary if `named == True`.
-
         PDF Only: Return an embedded font file's data and appropriate file extension. This can be used to store the font as an external file. The method does not throw exceptions (other than via checking for PDF and valid :data:`xref`).
 
         :arg int xref: PDF object number of the font to extract.
@@ -612,8 +607,6 @@ Read the content of a page by its page number, without loading a :ref:`Page` obj
 
 
     .. method:: has_annots()
-
-        * New in v1.18.7
 
         PDF only: Check whether there are links, resp. annotations anywhere in the document.
 

@@ -40,7 +40,7 @@ There is a parent-child relationship between a link and its page. If the page ob
 
       PDF only: Change border width and dashing properties.
 
-      *(Changed in version 1.16.9)* Allow specification without using a dictionary. The direct parameters are used if *border* is not a dictionary.
+      You can pass a *border* dictionary or the individual parameters, which are used if *border* is not a dictionary.
 
       :arg dict border: a dictionary as returned by the :attr:`border` property, with keys *"width"* (*float*), *"style"* (*str*) and *"dashes"* (*sequence*). Omitted keys will leave the resp. property unchanged. To e.g. remove dashing use: *"dashes": []*. If dashes is not an empty sequence, "style" will automatically be set to "D" (dashed).
 
@@ -54,7 +54,7 @@ There is a parent-child relationship between a link and its page. If the page ob
 
       .. note:: In PDF, links are a subtype of annotations technically and **do not support fill colors**. However, to keep a consistent API, we do allow specifying a `fill=` parameter like with all annotations, which will be ignored with a warning.
 
-      *(Changed in version 1.16.9)* Allow colors to be directly set. These parameters are used if *colors* is not a dictionary.
+      You can pass a *colors* dictionary or set the colors directly with *stroke* and *fill*, which are used if *colors* is not a dictionary.
 
       :arg dict colors: a dictionary containing color specifications. For accepted dictionary keys and values see below. The most practical way should be to first make a copy of the *colors* property and then modify this dictionary as required.
       :arg sequence stroke: see above.
@@ -62,14 +62,10 @@ There is a parent-child relationship between a link and its page. If the page ob
 
    .. method:: set_flags(flags)
 
-      *New in v1.18.16*
-
       Set the PDF `/F` property of the link annotation. See :meth:`Annot.set_flags` for details. If not a PDF, this method is a no-op.
 
 
    .. attribute:: flags
-
-      *New in v1.18.16*
 
       Return the link annotation flags, an integer (see :attr:`Annot.flags` for details). Zero if not a PDF.
 

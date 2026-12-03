@@ -12,8 +12,6 @@
 Font
 ================
 
-* New in v1.16.18
-
 This class represents a font as defined in |MuPDF| (``fz_font_s`` structure). It is required for the new class :ref:`TextWriter` and the new :meth:`Page.write_text`. Currently, it has no connection to how fonts are used in methods :meth:`Page.insert_text` or :meth:`Page.insert_textbox`, respectively.
 
 A ``Font`` object also contains useful general information, like the font bbox, the number of defined glyphs, glyph names or the ``bbox`` of a single glyph.
@@ -68,8 +66,6 @@ A ``Font`` object also contains useful general information, like the font bbox, 
 
       :arg str fontname: one of the :ref:`Base-14-Fonts` or CJK fontnames. Also possible are a select few other names like (watch the correct spelling): "Arial", "Times", "Times Roman".
       
-         *(Changed in v1.17.5)*
-
          If you have installed `pymupdf-fonts <https://pypi.org/project/pymupdf-fonts/>`_, there are also new "reserved" fontnames available, which are listed in :attr:`fitz_fonts` and in the table further down.
 
       :arg str fontfile: the filename of a fontfile somewhere on your system [#f1]_.
@@ -110,7 +106,7 @@ A ``Font`` object also contains useful general information, like the font bbox, 
 
         But if you do use some other font, you will still automatically be able to also write CJK characters: MuPDF detects this situation and silently falls back to the universal font (which will then of course also be embedded in your PDF).
 
-        *(New in v1.17.5)* Optionally, some new "reserved" fontname codes become available if you install `pymupdf-fonts <https://pypi.org/project/pymupdf-fonts/>`_, `pip install pymupdf-fonts`. **"Fira Mono"** is a mono-spaced sans font set and **FiraGO** is another non-serifed "universal" font set which supports all Latin (including Cyrillic and Greek) plus Thai, Arabian, Hewbrew and Devanagari -- but none of the CJK languages. The size of a FiraGO font is only a quarter of the "Droid Sans Fallback" size (compressed 400 KB vs. 1.65 MB) -- **and** it provides the weights bold, italic, bold-italic -- which the universal font doesn't.
+        Optionally, some new "reserved" fontname codes become available if you install `pymupdf-fonts <https://pypi.org/project/pymupdf-fonts/>`_, `pip install pymupdf-fonts`. **"Fira Mono"** is a mono-spaced sans font set and **FiraGO** is another non-serifed "universal" font set which supports all Latin (including Cyrillic and Greek) plus Thai, Arabian, Hewbrew and Devanagari -- but none of the CJK languages. The size of a FiraGO font is only a quarter of the "Droid Sans Fallback" size (compressed 400 KB vs. 1.65 MB) -- **and** it provides the weights bold, italic, bold-italic -- which the universal font doesn't.
 
         **"Space Mono"** is another nice and small mono-spaced font from Google Fonts, which supports Latin Extended characters and comes with all 4 important weights.
 
@@ -152,13 +148,11 @@ A ``Font`` object also contains useful general information, like the font bbox, 
       :arg int chr: the unicode of the character (i.e. ``ord()``).
       :arg str language: the language -- currently unused.
       :arg int script: the UCDN script number.
-      :arg bool fallback: *(new in v1.17.5)* perform an extended search in fallback fonts or restrict to current font (default).
+      :arg bool fallback: perform an extended search in fallback fonts or restrict to current font (default).
       :arg bool small_caps: look for the small-caps variant of the glyph. Ignored if ``fallback`` is true.
-      :returns: *(changed in 1.17.7)* the glyph number. Zero indicates no glyph found.
+      :returns: the glyph number. Zero indicates no glyph found.
 
    .. method:: valid_codepoints()
-
-      * New in v1.17.5
 
       Return an array of unicodes supported by this font.
 
@@ -251,7 +245,7 @@ A ``Font`` object also contains useful general information, like the font bbox, 
 
       :returns: a string with the character's Unicode name. E.g. `font.unicode_to_glyph_name(ord("#")) = "NUMBER SIGN"`. For a code point without a Unicode name (e.g. control characters or private use) ".notdef" is returned.
       
-        .. note:: *(Changed in v1.18.0)* This method and :meth:`Font.glyph_name_to_unicode` do not depend on a font. *(Changed in v1.25.2)* They use Python's `unicodedata` module instead of the **Adobe Glyph List**. Also available as `pymupdf.unicode_to_glyph_name()` and resp. `pymupdf.glyph_name_to_unicode()`.
+.. note:: This method and :meth:`Font.glyph_name_to_unicode` do not depend on a font. *(Changed in v1.25.2)* They use Python's `unicodedata` module instead of the **Adobe Glyph List**. Also available as `pymupdf.unicode_to_glyph_name()` and resp. `pymupdf.glyph_name_to_unicode()`.
 
    .. index::
       pair: text_length; fontsize
@@ -290,8 +284,6 @@ A ``Font`` object also contains useful general information, like the font bbox, 
 
    .. method:: char_lengths(text, fontsize=11, language=None, script=0, wmode=0, small_caps=False)
 
-      *New in v1.18.14*
-
       Sequence of character lengths in points of a unicode string.
 
       :arg str text: a text string, UTF-8 encoded.
@@ -329,8 +321,6 @@ A ``Font`` object also contains useful general information, like the font bbox, 
 
 
    .. attribute:: buffer
-
-      * New in v1.17.6
 
       Copy of the binary font file content.
       
@@ -374,15 +364,11 @@ A ``Font`` object also contains useful general information, like the font bbox, 
 
    .. attribute:: ascender
 
-      * New in v1.18.0
-
       The ascender value of the font, see `ascender typography <https://en.wikipedia.org/wiki/Ascender_(typography)>`_ for details. Please note that there is a difference to the strict definition: our value includes everything above the baseline -- not just the height difference between upper case "A" and and lower case "a".
 
       :rtype: float
 
    .. attribute:: descender
-
-      * New in v1.18.0
 
       The descender value of the font, see `descender typography <https://en.wikipedia.org/wiki/Descender>`_ for details. This value always is negative and is the portion that some glyphs descend below the base line, for example "g" or "y". As a consequence, the value `ascender - descender` is the total height, that every glyph of the font fits into. This is true at least for most fonts -- as always, there are exceptions, especially for calligraphic fonts, etc.
 

@@ -98,8 +98,6 @@ IRect is a rectangular bounding box, very similar to :ref:`Rect`, except that al
 
    .. method:: torect(r)
 
-      * New in version 1.19.3
-      
       Compute the matrix which transforms this rectangle to a given one. See :meth:`Rect.torect`.
 
       :arg rect_like r: the target rectangle. Must not be empty or infinite.
@@ -109,8 +107,6 @@ IRect is a rectangular bounding box, very similar to :ref:`Rect`, except that al
 
    .. method:: morph(p, m)
 
-      * New in version 1.17.0
-      
       Return a new quad after applying a matrix to it using a fixed point.
 
       :arg point_like p: the fixed point.
@@ -119,8 +115,6 @@ IRect is a rectangular bounding box, very similar to :ref:`Rect`, except that al
 
    .. method:: norm()
 
-      * New in version 1.16.0
-      
       Return the Euclidean norm of the rectangle treated as a vector of four numbers.
 
    .. method:: normalize()

@@ -30,8 +30,6 @@ Create optional content and attach it to images, form XObjects and other objects
 
     .. method:: add_ocg(name, config=-1, on=True, intent="View", usage="Artwork")
 
-        * New in v1.18.3
-
         Add an optional content group. An OCG is the most important unit of information to determine object visibility. For a PDF, in order to be regarded as having optional content, at least one OCG must exist.
 
         :arg str name: arbitrary name. Will show up in supporting PDF viewers.
@@ -46,8 +44,6 @@ Create optional content and attach it to images, form XObjects and other objects
 
 
     .. method:: get_ocgs()
-
-        * New in v1.18.3
 
         Details of all optional content groups. This is a dictionary of dictionaries like this (key is the OCG's :data:`xref`):
 
@@ -65,8 +61,6 @@ Create optional content and attach it to images, form XObjects and other objects
 
 
     .. method:: set_ocmd(xref=0, ocgs=None, policy="AnyOn", ve=None)
-
-        * New in v1.18.4
 
         Create or update an :data:`OCMD`, **Optional Content Membership Dictionary.**
 
@@ -112,8 +106,6 @@ Create optional content and attach it to images, form XObjects and other objects
 
     .. method:: get_ocmd(xref)
 
-        * New in v1.18.4
-
         Retrieve the definition of an :data:`OCMD`.
 
         :arg int xref: the :data:`xref` of the OCMD.
@@ -123,8 +115,6 @@ Create optional content and attach it to images, form XObjects and other objects
 
     .. method:: get_oc(xref)
 
-        * New in v1.18.4
-
         Return the cross reference number of an :data:`OCG` or :data:`OCMD` attached to an image or form xobject.
 
         :arg int xref: the :data:`xref` of an image or form xobject. Valid such cross reference numbers are returned by :meth:`Document.get_page_images`, resp. :meth:`Document.get_page_xobjects`. For invalid numbers, an exception is raised.
@@ -133,8 +123,6 @@ Create optional content and attach it to images, form XObjects and other objects
 
 
     .. method:: set_oc(xref, oc)
-
-        * New in v1.18.4
 
         If :data:`xref` represents an image or form xobject, set or remove the cross reference number *oc* of an optional contents object.
 
@@ -152,8 +140,6 @@ Manage the alternative visibility configurations of a PDF and their user interfa
 
     .. method:: get_layers()
 
-        * New in v1.18.3
-
         Show optional layer configurations. There always is a standard one, which is not included in the response.
 
         >>> for item in doc.get_layers(): print(item)
@@ -163,8 +149,6 @@ Manage the alternative visibility configurations of a PDF and their user interfa
 
     .. method:: add_layer(name, creator=None, on=None)
 
-        * New in v1.18.3
-
         Add an optional content configuration. Layers serve as a collection of ON / OFF states for optional content groups and allow fast visibility switches between different views on the same document.
 
         :arg str name: arbitrary name.
@@ -173,8 +157,6 @@ Manage the alternative visibility configurations of a PDF and their user interfa
 
 
     .. method:: switch_layer(config, as_default=False)
-
-        * New in v1.18.3
 
         Switch to a document view as defined by the optional layer's configuration number. This is temporary, except if established as default.
 
@@ -186,8 +168,6 @@ Manage the alternative visibility configurations of a PDF and their user interfa
 
     .. method:: get_layer(config=-1)
 
-        * New in v1.18.3
-
         List of optional content groups by status in the specified configuration. This is a dictionary with lists of cross reference numbers for OCGs that occur in the arrays `/ON`, `/OFF` or in some radio button group (`/RBGroups`).
 
         :arg int config: the configuration layer (default is the standard config layer).
@@ -198,8 +178,6 @@ Manage the alternative visibility configurations of a PDF and their user interfa
 
 
     .. method:: set_layer(config, *, on=None, off=None, basestate=None, rbgroups=None, locked=None)
-
-        * New in v1.18.3
 
         * Changed in v1.22.5: Support list of *locked* OCGs.
 
@@ -221,8 +199,6 @@ Manage the alternative visibility configurations of a PDF and their user interfa
 
     .. method:: layer_ui_configs()
 
-        * New in v1.18.3
-
         Show the visibility status of optional content that is modifiable by the user interface of supporting PDF viewers.
 
             * Only reports items contained in the currently selected layer configuration.
@@ -238,8 +214,6 @@ Manage the alternative visibility configurations of a PDF and their user interfa
 
 
     .. method:: set_layer_ui_config(number, action=0)
-
-        * New in v1.18.3
 
         Modify OC visibility status of content groups. This is analog to what supporting PDF viewers would offer.
 

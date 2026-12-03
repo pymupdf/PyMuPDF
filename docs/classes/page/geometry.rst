@@ -52,13 +52,6 @@ Page boxes
 
       .. caution:: For non-empty pages this may have undesired effects, because the location of all content depends on this value and will therefore change position or even disappear.
 
-      |history_begin|
-
-      * New in v1.16.13
-      * Changed in v1.19.4: remove all other rectangle definitions.
-
-      |history_end|
-
 
    .. attribute:: cropbox
 
@@ -131,12 +124,6 @@ Page boxes
 
       PDF only: Set the resp. rectangle in the page object. For the meaning of these objects see :ref:`AdobeManual`, page 77. Parameter and restrictions are the same as for :meth:`Page.set_cropbox`.
 
-      |history_begin|
-
-      * New in v1.19.4
-
-      |history_end|
-
 
    .. method:: clip_to_rect(rect)
 
@@ -148,7 +135,7 @@ Page boxes
 
       The method roughly has the same effect as if four redactions had been applied that cover the rectangle's outside.
 
-      * New in v1.26.4.
+      * New in v1.26.4
 
 
 Rotation

@@ -28,8 +28,6 @@ Embedded files
 
     .. method:: embfile_count()
 
-        * Changed in v1.14.16: This is now a method. In previous versions, this was a property.
-
         PDF only: Return the number of embedded files.
 
 
@@ -41,8 +39,6 @@ Embedded files
 
 
     .. method:: embfile_info(item)
-
-        * Changed in v1.18.13
 
         PDF only: Retrieve information of an embedded file given by its number or by its name.
 
@@ -79,21 +75,17 @@ Embedded files
 
     .. method:: embfile_add(name, buffer_, filename=None, ufilename=None, desc=None)
 
-        * Changed in v1.14.16: The sequence of positional parameters "name" and "buffer" has been changed to comply with the call pattern of other functions.
-
         PDF only: Embed a new file. All string parameters except the name may be unicode (in previous versions, only ASCII worked correctly). File contents will be compressed (where beneficial).
 
         :arg str name: entry identifier, **must not already exist**.
         :arg bytes,bytearray,BytesIO buffer_: file contents.
-
-        *(Changed in v1.14.13)* *io.BytesIO* is now also supported.
 
         :arg str filename: optional filename. Documentation only, will be set to *name* if `None`.
         :arg str ufilename: optional unicode filename. Documentation only, will be set to *filename* if `None`.
         :arg str desc: optional description. Documentation only, will be set to *name* if `None`.
 
         :rtype: int
-        :returns: *(Changed in v1.18.13)* The method now returns the :data:`xref` of the inserted file. In addition, the file object now will be automatically given the PDF keys `/CreationDate` and `/ModDate` based on the current date-time.
+        :returns: The method now returns the :data:`xref` of the inserted file. In addition, the file object now will be automatically given the PDF keys `/CreationDate` and `/ModDate` based on the current date-time.
 
 
     .. index::
@@ -108,21 +100,17 @@ Embedded files
         :arg int/str item: index or name of entry. An integer must be in `range(embfile_count())`.
         :arg bytes,bytearray,BytesIO buffer_: the new file content.
 
-        *(Changed in v1.14.13)* *io.BytesIO* is now also supported.
-
         :arg str filename: the new filename.
         :arg str ufilename: the new unicode filename.
         :arg str desc: the new description.
 
-        *(Changed in v1.18.13)*  The method now returns the :data:`xref` of the file object.
+        The method now returns the :data:`xref` of the file object.
 
         :rtype: int
         :returns: xref of the file object. Automatically, its `/ModDate` PDF key will be updated with the current date-time.
 
 
     .. method:: embfile_del(item)
-
-        * Changed in v1.14.16: Items can now be deleted by index, too.
 
         PDF only: Remove an entry from `/EmbeddedFiles`. As always, physical deletion of the embedded file content (and file space regain) will occur only when the document is saved to a new file with a suitable garbage option.
 

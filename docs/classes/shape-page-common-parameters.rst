@@ -1,4 +1,10 @@
-.. include:: header.rst
+.. include:: ../header.rst
+
+.. raw:: html
+
+    <script>
+        document.getElementById("headerSearchWidget").action = '../search.html';
+    </script>
 
 .. _Shape_Page_CommonParams:
 
@@ -87,13 +93,13 @@ Parameters covered: ``fontname``, ``fontfile``, ``set_simple``, ``fontsize``, ``
 
 **border_width** (*float*)
 
-  Set the border width for text insertions. New in v1.14.9. Relevant only if the render mode argument is used with a value greater zero.
+  Set the border width for text insertions. Relevant only if the render mode argument is used with a value greater zero.
 
 ----
 
 **render_mode** (*int*)
 
-  *New in version 1.14.9:* Integer in `range(8)` which controls the text appearance (:meth:`Shape.insert_text` and :meth:`Shape.insert_textbox`). See page 246 in :ref:`AdobeManual`. New in v1.14.9. These methods now also differentiate between fill and stroke colors.
+  Integer in `range(8)` which controls the text appearance (:meth:`Shape.insert_text` and :meth:`Shape.insert_textbox`). See page 246 in :ref:`AdobeManual`. These methods differentiate between fill and stroke colors.
 
   * For default 0, only the text fill color is used to paint the text. For backward compatibility, using the *color* parameter instead also works.
   * For render mode 1, only the border of each glyph (i.e. text character) is drawn with a thickness as set in argument *border_width*. The color chosen in the *color* argument is taken for this, the *fill* parameter is ignored.
@@ -102,7 +108,7 @@ Parameters covered: ``fontname``, ``fontfile``, ``set_simple``, ``fontsize``, ``
 
   The following examples use border_width=0.3, together with a fontsize of 15. Stroke color is blue and fill color is some yellow.
 
-  .. image:: images/img-rendermode.*
+  .. image:: ../images/img-rendermode.*
 
 ----
 
@@ -120,11 +126,11 @@ Parameters covered: ``fontname``, ``fontfile``, ``set_simple``, ``fontsize``, ``
   
   Example text showing spikes (``miter_limit=None``):
 
-  .. image:: images/spikes-yes.*
+  .. image:: ../images/spikes-yes.*
 
   Example text suppressing spikes (``miter_limit=1``):
 
-  .. image:: images/spikes-no.*
+  .. image:: ../images/spikes-no.*
 
 ----
 
@@ -146,13 +152,11 @@ Parameters covered: ``fontname``, ``fontfile``, ``set_simple``, ``fontsize``, ``
 
   Controls the look of line ends. The default value 0 lets each line end at exactly the given coordinate in a sharp edge. A value of 1 adds a semi-circle to the ends, whose center is the end point and whose diameter is the line width. Value 2 adds a semi-square with an edge length of line width and a center of the line end.
 
-  *Changed in version 1.14.15*
-
 ----
 
 **lineJoin** (*int*)
 
-  *New in version 1.14.15:* Controls the way how line connections look like. This may be either as a sharp edge (0), a rounded join (1), or a cut-off edge (2, "butt").
+  Controls the way how line connections look like. This may be either as a sharp edge (0), a rounded join (1), or a cut-off edge (2, "butt").
 
 ----
 
@@ -161,4 +165,4 @@ Parameters covered: ``fontname``, ``fontfile``, ``set_simple``, ``fontsize``, ``
   Causes the end point of a drawing to be automatically connected with the starting point (by a straight line).
 
 
-.. include:: footer.rst
+.. include:: ../footer.rst

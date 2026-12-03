@@ -33,10 +33,13 @@ Point
    .. method:: __init__(self)
 
    .. method:: __init__(self, x, y)
+      :no-index:
 
    .. method:: __init__(self, point)
+      :no-index:
 
    .. method:: __init__(self, sequence)
+      :no-index:
 
       Overloaded constructors.
 
@@ -44,20 +47,20 @@ Point
 
       With another point specified, a **new copy** will be created, "sequence" is a Python sequence of 2 numbers (see :ref:`SequenceTypes`).
 
-     :arg float x: x coordinate of the point
+      :arg float x: x coordinate of the point
 
-     :arg float y: y coordinate of the point
+      :arg float y: y coordinate of the point
 
    .. method:: distance_to(x [, unit])
 
       Calculate the distance to *x*, which may be :data:`point_like` or :data:`rect_like`. The distance is given in units of either pixels (default), inches, centimeters or millimeters.
 
-     :arg point_like,rect_like x: to which to compute the distance.
+      :arg point_like,rect_like x: to which to compute the distance.
 
-     :arg str unit: the unit to be measured in. One of "px", "in", "cm", "mm".
+      :arg str unit: the unit to be measured in. One of "px", "in", "cm", "mm".
 
-     :rtype: float
-     :returns: the distance to *x*. If this is :data:`rect_like`, then the distance
+      :rtype: float
+      :returns: the distance to *x*. If this is :data:`rect_like`, then the distance
 
          * is the length of the shortest line connecting to one of the rectangle sides
          * is calculated to the **finite version** of it
@@ -65,17 +68,15 @@ Point
 
    .. method:: norm()
 
-      * New in version 1.16.0
-      
       Return the Euclidean norm (the length) of the point as a vector. Equals result of function *abs()*.
 
    .. method:: transform(m)
 
       Apply a matrix to the point and replace it with the result.
 
-     :arg matrix_like m: The matrix to be applied.
+      :arg matrix_like m: The matrix to be applied.
 
-     :rtype: :ref:`Point`
+      :rtype: :ref:`Point`
 
    .. attribute:: unit
 

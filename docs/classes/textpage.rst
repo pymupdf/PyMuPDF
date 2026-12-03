@@ -45,7 +45,7 @@ For a description of what this class is all about, see Appendix 2.
 
       Return a string of the page's complete text. The text is UTF-8 unicode and in the same sequence as specified at the time of document creation.
 
-      :arg bool sort: (new in v1.19.1) sort the output by vertical, then horizontal coordinates. In many cases, this should suffice to generate a "natural" reading order.
+      :arg bool sort: sort the output by vertical, then horizontal coordinates. In many cases, this should suffice to generate a "natural" reading order.
 
       :rtype: str
 
@@ -82,7 +82,7 @@ For a description of what this class is all about, see Appendix 2.
 
          (x0, y0, x1, y1, "word", block_no, line_no, word_no)
 
-      :arg str delimiters: (new in v1.23.5) use these characters as *additional* word separators. By default, all white spaces (including the non-breaking space `0xA0`) indicate start and end of a word. Now you can specify more characters causing this. For instance, the default will return `"john.doe@outlook.com"` as **one** word. If you specify `delimiters="@."` then the **four** words `"john"`, `"doe"`, `"outlook"`, `"com"` will be returned. Other possible uses include ignoring punctuation characters `delimiters=string.punctuation`. The "word" strings will not contain any delimiting character.
+      :arg str delimiters: *(New in v1.23.5)* use these characters as *additional* word separators. By default, all white spaces (including the non-breaking space `0xA0`) indicate start and end of a word. Now you can specify more characters causing this. For instance, the default will return `"john.doe@outlook.com"` as **one** word. If you specify `delimiters="@."` then the **four** words `"john"`, `"doe"`, `"outlook"`, `"com"` will be returned. Other possible uses include ignoring punctuation characters `delimiters=string.punctuation`. The "word" strings will not contain any delimiting character.
 
       This is a high-speed method which e.g. allows extracting text from within given areas or recovering the text reading sequence.
 
@@ -99,7 +99,7 @@ For a description of what this class is all about, see Appendix 2.
       Textpage content as a Python dictionary. Provides same information detail as HTML. See below for the structure.
 
       :arg cb: (optional) an object with ``width`` and ``height`` attributes, typically a :ref:`Rect` such as the page's :attr:`Page.cropbox`. If given, the ``"width"`` and ``"height"`` values of the result are taken from it instead of from :attr:`TextPage.rect`. :meth:`Page.get_text` uses this when no *clip* is given. Note that this is the first positional parameter, so pass *sort* as a keyword argument.
-      :arg bool sort: (new in v1.19.1) sort the output by vertical, then horizontal coordinates. In many cases, this should suffice to generate a "natural" reading order.
+      :arg bool sort: sort the output by vertical, then horizontal coordinates. In many cases, this should suffice to generate a "natural" reading order.
 
       :rtype: dict
 
@@ -108,7 +108,7 @@ For a description of what this class is all about, see Appendix 2.
       Textpage content as a JSON string. Created by `json.dumps(TextPage.extractDICT())`. It is included for backlevel compatibility. You will probably use this method ever only for outputting the result to some file. The  method detects binary image data and converts them to base64 encoded strings.
 
       :arg cb: (optional) an object with ``width`` and ``height`` attributes, typically a :ref:`Rect` such as the page's :attr:`Page.cropbox`. If given, the ``"width"`` and ``"height"`` values of the result are taken from it instead of from :attr:`TextPage.rect`. :meth:`Page.get_text` uses this when no *clip* is given. Note that this is the first positional parameter, so pass *sort* as a keyword argument.
-      :arg bool sort: (new in v1.19.1) sort the output by vertical, then horizontal coordinates. In many cases, this should suffice to generate a "natural" reading order.
+      :arg bool sort: sort the output by vertical, then horizontal coordinates. In many cases, this should suffice to generate a "natural" reading order.
 
       :rtype: str
 
@@ -129,7 +129,7 @@ For a description of what this class is all about, see Appendix 2.
       Textpage content as a Python dictionary -- technically similar to :meth:`extractDICT`, and it contains that information as a subset (including any images). It provides additional detail down to each character, which makes using XML obsolete in many cases. See below for the structure.
 
       :arg cb: (optional) an object with ``width`` and ``height`` attributes, typically a :ref:`Rect` such as the page's :attr:`Page.cropbox`. If given, the ``"width"`` and ``"height"`` values of the result are taken from it instead of from :attr:`TextPage.rect`. :meth:`Page.get_text` uses this when no *clip* is given. Note that this is the first positional parameter, so pass *sort* as a keyword argument.
-      :arg bool sort: (new in v1.19.1) sort the output by vertical, then horizontal coordinates. In many cases, this should suffice to generate a "natural" reading order.
+      :arg bool sort: sort the output by vertical, then horizontal coordinates. In many cases, this should suffice to generate a "natural" reading order.
 
       :rtype: dict
 
@@ -138,13 +138,11 @@ For a description of what this class is all about, see Appendix 2.
       Textpage content as a JSON string. Created by `json.dumps(TextPage.extractRAWDICT())`. You will probably use this method ever only for outputting the result to some file. The  method detects binary image data and converts them to base64 encoded strings.
 
       :arg cb: (optional) an object with ``width`` and ``height`` attributes, typically a :ref:`Rect` such as the page's :attr:`Page.cropbox`. If given, the ``"width"`` and ``"height"`` values of the result are taken from it instead of from :attr:`TextPage.rect`. :meth:`Page.get_text` uses this when no *clip* is given. Note that this is the first positional parameter, so pass *sort* as a keyword argument.
-      :arg bool sort: (new in v1.19.1) sort the output by vertical, then horizontal coordinates. In many cases, this should suffice to generate a "natural" reading order.
+      :arg bool sort: sort the output by vertical, then horizontal coordinates. In many cases, this should suffice to generate a "natural" reading order.
 
       :rtype: str
 
    .. method:: search(needle, hit_max=0, quads=1)
-
-      * Changed in v1.18.2
 
       Search for *string* and return a list of found locations.
 
@@ -152,7 +150,7 @@ For a description of what this class is all about, see Appendix 2.
       :arg int hit_max: ignored. Kept for backward compatibility only -- all hits are always returned (see the note below). Because it is the second positional parameter, pass *quads* as a keyword argument.
       :arg bool quads: return quadrilaterals instead of rectangles. Note that the default is true (quads), unlike :meth:`Page.search_for`.
       :rtype: list
-      :returns: a list of :ref:`Rect` or :ref:`Quad` objects, each surrounding a found *needle* occurrence. As the search string may contain spaces, its parts may be found on different lines. In this case, more than one rectangle (resp. quadrilateral) are returned. **(Changed in v1.18.2)** The method **now supports dehyphenation**, so it will find e.g. "method", even if it was hyphenated in two parts "meth-" and "od" across two lines. The two returned rectangles will contain "meth" (no hyphen) and "od".
+      :returns: a list of :ref:`Rect` or :ref:`Quad` objects, each surrounding a found *needle* occurrence. As the search string may contain spaces, its parts may be found on different lines. In this case, more than one rectangle (resp. quadrilateral) are returned. The method **now supports dehyphenation**, so it will find e.g. "method", even if it was hyphenated in two parts "meth-" and "od" across two lines. The two returned rectangles will contain "meth" (no hyphen) and "od".
 
       .. note:: **Overview of changes in v1.18.2:**
 
@@ -316,9 +314,6 @@ Span Dictionary
 
 Spans contain the actual text. A line contains **more than one span only**, if it contains text with different font properties.
 
-* Changed in version 1.14.17 Spans now also have a *bbox* key (again).
-* Changed in version 1.17.6 Spans now also have an *origin* key.
-
 =============== =====================================================================
 **Key**             **Value**
 =============== =====================================================================
@@ -338,11 +333,11 @@ chars           (only for :meth:`extractRAWDICT`) *list* of character dictionari
 
 |history_begin|
 
-*(New in version 1.25.3.0):* Added *"alpha"* item.
+*(New in v1.25.3.0)* Added *"alpha"* item.
 
-*(New in version 1.16.0):* *"color"* is the text color encoded in sRGB (int) format, e.g. 0xFF0000 for red. There are functions for converting this integer back to formats (r, g, b) (PDF with float values from 0 to 1) :meth:`sRGB_to_pdf`, or (R, G, B), :meth:`sRGB_to_rgb` (with integer values from 0 to 255).
+*"color"* is the text color encoded in sRGB (int) format, e.g. 0xFF0000 for red. There are functions for converting this integer back to formats (r, g, b) (PDF with float values from 0 to 1) :meth:`sRGB_to_pdf`, or (R, G, B), :meth:`sRGB_to_rgb` (with integer values from 0 to 255).
 
-*(New in v1.18.5):* *"ascender"* and *"descender"* are font properties, provided relative to :data:`fontsize` 1. Note that descender is a negative value. The following picture shows the relationship to other values and properties.
+*"ascender"* and *"descender"* are font properties, provided relative to :data:`fontsize` 1. Note that descender is a negative value. The following picture shows the relationship to other values and properties.
 
 |history_end|
 

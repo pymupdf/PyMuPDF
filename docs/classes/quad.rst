@@ -72,7 +72,7 @@ Quads can **be obtained** as results of text search methods (:meth:`Page.search_
 
    .. method:: morph(p, m)
 
-      *(New in version 1.17.0)* "Morph" the quad with a matrix-like using a point-like as fixed point.
+      "Morph" the quad with a matrix-like using a point-like as fixed point.
 
       :arg point_like p: the point.
       :arg matrix_like m: the matrix.
@@ -112,8 +112,6 @@ Quads can **be obtained** as results of text search methods (:meth:`Page.search_
       :type: :ref:`Point`
 
    .. attribute:: is_convex
-
-      * New in version 1.16.1
 
       Checks if for any two points of the quad, all points on their connecting line also belong to the quad.
 
