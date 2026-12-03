@@ -2029,3 +2029,45 @@ def test_5198():
     else:
         assert items == [[['P for interaction', 'Cooking fuel type'], ['0.74', '12.5 mg']]]
         assert items2 == ['P', 'for', 'interaction', 'Cooking', 'fuel', 'type', '0.74', '12.5', 'mg']
+
+
+def test_5327():
+    """A blank drawn under a glyph does not split the word in a table cell.
+
+    Word processors pad table cells with runs of spaces, and such a run can
+    reach under the text of the cell. The chars of a cell are ordered by
+    where they start, so a blank lying under the first digit of "600.000"
+    came after that digit and the cell was extracted as "6 00.000".
+    """
+    fontsize = 10
+    blank = pymupdf.get_text_length(" ", fontsize=fontsize)
+
+    def cells(*texts):
+        doc = pymupdf.open()
+        page = doc.new_page(width=300, height=120)
+        x0, x1, x2, y0, y1 = 40, 140, 260, 40, 70
+        for p1, p2 in [
+            ((x0, y0), (x2, y0)),
+            ((x0, y1), (x2, y1)),
+            ((x0, y0), (x0, y1)),
+            ((x1, y0), (x1, y1)),
+            ((x2, y0), (x2, y1)),
+        ]:
+            page.draw_line(p1, p2)
+        page.insert_text((60, 60), "Pillows", fontsize=fontsize)
+        for x, text in texts:
+            page.insert_text((x, 60), text, fontsize=fontsize)
+        # The line-based finder: this is about the chars inside the cells.
+        tables = page.find_tables(use_layout=False).tables
+        return [cell for table in tables for row in table.extract() for cell in row]
+
+    # The last blank of the run starts 0.5 pt inside the "6".
+    found = cells((200, "600.000"), (200.5 - 7 * blank, " " * 8))
+    assert "600.000" in found, found
+    # The run reaches under the whole number.
+    found = cells((200, "600.000"), (180, " " * 20))
+    assert "600.000" in found, found
+    # A blank between two words still separates them.
+    width = pymupdf.get_text_length("two", fontsize=fontsize)
+    found = cells((160, "two"), (160 + width, " "), (160 + width + blank, "words"))
+    assert "two words" in found, found

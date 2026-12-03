@@ -894,6 +894,50 @@ class WordExtractor:
             or (cy > ay + y)
         )
 
+    def _blank_under_glyphs(self, chars: list, i: int) -> bool:
+        """Whether the blank `chars[i]` is drawn on top of the glyphs next to
+        it in reading order.
+
+        Word processors pad table cells with runs of spaces, and such a run
+        can reach under the text of the cell. A blank lying under a glyph
+        separates nothing, but the chars are ordered by where they start, so
+        it would end the word there ("600.000" read as "6 00.000"). It counts
+        as lying under the glyphs when they cover more than half of its
+        extent along the line. An ordinary word space sits between its
+        neighbours and is covered by neither.
+
+        As in char_begins_new_word(), the attributes compared depend on the
+        upright-ness of the chars.
+        """
+        blank = chars[i]
+        if blank["upright"]:
+            lo, hi, line_pos, tolerance = "x0", "x1", _line_top, self.y_tolerance
+        else:
+            lo, hi, line_pos, tolerance = "top", "bottom", _line_x0, self.x_tolerance
+        b0, b1 = blank[lo], blank[hi]
+        blank_line = line_pos(blank)
+
+        def overlap(char) -> float:
+            if abs(line_pos(char) - blank_line) > tolerance:
+                return 0
+            return min(b1, char[hi]) - max(b0, char[lo])
+
+        covered = 0
+        # The nearest glyph before the blank.
+        j = i - 1
+        while j >= 0 and chars[j]["text"].isspace():
+            j -= 1
+        if j >= 0:
+            covered += max(overlap(chars[j]), 0)
+        # The glyphs after it, as far as they reach into the blank.
+        for char in itertools.islice(chars, i + 1, None):
+            part = overlap(char)
+            if part <= 0:
+                break
+            if not char["text"].isspace():
+                covered += part
+        return covered > (b1 - b0) / 2
+
     def iter_chars_to_words(self, ordered_chars):
         current_word: list = []
 
@@ -905,8 +949,12 @@ class WordExtractor:
 
             current_word = [] if new_char is None else [new_char]
 
-        for char in ordered_chars:
+        ordered_chars = list(ordered_chars)
+        for i, char in enumerate(ordered_chars):
             text = char["text"]
+
+            if text.isspace() and self._blank_under_glyphs(ordered_chars, i):
+                continue  # not a separator: the glyphs around it decide
 
             if not self.keep_blank_chars and text.isspace():
                 yield from start_next_word(None)
