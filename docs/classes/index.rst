@@ -10,8 +10,20 @@
 Classes
 ============
 
+At the core of PyMuPDF are the document and page classes, which provide the fundamental functionality for interacting with PDF and other supported document types.
+
 .. toctree::
-   :maxdepth: 2
+   :maxdepth: 1
+
+   document/index.rst
+   page/index.rst
+
+----
+
+Further classes provide more specialized functionality for handling annotations, shapes, text, and other elements within documents.
+
+.. toctree::
+   :maxdepth: 1
 
    annot.rst
    archive-class.rst
@@ -22,7 +34,6 @@ Classes
    colorspace.rst
    device-wrapper.rst
    displaylist.rst
-   document/index.rst
    document-writer-class.rst
    font.rst
    form-fields.rst
@@ -32,7 +43,6 @@ Classes
    linkdest.rst
    matrix.rst
    outline.rst
-   page/index.rst
    pixmap.rst
    point.rst
    quad.rst
