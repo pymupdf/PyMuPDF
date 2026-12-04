@@ -50,13 +50,25 @@ Passwords and permissions
         :returns: a positive value if successful, zero otherwise (the string does not match either password). If positive, the indicator :attr:`Document.is_encrypted` is set to ``False``. **Positive** return codes carry the following information detail:
 
         * 1 => authenticated, but the PDF has neither owner nor user passwords.
+          `needs_pass` will be `False`, and authentication was not required.
         * 2 => authenticated with the **user** password.
         * 4 => authenticated with the **owner** password.
         * 6 => authenticated and both passwords are equal -- probably a rare situation.
 
         .. note::
 
-            The document may be protected by an owner, but **not** by a user password. Detect this situation via `doc.authenticate("") == 2`. This allows opening and reading the document without authentication, but, depending on the :attr:`Document.permissions` value, other actions may be prohibited. PyMuPDF (like MuPDF) in this case **ignores those restrictions**. So, -- in contrast to any PDF viewers -- you can for example extract text and add or modify content, even if the respective permission flags `PDF_PERM_COPY`, `PDF_PERM_MODIFY`, `PDF_PERM_ANNOTATE`, etc. are set off! It is your responsibility building a legally compliant application where applicable.
+            The document may be protected by an owner, but **not** by a user password.
+            
+            Detect this situation via `doc.authenticate("") == 2`.
+            
+            This allows opening and reading the document without authentication, but,
+            depending on the :attr:`Document.permissions` value, other actions may be prohibited.
+            
+            However PyMuPDF (like MuPDF) in this case **ignores those restrictions**.
+            
+            So, -- in contrast to any PDF viewers -- you can for example extract text and add or modify content, even if the respective permission flags `PDF_PERM_COPY`, `PDF_PERM_MODIFY`, `PDF_PERM_ANNOTATE`, etc. are set off!
+            
+            It is your responsibility building a legally compliant application where applicable.
 
 
     .. attribute:: permissions

@@ -167,7 +167,7 @@ The :ref:`Document` API is split across these pages:
 :attr:`Document.needs_pass`             require password to access data?
 :attr:`Document.outline`                first `Outline` item
 :attr:`Document.page_count`             number of pages
-:attr:`Document.permissions`            permissions to access the document
+:attr:`Document.permissions`            permissions to access the document with the user password
 :attr:`Document.pagemode`               PDF PageMode value
 :attr:`Document.pagelayout`             PDF PageLayout value
 :attr:`Document.version_count`          PDF count of versions
