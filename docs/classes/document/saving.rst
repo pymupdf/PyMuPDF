@@ -69,7 +69,7 @@ Write the document to a file, to a file object or to ``bytes``.
 
         :arg bool appearance: (re)create the appearance streams of annotations and widgets while saving.
 
-        :arg int permissions: Set the desired permission levels. See :ref:`PermissionCodes` for possible values. Default is granting all.
+        :arg int permissions: Set the desired permission levels for the ``user`` password. See :ref:`PermissionCodes` for possible values. Default is granting all.
 
         :arg int encryption: set the desired encryption method. See :ref:`EncryptionMethods` for possible values.
 
