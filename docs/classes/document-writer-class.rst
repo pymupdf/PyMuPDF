@@ -35,13 +35,13 @@ Using DocumentWriter_ also for other document types might happen in the future.
 
 .. class:: DocumentWriter
 
-   .. method:: __init__(self, path, options=None)
+   .. method:: __init__(self, path, options='')
 
       Create a document writer object, passing a Python file pointer or a file path. Options to use when saving the file may also be passed.
 
       This class can also be used as a Python context manager.
 
-      :arg path: the output file. This may be a string file name, or any Python file pointer.
+      :arg str,pathlib.Path,file path: the output file: a file name, a ``pathlib.Path``, or a Python file object. If the file object has a ``name`` attribute (such as one from ``open()``), the writer writes to that path itself. Objects without a name, such as ``io.BytesIO()``, are written to directly.
       
          .. note:: By using a `io.BytesIO()` object as file pointer, a document writer can create a PDF in memory. Subsequently, this PDF can be re-opened for input and be further manipulated. This technique is used by several example scripts in :ref:`Stories recipes<RecipesStories>`.
 
@@ -52,6 +52,9 @@ Using DocumentWriter_ also for other document types might happen in the future.
       Start a new output page of a given dimension.
 
       :arg rect_like mediabox: a rectangle specifying the page size. After this method, output operations may write content to the page.
+
+      :rtype: :ref:`Device`
+      :returns: a DeviceWrapper to draw on, for example with :meth:`Story.draw`.
 
    .. method:: end_page()
 
