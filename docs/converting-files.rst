@@ -41,7 +41,7 @@ Markdown to PDF
 Defining paper size
 """""""""""""""""""
 
-The default paper size is 400 x 600 :doc:`rect` but you can specify a custom paper size if you wish, to do this just send through the `rect` parameter as required, for example:
+The default paper size is 400 x 600 :doc:`classes/rect` but you can specify a custom paper size if you wish, to do this just send through the `rect` parameter as required, for example:
 
 .. code-block:: python
 
@@ -207,7 +207,7 @@ To get an SVG representation of a page use the :meth:`Page.get_svg_image` method
 PDF to Images
 ~~~~~~~~~~~~~~~~~~
 
-In order to convert a document to images, you should iterate the document pages, convert to :doc:`pixmap` and save, e.g.:
+In order to convert a document to images, you should iterate the document pages, convert to :doc:`classes/pixmap` and save, e.g.:
 
 .. code-block:: python
 

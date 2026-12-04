@@ -17,6 +17,25 @@
 
     <div style="width:100%; text-align:right"><b>This class is for PDF only.</b></div>
 
+.. "New in" badges for APIs added in PyMuPDF 2.x. Put one on the first line
+   of the method / attribute / class body.
+
+.. |new_in_v2_0| raw:: html
+
+    <span class="new-in-badge" style="display:inline-block;padding:1px 10px;border-radius:999px;background-image:linear-gradient(to right,#ea5842,#f0804a);color:#fff;font-size:12px;font-weight:600;line-height:1.7;letter-spacing:0.02em;">New in v2.0</span>
+
+.. |new_in_v2_1| raw:: html
+
+    <span class="new-in-badge" style="display:inline-block;padding:1px 10px;border-radius:999px;background-image:linear-gradient(to right,#ea5842,#f0804a);color:#fff;font-size:12px;font-weight:600;line-height:1.7;letter-spacing:0.02em;">New in v2.1</span>
+
+.. |new_in_v2_2| raw:: html
+
+    <span class="new-in-badge" style="display:inline-block;padding:1px 10px;border-radius:999px;background-image:linear-gradient(to right,#ea5842,#f0804a);color:#fff;font-size:12px;font-weight:600;line-height:1.7;letter-spacing:0.02em;">New in v2.2</span>
+
+.. |new_in_v2_3| raw:: html
+
+    <span class="new-in-badge" style="display:inline-block;padding:1px 10px;border-radius:999px;background-image:linear-gradient(to right,#ea5842,#f0804a);color:#fff;font-size:12px;font-weight:600;line-height:1.7;letter-spacing:0.02em;">New in v2.3</span>
+
 
 .. names of common things
 
@@ -66,37 +85,21 @@
 
 .. names of glossary terms
 
-.. |Radio Button Group| raw:: html
+.. |Radio Button Group| replace:: :ref:`Radio Button Group <Glossary_radio-button-group>`
 
-    <a href="glossary.html#glossary-radio-button-group">Radio Button Group</a>
+.. |RBG| replace:: :ref:`RBG <Glossary_radio-button-group>`
 
-.. |RBG| raw:: html
+.. |flat Radio Button Group| replace:: :ref:`flat Radio Button Group <Glossary_flat-radio-button-group>`
 
-    <a href="glossary.html#glossary-radio-button-group">RBG</a>
+.. |flat RBG| replace:: :ref:`flat RBG <Glossary_flat-radio-button-group>`
 
-.. |flat Radio Button Group| raw:: html
+.. |flat field| replace:: :ref:`flat field <Glossary_flat-field>`
 
-    <a href="glossary.html#glossary-flat-radio-button-group">flat Radio Button Group</a>
+.. |Radio Button Groups| replace:: :ref:`Radio Button Groups <Glossary_radio-button-groups>`
 
-.. |flat RBG| raw:: html
+.. |RBGs| replace:: :ref:`RBGs <Glossary_radio-button-groups>`
 
-    <a href="glossary.html#glossary-flat-radio-button-group">flat RBG</a>
-
-.. |flat field| raw:: html
-
-    <a href="glossary.html#glossary-flat-field">flat field</a>
-
-.. |Radio Button Groups| raw:: html
-
-    <a href="glossary.html#glossary-radio-button-groups">Radio Button Groups</a>
-
-.. |RBGs| raw:: html
-
-    <a href="glossary.html#glossary-radio-button-groups">RBGs</a>
-
-.. |field-widget| raw:: html
-
-    <a href="glossary.html#glossary-field-widget">field-widget</a>
+.. |field widget| replace:: :ref:`field widget <Glossary_field-widget>`
 
 .. raw:: html
 

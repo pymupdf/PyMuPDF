@@ -9,7 +9,8 @@ Contains a number of functions and classes for the experienced user. To be used 
    :maxdepth: 1
 
    functions
-   device
    coop_low
+
+The :ref:`DeviceWrapper <Device>` class, documented with the other classes, also belongs to this group.
 
 .. include:: footer.rst

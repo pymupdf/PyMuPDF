@@ -89,7 +89,7 @@ This documentation covers all versions up to |version|.
    :caption: API Reference
    :maxdepth: 2
 
-   classes.rst
+   classes/index.rst
    json-schema.rst
    algebra.rst
    lowlevel.rst

@@ -75,7 +75,7 @@ Yet others are handy, general-purpose utilities.
    
    .. method:: use_layout(yes: bool)
 
-        * New in v2.0
+        |new_in_v2_0|
 
         Switch on/off the use of the :ref:`PyMuPDF Layout module <pymupdf_and_layout>`. 
         
@@ -89,7 +89,7 @@ Yet others are handy, general-purpose utilities.
 
    .. method:: convert_batch(inputs, *, workers=None, streaming=False, out_dir=None, backend="md", options=None, consumer=None, consumer_kwargs=None, progress_callback=None, persistent=False)
 
-    * New in v2.0
+    |new_in_v2_0|
 
     Convert a batch of documents using the selected processing strategy.
 
@@ -129,7 +129,7 @@ Yet others are handy, general-purpose utilities.
         state can be reused across documents.
     :type persistent: bool
 
-    :returns: A list of :doc:`batch-result` instances for non-streaming mode, or
+    :returns: A list of :doc:`classes/batch-result` instances for non-streaming mode, or
         a generator yielding those results as they complete when ``streaming`` is
         enabled.
     :rtype: list or iterator
