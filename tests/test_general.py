@@ -647,6 +647,21 @@ def test_2730():
     assert s1 == s3
 
 
+def test_textbox_extra():
+    """Ensure the C++ and Python versions of extractTextbox() agree."""
+    for name in ("test_2553.pdf", "test_2730.pdf"):
+        doc = pymupdf.open(f"{scriptdir}/resources/{name}")
+        page = doc[0]
+        tp = page.get_textpage()
+        rects = [pymupdf.Rect(w[:4]) for w in page.get_text("words", textpage=tp)]
+        rects.append(page.rect)
+        for rect in rects:
+            found = pymupdf.JM_copy_rectangle(tp.this, pymupdf.JM_rect_from_py(rect))
+            text = pymupdf.PyUnicode_DecodeRawUnicodeEscape(found)
+            assert text
+            assert tp.extractTextbox(rect) == text
+
+
 def test_2553():
     """Ensure identical output across text extractions."""
     verbose = 0
