@@ -1020,3 +1020,20 @@ def test_5201():
             assert num_errors
         else:
             assert num_errors == 0
+
+
+def test_annot_ids_unique():
+    # Ids of new annotations and links must not clash with existing ones,
+    # also after an annotation was deleted.
+    doc = pymupdf.open()
+    page = doc.new_page()
+    for i in range(20):
+        page.add_highlight_annot(pymupdf.Rect(50, 20 + i * 10, 150, 28 + i * 10))
+    page.delete_annot(page.first_annot)
+    page.add_text_annot((300, 300), "note")
+    page.insert_link(
+        {"kind": pymupdf.LINK_URI, "from": pymupdf.Rect(300, 50, 400, 70), "uri": "https://example.com"}
+    )
+    names = page.annot_names()
+    assert len(names) == 21
+    assert len(set(names)) == 21

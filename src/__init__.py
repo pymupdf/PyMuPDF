@@ -19526,7 +19526,7 @@ def JM_add_annot_id(annot, stem):
     assert isinstance(annot, mupdf.PdfAnnot)
     page = _pdf_annot_page(annot)
     annot_obj = mupdf.pdf_annot_obj( annot)
-    names = JM_get_annot_id_list(page)
+    names = {x[2] for x in JM_get_annot_xref_list(page.obj())}
     i = 0
     while 1:
         stem_id = f'{JM_annot_id_stem}-{stem}{i}'
