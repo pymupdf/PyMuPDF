@@ -2029,3 +2029,111 @@ def test_5198():
     else:
         assert items == [[['P for interaction', 'Cooking fuel type'], ['0.74', '12.5 mg']]]
         assert items2 == ['P', 'for', 'interaction', 'Cooking', 'fuel', 'type', '0.74', '12.5', 'mg']
+
+
+def _make_5311_pdf(rotate):
+    """Issue #5311 page: a footer form draws two 6pt text lines, each on an
+    opaque white background strip (fill only, no stroke), on a /Rotate page."""
+    text = "Lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod"
+    form_stream = (
+        "q 1 1 1 rg 0 7.5 304.122 6 re f* Q\n"
+        f"BT /F0 6 Tf 0 0 0 rg 1 0 0 1 0 8.742 Tm ({text}) Tj ET\n"
+        "q 1 1 1 rg 0 0 313.464 6 re f* Q\n"
+        f"BT /F0 6 Tf 0 0 0 rg 1 0 0 1 0 1.242 Tm ({text}) Tj ET\n"
+    )
+    doc = pymupdf.open()
+    page = doc.new_page(width=595.3, height=841.9)
+    desc = doc.get_new_xref()
+    doc.update_object(
+        desc,
+        "<</Type/FontDescriptor/FontName/Helvetica-Oblique/Flags 32"
+        "/FontBBox[-170 -225 1116 931]/ItalicAngle -12/Ascent 718"
+        "/Descent -207/CapHeight 718/StemV 88>>",
+    )
+    font = doc.get_new_xref()
+    doc.update_object(
+        font,
+        "<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Oblique"
+        f"/Encoding/WinAnsiEncoding/FontDescriptor {desc} 0 R>>",
+    )
+    form = doc.get_new_xref()
+    doc.update_object(
+        form,
+        "<</Type/XObject/Subtype/Form/BBox[0 0 595.3 841.9]"
+        f"/Resources<</Font<</F0 {font} 0 R>>>>>>",
+    )
+    doc.update_stream(form, form_stream.encode())
+    res = doc.get_new_xref()
+    doc.update_object(res, f"<</XObject<</Fm4 {form} 0 R>>>>")
+    doc.xref_set_key(page.xref, "Resources", f"{res} 0 R")
+    content = doc.get_new_xref()
+    doc.update_object(content, "<<>>")
+    doc.update_stream(content, b"q 0 1 -1 0 579.4 370 cm /Fm4 Do Q")
+    doc.xref_set_key(page.xref, "Contents", f"{content} 0 R")
+    page.set_rotation(rotate)
+    return doc.tobytes()
+
+
+def test_5311():
+    """White background strips behind text are invisible: no phantom table."""
+    for rotate in (0, 90):
+        doc = pymupdf.open("pdf", _make_5311_pdf(rotate))
+        tables = doc[0].find_tables(use_layout=False).tables
+        assert tables == [], f"rotate={rotate}: {[t.bbox for t in tables]}"
+        doc.close()
+
+
+def test_5311_white_fills_on_a_visible_backdrop():
+    """A white fill is only ignored if nothing else touches it.
+
+    White cells (1pt apart) or white rules drawn over a dark vector fill, a
+    wide dark stroke or a dark image still form the table: the backdrop makes
+    their edges visible, also on a rotated page and when the caller passes only
+    the white paths. The same white cells on the bare white page draw nothing."""
+    area = pymupdf.Rect(100, 200, 460, 380)
+    dark = (0.15, 0.2, 0.45)
+    w, h = area.width / 3, area.height / 3
+
+    def make_page(doc, backdrop, rules=False, rotate=0):
+        page = doc.new_page(width=595, height=842)
+        if backdrop == "vector":
+            page.draw_rect(area, color=None, fill=dark)
+        elif backdrop == "stroke":  # get_drawings() rect has no stroke width
+            # centerline on the left table border, so it adds no column
+            page.draw_line(area.tl, area.bl, color=dark, width=2 * area.width)
+        elif backdrop == "image":
+            pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 36, 18), False)
+            pix.set_rect(pix.irect, tuple(int(v * 255) for v in dark))
+            page.insert_image(area, pixmap=pix, keep_proportion=False)
+        if rules:
+            for k in range(4):
+                y, x = area.y0 + k * h, area.x0 + k * w
+                page.draw_rect((area.x0, y - 0.5, area.x1, y + 0.5), color=None, fill=(1, 1, 1))
+                page.draw_rect((x - 0.5, area.y0, x + 0.5, area.y1), color=None, fill=(1, 1, 1))
+        for row in range(3):
+            for col in range(3):
+                x0, y0 = area.x0 + col * w, area.y0 + row * h
+                if not rules:
+                    page.draw_rect((x0 + 1, y0 + 1, x0 + w - 1, y0 + h - 1), color=None, fill=(1, 1, 1))
+                page.insert_text((x0 + 8, y0 + 25), f"r{row}c{col}", fontsize=11, color=(0.5, 0.5, 0.5))
+        page.set_rotation(rotate)
+        return page
+
+    def shapes(tables):
+        return [(t.row_count, t.col_count) for t in tables]
+
+    doc = pymupdf.open()
+    for backdrop in ("vector", "stroke", "image"):
+        page = make_page(doc, backdrop)
+        assert shapes(page.find_tables(use_layout=False)) == [(3, 3)], backdrop
+        page = make_page(doc, backdrop, rules=True)
+        tables = page.find_tables(strategy="lines_strict", use_layout=False)
+        assert shapes(tables) == [(3, 3)], backdrop
+    page = make_page(doc, "image", rotate=90)
+    assert shapes(page.find_tables(use_layout=False)) == [(3, 3)]
+    page = make_page(doc, "vector", rules=True)
+    whites = [p for p in page.get_drawings() if p["fill"] == (1, 1, 1)]
+    tables = page.find_tables(strategy="lines_strict", use_layout=False, paths=whites)
+    assert shapes(tables) == [(3, 3)]
+    assert make_page(doc, None).find_tables(use_layout=False).tables == []
+    doc.close()
