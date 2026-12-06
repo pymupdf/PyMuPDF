@@ -2029,3 +2029,39 @@ def test_5198():
     else:
         assert items == [[['P for interaction', 'Cooking fuel type'], ['0.74', '12.5 mg']]]
         assert items2 == ['P', 'for', 'interaction', 'Cooking', 'fuel', 'type', '0.74', '12.5', 'mg']
+
+
+def test_find_tables_vector_edge_limit():
+    """Resource guard (CWE-400 / CWE-770): a page can carry an effectively unbounded
+    number of vector drawing primitives in a few KB of compressed content, and
+    find_tables() turns each into a table edge at a memory cost roughly linear in the
+    count, so a crafted (even text-less) page can OOM the process. max_vector_edges
+    bounds how many primitives are analyzed. This test trips the guard with a tiny
+    threshold rather than an OOM-scale page, so it exercises the mechanism cheaply."""
+    doc = pymupdf.open()
+    page = doc.new_page()
+
+    # A small bordered grid with text in its cells: a real, detectable table.
+    for x in (100, 200, 300):
+        page.draw_line((x, 100), (x, 300))
+    for y in (100, 200, 300):
+        page.draw_line((100, y), (300, y))
+    for r in range(2):
+        for c in range(2):
+            page.insert_text((120 + c * 100, 130 + r * 100), f"{r}{c}")
+
+    nprim = sum(len(p["items"]) for p in page.get_drawings())
+    assert nprim == 6  # six line primitives
+
+    # Default / generous bound: the table is detected as normal.
+    tabs = page.find_tables(use_layout=False)
+    assert len(tabs.tables) == 1
+    assert (tabs.tables[0].row_count, tabs.tables[0].col_count) == (2, 2)
+
+    # Bound below the primitive count: detection is skipped, no tables returned.
+    tabs = page.find_tables(use_layout=False, max_vector_edges=nprim - 1)
+    assert len(tabs.tables) == 0
+
+    # Guard disabled: same page is analyzed normally again.
+    tabs = page.find_tables(use_layout=False, max_vector_edges=0)
+    assert len(tabs.tables) == 1
