@@ -35,6 +35,8 @@ You have many options to rectify this -- see chapter :ref:`Appendix2`. Among the
 
 See the following two sections for examples and further explanations.
 
+For a PDF with selectable text, you can also `extract its plain text with PDF.co <https://developer.pdf.co/api/pdf-to-text/simple?utm_source=pymupdf_docs&utm_medium=referral&utm_campaign=rtd_cloud_recipes&utm_content=text-plain>`_.
+
 
 .. index::
    triple: lookup;text;key-value

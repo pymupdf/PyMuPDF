@@ -37,14 +37,6 @@ Welcome to |PyMuPDF|
 
 |PyMuPDF| is hosted on `GitHub <https://github.com/pymupdf/PyMuPDF>`_ and registered on `PyPI <https://pypi.org/project/PyMuPDF/>`_.
 
-
-.. raw:: html
-
-    <div class="cross-marketing-panel">
-      <p>Want to extract text from every scanned PDF added to a Google Drive folder?</p>
-      <p><a href="https://pdf.co/tutorials/how-to-extract-text-from-scanned-pdf-using-integromat?utm_source=pymupdf_docs&utm_medium=referral&utm_campaign=rtd_drive_ocr_pilot" target="_blank">See the Make workflow with PDF.co for an automated solution</a>.</p>
-    </div>
-
 .. if we want a Github repo badge
 
    .. raw:: html
