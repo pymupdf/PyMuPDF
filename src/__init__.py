@@ -20,6 +20,7 @@ import io
 import math
 import os
 import pathlib
+import random
 import re
 import string
 import sys
@@ -26462,6 +26463,36 @@ class TOOLS:
     JM_annot_id_stem = 'fitz'
 
     fitz_config = JM_fitz_config()
+
+
+def _make_unique_id_base():
+    '''
+    Returns a short string representation of current time in seconds with three
+    decimal places, and a random int.
+    
+    For example `FNogB3y-Tcj`.
+    '''
+    chars = string.ascii_letters + string.digits
+    def to_str(n):
+        ret = ''
+        while n:
+            n, r = divmod(n, len(chars))
+            ret = chars[r] + ret
+        return ret
+    t = int(time.time() * 1000)
+    ret_t = to_str(t)
+    ret_r = to_str(random.randrange(len(chars)**3))
+    ret = f'{ret_t}-{ret_r}'
+    return ret
+
+g_unique_id_base = _make_unique_id_base()
+
+def _make_unique_id():
+    '''
+    Generates a short unique string id.
+    '''
+    i = TOOLS.gen_id()
+    return f'{g_unique_id_base}-{i}'
 
 
 # Callbacks not yet supported with cppyy.

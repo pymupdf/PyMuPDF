@@ -2443,3 +2443,12 @@ def test_5182():
         assert e, f'Did not receive expected error.'
     else:
         assert not e, f'Received unexpected error.'
+
+
+def test_gen_id_doc():
+    uid = pymupdf._make_unique_id()
+    print()
+    print(f'{uid=}')
+    assert re.match('^[a-zA-Z0-9]{7}-[a-zA-Z0-9]{3}-[0-9]+$', uid), (
+            f'Unexpected return from pymupdf._gen_id_doc(): {uid=}'
+            )
