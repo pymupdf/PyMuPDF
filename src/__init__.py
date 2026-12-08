@@ -13390,12 +13390,7 @@ class Page:
         clip = r * ~page.transformation_matrix
 
         # Create a unique image reference name.
-        ilst = [i[7] for i in doc.get_page_images(page.number)]
-        ilst += [i[1] for i in doc.get_page_xobjects(page.number)]
-        ilst += [i[4] for i in doc.get_page_fonts(page.number)]
-        # 'pymupdf image'
         _imgname = f'fzImg-{_make_unique_id()}'
-        assert _imgname not in ilst
 
         if overlay:
             page.wrap_contents()  # ensure a balanced graphics state
@@ -13912,14 +13907,8 @@ class Page:
 
         matrix = calc_matrix(src_rect, tar_rect, keep=keep_proportion, rotate=rotate)
 
-        # list of existing /Form /XObjects
-        ilst = [i[1] for i in doc.get_page_xobjects(page.number)]
-        ilst += [i[7] for i in doc.get_page_images(page.number)]
-        ilst += [i[4] for i in doc.get_page_fonts(page.number)]
-
-        # create a name not in that list
+        # Make a unique name.
         _imgname = f'fzFrm-{_make_unique_id()}'
-        assert _imgname not in ilst
 
         isrc = docsrc._graft_id  # used as key for graftmaps
         if doc._graft_id == isrc:
@@ -19520,9 +19509,7 @@ def JM_add_annot_id(annot, stem):
     assert isinstance(annot, mupdf.PdfAnnot)
     page = _pdf_annot_page(annot)
     annot_obj = mupdf.pdf_annot_obj( annot)
-    names = JM_get_annot_id_list(page)
     stem_id = f'{JM_annot_id_stem}-{stem}-{_make_unique_id()}'
-    assert stem_id not in names, f'Not unique: {stem_id=}'
     response = JM_StrAsChar(stem_id)
     name = mupdf.pdf_new_string( response, len(response))
     mupdf.pdf_dict_puts(annot_obj, "NM", name)
