@@ -3534,7 +3534,7 @@ class Document:
                 tar_co = acro.pdf_dict_put_array(PDF_NAME("CO"), 5)
         else:
             # target is no Form PDF, so copy over source AcroForm
-            acro = mupdf.pdf_deep_copy_obj(get_acroform(src))  # make a copy
+            acro = mupdf.pdf_deep_copy_obj(mupdf.pdf_resolve_indirect(get_acroform(src)))  # make a copy
 
             # Clear "Fields" and "CO" arrays: will be populated by page fields.
             # This is required to avoid copying unneeded objects.
