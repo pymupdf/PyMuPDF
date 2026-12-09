@@ -66,7 +66,7 @@ ChunkedDocument
 
     .. method:: to_json(*, include_tagged: bool = True, **json_kwargs) -> str
 
-        Serialize the result of :meth:`to_dicts` as JSON. ``include_tagged`` controls whether tagged content is included; additional keyword arguments are passed to :func:`json.dumps`.
+        Serialize the result of :meth:`to_dicts` as JSON. ``include_tagged`` controls whether tagged content is included; additional keyword arguments are passed to ``json.dumps()``.
 
     .. method:: reassemble_chunks(**params) -> ChunkedDocument
 

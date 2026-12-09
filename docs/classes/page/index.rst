@@ -144,7 +144,7 @@ In a nutshell, this is what you can do with PyMuPDF:
 :meth:`Page.search_for_fuzzy`      search for approximate text occurrences
 :meth:`Page.set_artbox`            PDF only: modify `/ArtBox`
 :meth:`Page.set_bleedbox`          PDF only: modify `/BleedBox`
-:meth:`Page.set_cropbox`           PDF only: modify the :data:`cropbox` (visible page)
+:meth:`Page.set_cropbox`           PDF only: modify the :data:`CropBox` (visible page)
 :meth:`Page.set_mediabox`          PDF only: modify `/MediaBox`
 :meth:`Page.set_rotation`          PDF only: set page rotation
 :meth:`Page.set_trimbox`           PDF only: modify `/TrimBox`
@@ -153,8 +153,8 @@ In a nutshell, this is what you can do with PyMuPDF:
 :meth:`Page.repair_flat_rbgs`      PDF only: repair flat radio button groups
 :meth:`Page.widgets`               return a generator over the fields on the page
 :meth:`Page.write_text`            write one or more :ref:`Textwriter` objects
-:attr:`Page.cropbox_position`      displacement of the :data:`cropbox`
-:attr:`Page.cropbox`               the page's :data:`cropbox`
+:attr:`Page.cropbox_position`      displacement of the :data:`CropBox`
+:attr:`Page.cropbox`               the page's :data:`CropBox`
 :attr:`Page.artbox`                the page's `/ArtBox`
 :attr:`Page.bleedbox`              the page's `/BleedBox`
 :attr:`Page.trimbox`               the page's `/TrimBox`
@@ -162,8 +162,8 @@ In a nutshell, this is what you can do with PyMuPDF:
 :attr:`Page.first_annot`           first :ref:`Annot` on the page
 :attr:`Page.first_link`            first :ref:`Link` on the page
 :attr:`Page.first_widget`          first widget (form field) on the page
-:attr:`Page.mediabox_size`         bottom-right point of :data:`mediabox`
-:attr:`Page.mediabox`              the page's :data:`mediabox`
+:attr:`Page.mediabox_size`         bottom-right point of :data:`MediaBox`
+:attr:`Page.mediabox`              the page's :data:`MediaBox`
 :attr:`Page.number`                page number
 :attr:`Page.parent`                owning document object
 :attr:`Page.rect`                  rectangle of the page
@@ -179,7 +179,7 @@ In a nutshell, this is what you can do with PyMuPDF:
 
    .. method:: bound()
 
-      Determine the rectangle of the page. Same as property :attr:`Page.rect`. For PDF documents this **usually** also coincides with :data:`mediabox` and :data:`cropbox`, but not always. For example, if the page is rotated, then this is reflected by this method -- the :attr:`Page.cropbox` however will not change.
+      Determine the rectangle of the page. Same as property :attr:`Page.rect`. For PDF documents this **usually** also coincides with :data:`MediaBox` and :data:`CropBox`, but not always. For example, if the page is rotated, then this is reflected by this method -- the :attr:`Page.cropbox` however will not change.
 
       :rtype: :ref:`Rect`
 

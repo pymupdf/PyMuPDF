@@ -101,8 +101,8 @@ Inserting documents
         :arg multiple infile: the input document to insert. May be a filename specification as is valid for creating a :ref:`Document` or a :ref:`Pixmap`.
 
 
-:meth:`insert_pdf` Examples
-----------------------------
+:meth:`Document.insert_pdf` Examples
+------------------------------------
 **(1) Concatenate two documents including their TOCs:**
 
 >>> doc1 = pymupdf.open("file1.pdf")          # must be a PDF

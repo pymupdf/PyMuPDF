@@ -797,6 +797,38 @@ Yet others are handy, general-purpose utilities.
 
 -----
 
+   .. attribute:: Annot.apn_bbox
+
+      PDF only: the bounding box of the annotation's appearance object (``/AP/N``), in page coordinates. If there is no appearance object, an infinite rectangle is returned.
+
+      :type: :ref:`Rect`
+
+-----
+
+   .. attribute:: Annot.apn_matrix
+
+      PDF only: the matrix of the annotation's appearance object (``/AP/N``). If there is no appearance object, the zero matrix is returned.
+
+      :type: :ref:`Matrix`
+
+-----
+
+   .. method:: Annot.set_apn_bbox(bbox)
+
+      PDF only: set the bounding box of the annotation's appearance object.
+
+      :arg rect_like bbox: the new bbox, in page coordinates.
+
+-----
+
+   .. method:: Annot.set_apn_matrix(matrix)
+
+      PDF only: set the matrix of the annotation's appearance object.
+
+      :arg matrix_like matrix: the new matrix.
+
+-----
+
    .. method:: Document.get_char_widths(xref, limit=256, idx=0, fontdict=None)
 
       Return a list of character glyphs and their widths for a font that is present in the document. A font must be specified by its PDF cross reference number :data:`xref`. This function is called automatically from :meth:`Page.insert_text` and :meth:`Page.insert_textbox`. So you should rarely need to do this yourself.

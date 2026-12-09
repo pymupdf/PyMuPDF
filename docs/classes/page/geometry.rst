@@ -46,7 +46,7 @@ Page boxes
 
       PDF only: Change the physical page dimension by setting :data:`mediabox` in the page's object definition.
 
-      :arg rect-like rect: the new :data:`mediabox` value.
+      :arg rect_like rect: the new :data:`mediabox` value.
 
       .. note:: This method also removes the page's other (optional) rectangles (:data:`cropbox`, ArtBox, TrimBox and Bleedbox) to prevent inconsistent situations. This will cause those to assume their default values.
 

@@ -153,7 +153,7 @@ Manage the alternative visibility configurations of a PDF and their user interfa
 
         :arg str name: arbitrary name.
         :arg str creator: (optional) creating software.
-        :arg sequ on: a sequence of OCG :data:`xref` numbers which should be set to ON when this layer gets activated. All OCGs not listed here will be set to OFF.
+        :arg sequence on: a sequence of OCG :data:`xref` numbers which should be set to ON when this layer gets activated. All OCGs not listed here will be set to OFF.
 
 
     .. method:: switch_layer(config, as_default=False)

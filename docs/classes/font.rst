@@ -66,11 +66,11 @@ A ``Font`` object also contains useful general information, like the font bbox, 
 
       :arg str fontname: one of the :ref:`Base-14-Fonts` or CJK fontnames. Also possible are a select few other names like (watch the correct spelling): "Arial", "Times", "Times Roman".
       
-         If you have installed `pymupdf-fonts <https://pypi.org/project/pymupdf-fonts/>`_, there are also new "reserved" fontnames available, which are listed in :attr:`fitz_fonts` and in the table further down.
+         If you have installed `pymupdf-fonts <https://pypi.org/project/pymupdf-fonts/>`_, there are also new "reserved" fontnames available, which are listed in :attr:`fitz_fontdescriptors` and in the table further down.
 
       :arg str fontfile: the filename of a fontfile somewhere on your system [#f1]_.
       :arg bytes,bytearray,io.BytesIO fontbuffer: a fontfile loaded in memory [#f1]_.
-      :arg in script: the number of a UCDN script. Currently supported in PyMuPDF are numbers 24, and 32 through 35.
+      :arg int script: the number of a UCDN script. Currently supported in PyMuPDF are numbers 24, and 32 through 35.
       :arg str language: one of the values "zh-Hant" (traditional Chinese), "zh-Hans" (simplified Chinese), "ja" (Japanese) and "ko" (Korean). Otherwise, all ISO 639 codes from the subsets 1, 2, 3 and 5 are also possible, but are currently documentary only.
       :arg int ordering: an alternative selector for one of the CJK fonts.
       :arg bool is_bold: look for a bold font.
@@ -245,7 +245,7 @@ A ``Font`` object also contains useful general information, like the font bbox, 
 
       :returns: a string with the character's Unicode name. E.g. `font.unicode_to_glyph_name(ord("#")) = "NUMBER SIGN"`. For a code point without a Unicode name (e.g. control characters or private use) ".notdef" is returned.
       
-.. note:: This method and :meth:`Font.glyph_name_to_unicode` do not depend on a font. *(Changed in v1.25.2)* They use Python's `unicodedata` module instead of the **Adobe Glyph List**. Also available as `pymupdf.unicode_to_glyph_name()` and resp. `pymupdf.glyph_name_to_unicode()`.
+      .. note:: This method and :meth:`Font.glyph_name_to_unicode` do not depend on a font. *(Changed in v1.25.2)* They use Python's `unicodedata` module instead of the **Adobe Glyph List**. Also available as `pymupdf.unicode_to_glyph_name()` and resp. `pymupdf.glyph_name_to_unicode()`.
 
    .. index::
       pair: text_length; fontsize
@@ -383,6 +383,12 @@ A ``Font`` object also contains useful general information, like the font bbox, 
    .. attribute:: is_serif
 
       A number of attributes with obvious meanings. Reflect some values of the :attr:`Font.flags` dictionary.
+
+      :rtype: bool
+
+   .. attribute:: is_writable
+
+      Whether the font can be used with :ref:`TextWriter`.
 
       :rtype: bool
 

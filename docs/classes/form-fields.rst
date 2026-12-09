@@ -70,7 +70,7 @@ The combination of these two approaches ensures that the FormFields object has a
       Create a ``FormFields`` object. The recommended way to obtain this object is by executing :meth:`Document.get_form_fields`.
       The method will scan all PDF page objects for locating widget annotations and also inspect the `/AcroForm` PDF dictionary for form field definitions. It then integrates this information to provide a comprehensive overview of all form fields and their associated widgets. Common structure problems of Form PDFs are detected and repaired automatically if the ``repair`` parameter is set to ``True``.
 
-      :arg Document,str doc: the PDF, given either as a :ref:`Document` or as a file path. A file path is opened with :meth:`pymupdf.open`. If the document is not a PDF, the object is created without any form field information.
+      :arg Document,str doc: the PDF, given either as a :ref:`Document` or as a file path. A file path is opened with :meth:`open`. If the document is not a PDF, the object is created without any form field information.
       :arg bool repair: if ``True``, convert field-widgets [#f3]_, flat |RBGs| [#f1]_ and flat form fields [#f2]_ to standard parent-child structures. This modifies the PDF. Default is ``False``.
       :arg bool verbose: if ``True``, print how many structure problems were found, and whether repairs are recommended or have been applied. Default is ``False``.
 

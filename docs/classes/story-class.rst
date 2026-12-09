@@ -141,9 +141,9 @@ Story
 
       *Story* will pass position information to *function*. This information can for example be used to generate a Table of Contents.
 
-      :arg callable function: a Python function accepting an :class:`ElementPosition` object. It will be invoked by the Story object to process positioning information. The function **must** be a callable accepting exactly one argument.
+      :arg callable function: a Python function accepting an :ref:`ElementPosition` object. It will be invoked by the Story object to process positioning information. The function **must** be a callable accepting exactly one argument.
       :arg dict args: an optional dictionary with any **additional** information
-        that should be added to the :class:`ElementPosition` instance passed to `function`.
+        that should be added to the :ref:`ElementPosition` instance passed to `function`.
         Like for example the current output page number.
         Every key in this dictionary must be a string that conforms to the rules for a valid Python identifier.
         The complete set of information is explained below.
@@ -388,6 +388,8 @@ A typical loop for executing a story with using this method would look like this
     def recorder(elpos):
         pass
 
+
+.. _ElementPosition:
 
 Attributes of the ElementPosition class
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

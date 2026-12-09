@@ -62,9 +62,9 @@ Using this object entails three steps:
 
    .. method:: __init__(self, page_rect, opacity=1, color=None)
 
-      :arg rect-like page_rect: rectangle internally used for text positioning computations.
+      :arg rect_like page_rect: rectangle internally used for text positioning computations.
       :arg float opacity: sets the transparency for the text to store here. Values outside the interval `[0, 1)` will be ignored. A value of e.g. 0.5 means 50% transparency.
-      :arg float,sequ color: the color of the text. All colors are specified as floats *0 <= color <= 1*. A single float represents some gray level, a sequence implies the colorspace via its length.
+      :arg float,sequence color: the color of the text. All colors are specified as floats *0 <= color <= 1*. A single float represents some gray level, a sequence implies the colorspace via its length.
 
 
    .. method:: append(pos, text, font=None, fontsize=11, language=None, right_to_left=False, small_caps=0)
@@ -93,7 +93,7 @@ Using this object entails three steps:
          .. image:: ../images/img-smallcaps.*
 
 
-      :returns: :attr:`text_rect` and :attr:`last_point`. Raises an exception for an unsupported font -- checked via :attr:`Font.is_writable`.
+      :returns: :attr:`text_rect` and :attr:`TextWriter.last_point`. Raises an exception for an unsupported font -- checked via :attr:`Font.is_writable`.
 
 
    .. method:: appendv(pos, text, font=None, fontsize=11, language=None, small_caps=0)
@@ -107,14 +107,14 @@ Using this object entails three steps:
       :arg str language: the language to use, e.g. "en" for English. Meaningful values should be compliant with the ISO 639 standards 1, 2, 3 or 5. Reserved for future use: currently has no effect as far as we know.
       :arg bool small_caps: see :meth:`append`.
 
-      :returns: :attr:`text_rect` and :attr:`last_point`. Raises an exception for an unsupported font -- checked via :attr:`Font.is_writable`.
+      :returns: :attr:`text_rect` and :attr:`TextWriter.last_point`. Raises an exception for an unsupported font -- checked via :attr:`Font.is_writable`.
 
    .. method:: fill_textbox(rect, text, pos=None, font=None, fontsize=11, lineheight=None, align=0, warn=None, right_to_left=False, small_caps=False)
 
       Fill a given rectangle with text in horizontal writing mode. This is a convenience method to use as an alternative for :meth:`append`.
 
       :arg rect_like rect: the area to fill. No part of the text will appear outside of this.
-      :arg str,sequ text: the text. Can be specified as a (UTF-8) string or a list / tuple of strings. A string will first be converted to a list using *splitlines()*. Every list item will begin on a new line (forced line breaks).
+      :arg str,sequence text: the text. Can be specified as a (UTF-8) string or a list / tuple of strings. A string will first be converted to a list using *splitlines()*. Every list item will begin on a new line (forced line breaks).
       :arg point_like pos: start storing at this point. Default is a point near rectangle top-left.
       :arg font: the :ref:`Font`, default `pymupdf.Font("helv")`.
       :arg float fontsize: the :data:`fontsize`.
@@ -133,7 +133,7 @@ Using this object entails three steps:
       :rtype: list
       :returns: -- List of lines that did not fit in the rectangle. Each item is a tuple `(text, length)` containing a string and its length (on the page).
 
-.. note:: Use these methods as often as is required -- there is no technical limit (except memory constraints of your system). You can also mix :meth:`append` and text boxes and have multiple of both. Text positioning is exclusively controlled by the insertion point. Therefore there is no need to adhere to any order. Raise an exception for an unsupported font -- checked via :attr:`Font.is_writable`.
+      .. note:: Use these methods as often as is required -- there is no technical limit (except memory constraints of your system). You can also mix :meth:`append` and text boxes and have multiple of both. Text positioning is exclusively controlled by the insertion point. Therefore there is no need to adhere to any order. Raise an exception for an unsupported font -- checked via :attr:`Font.is_writable`.
 
 
    .. method:: write_text(page, color=None, opacity=-1, overlay=True, morph=None, matrix=None, render_mode=0, oc=0)
@@ -141,10 +141,10 @@ Using this object entails three steps:
       Write the TextWriter text to a page, which is the only mandatory parameter. The other parameters can be used to temporarily override the values used when the TextWriter was created.
 
       :arg page: write to this :ref:`Page`.
-      :arg sequ color: override the value of the TextWriter for this output.
+      :arg sequence color: override the value of the TextWriter for this output.
       :arg float opacity: override the value of the TextWriter for this output. The default ``-1`` (or ``None``) keeps the TextWriter's own :attr:`opacity`.
       :arg bool overlay: put in foreground (default) or background.
-      :arg sequ morph: modify the text appearance by applying a matrix to it. If provided, this must be a sequence *(fixpoint, matrix)* with a point-like *fixpoint* and a matrix-like *matrix*. A typical example is rotating the text around *fixpoint*.
+      :arg sequence morph: modify the text appearance by applying a matrix to it. If provided, this must be a sequence *(fixpoint, matrix)* with a point-like *fixpoint* and a matrix-like *matrix*. A typical example is rotating the text around *fixpoint*.
       :arg matrix_like matrix: a matrix to apply to the text directly (without a fixpoint), as an alternative to *morph*. Only one of *matrix* and *morph* may be given.
       :arg int render_mode: The PDF `Tr` operator value. Values: 0 (default), 1, 2, 3 (invisible).
 
@@ -187,9 +187,9 @@ Using this object entails three steps:
 .. note:: To see some demo scripts dealing with TextWriter, have a look at `the TextWriter demo scripts <https://github.com/pymupdf/PyMuPDF-Utilities/tree/master/textwriter>`_.
 
   1. Opacity and color apply to **all the text** in this object.
-  2. If you need different colors / transparency, you must create a separate TextWriter. Whenever you determine the color should change, simply append the text to the respective TextWriter using the previously returned :attr:`last_point` as position for the new text span.
+  2. If you need different colors / transparency, you must create a separate TextWriter. Whenever you determine the color should change, simply append the text to the respective TextWriter using the previously returned :attr:`TextWriter.last_point` as position for the new text span.
   3. Appending items or text boxes can occur in arbitrary order: only the position parameter controls where text appears.
-  4. Font and :data:`fontsize` can freely vary within the same TextWriter. This can be used to let text with different properties appear on the same displayed line: just specify *pos* accordingly, and e.g. set it to :attr:`last_point` of the previously added item.
+  4. Font and :data:`fontsize` can freely vary within the same TextWriter. This can be used to let text with different properties appear on the same displayed line: just specify *pos* accordingly, and e.g. set it to :attr:`TextWriter.last_point` of the previously added item.
   5. You can use the *pos* argument of :meth:`TextWriter.fill_textbox` to set the position of the first text character. This allows filling the same textbox with contents from different :ref:`TextWriter` objects, thus allowing for multiple colors, opacities, etc.
   6. MuPDF does not support all fonts with this feature, e.g. no Type3 fonts. Starting with v1.18.0 this can be checked via the font attribute :attr:`Font.is_writable`. This attribute is also checked when using :ref:`TextWriter` methods.
 

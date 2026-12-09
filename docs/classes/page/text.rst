@@ -59,9 +59,9 @@ Extracting text
 
       :arg str option: A string indicating the requested format, one of the above. A mixture of upper and lower case is supported.
 
-      :arg rect-like clip: restrict the extraction to this rectangle. If ``None`` (default), the visible part of the page is taken. Any content (text, images) that is **not fully contained** in ``clip`` will be completely omitted. To avoid clipping altogether use ``clip=pymupdf.INFINITE_RECT()``. Only then the extraction will contain all items. This parameter has **no effect** on options "html", "xhtml" and "xml".
+      :arg rect_like clip: restrict the extraction to this rectangle. If ``None`` (default), the visible part of the page is taken. Any content (text, images) that is **not fully contained** in ``clip`` will be completely omitted. To avoid clipping altogether use ``clip=pymupdf.INFINITE_RECT()``. Only then the extraction will contain all items. This parameter has **no effect** on options "html", "xhtml" and "xml".
 
-      :arg int flags: indicator bits to control whether to include images or how text should be handled with respect to white spaces and :data:`ligatures`. See :ref:`TextPreserve` for available indicators and :ref:`text_extraction_flags` for default settings.
+      :arg int flags: indicator bits to control whether to include images or how text should be handled with respect to white spaces and :data:`ligatures <ligature>`. See :ref:`TextPreserve` for available indicators and :ref:`text_extraction_flags` for default settings.
 
       :arg textpage: use a previously created :ref:`TextPage`. This reduces execution time **very significantly:** by more than 50% and up to 95%, depending on the extraction option. If specified, the 'flags' and 'clip' arguments are ignored, because they are textpage-only properties. If omitted, a new, temporary textpage will be created.
 
@@ -95,7 +95,7 @@ Extracting text
 
       Retrieve the text contained in a rectangle.
 
-      :arg rect-like rect: rect-like.
+      :arg rect_like rect: rect-like.
       :arg textpage: a :ref:`TextPage` to use. If omitted, a new, temporary textpage will be created.
 
       :returns: a string with interspersed linebreaks where necessary. It is based on dedicated code. A typical use is checking the result of :meth:`Page.search_for`:
@@ -116,7 +116,7 @@ Extracting text
 
       :arg int flags: indicator bits controlling the content available for subsequent text extractions and searches -- see the parameter of :meth:`Page.get_text`.
 
-      :arg rect-like clip: restrict extracted text to this area.
+      :arg rect_like clip: restrict extracted text to this area.
 
       :arg matrix_like matrix: a matrix applied to the page when creating the text page. Default (``None``) is the identity matrix, so coordinates are in page units.
 
