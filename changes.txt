@@ -10,6 +10,7 @@ Fixed issues:
 * **Fixed** `5270 <https://github.com/pymupdf/PyMuPDF/issues/5270>`_: delete_page() raises a SWIG TypeError when another page has an invalid UTF-16 GoTo destination
 * **Fixed** `5310 <https://github.com/pymupdf/PyMuPDF/issues/5310>`_: Document.extract_image raises "pixmap may not have alpha to save as JPEG" for a CMYK JPEG with a soft mask
 * **Fixed** `5319 <https://github.com/pymupdf/PyMuPDF/issues/5319>`_: get_text keeps descending-x glyphs in content order, reversing numbers (7,0 → 0,7)
+* **Fixed** `5344 <https://github.com/pymupdf/PyMuPDF/issues/5344>`_: insert_pdf() empties the source's /AcroForm/Fields, so later calls from the same source copy no widgets
 
 Other:
 
@@ -17,6 +18,9 @@ Other:
 * Added `Annot.bounds` attribute.
 * Improved method `Document.recalculate_form() <https://pymupdf.readthedocs.io/en/latest/document.html#Document.recalculate_form>`_: we now generate new appearance streams for the widgets of form fields that are subject to cross-field calculations via JavaScript.
 * Improved method `Page.get_text() <https://pymupdf.readthedocs.io/en/latest/document.html#Document.get_text>`_, version `page.get_text("text", sort=True)` to produce output that reflects the visual appearance on page.
+* Improved creation of new unique PDF ids;
+  this improves the performance of repeated invocations of
+  Page.insert_image() and Page.show_pdf_page(), and creation of annotations.
 
 
 **Changes in version 2.2** (2026-11-26)
