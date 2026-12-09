@@ -2029,3 +2029,38 @@ def test_5198():
     else:
         assert items == [[['P for interaction', 'Cooking fuel type'], ['0.74', '12.5 mg']]]
         assert items2 == ['P', 'for', 'interaction', 'Cooking', 'fuel', 'type', '0.74', '12.5', 'mg']
+
+
+def test_5327():
+    with pymupdf.open() as document:
+        page = document.new_page(width=300, height=120)
+        x0, x1, x2, y0, y1 = 40, 140, 260, 40, 70
+        for a, b in [((x0, y0), (x2, y0)), ((x0, y1), (x2, y1)),
+                     ((x0, y0), (x0, y1)), ((x1, y0), (x1, y1)), ((x2, y0), (x2, y1))]:
+            page.draw_line(a, b)
+        size = 10
+        page.insert_text((60, 60), 'Pillows', fontsize=size)
+        page.insert_text((200, 60), '600.000', fontsize=size)
+        space = pymupdf.get_text_length(' ', fontsize=size)
+        # 8 padding spaces; the last one starts 0.5 pt inside the '6'.
+        page.insert_text((200.5 - 7 * space, 60), ' ' * 8, fontsize=size)
+        
+        document.save(os.path.normpath(f'{__file__}/../../tests/test_5327.pdf'))
+        
+        print(f'{pymupdf.pymupdf_version=}')
+        print(f'{pymupdf.mupdf_version=}')
+        text = [w[4] for w in page.get_text('words')]
+        print(f'{text=}')
+        e = None
+        try:
+            table = page.find_tables()[0].extract()
+        except Exception as ee:
+            e = ee
+        if util._use_layout():
+            # Pymupdf does not find any tables.
+            assert e, f'Did not receive expected exception from pymupdf (not lite).'
+        else:
+            assert not e, f'Received unexpected exception from pymupdf-lite: {e}'
+            print(f'{table=}')
+            assert text == ['Pillows', '600.000']
+            assert table == [['Pillows', '6 00.000']]   # Expect current incorrect behaviour.
