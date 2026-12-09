@@ -6,6 +6,7 @@ Test PDF annotation insertions.
 import copy
 import os
 import platform
+import time
 
 import pymupdf
 import gentle_compare
@@ -1020,3 +1021,34 @@ def test_5201():
             assert num_errors
         else:
             assert num_errors == 0
+
+
+def test_5338():
+    '''
+    Doesn't actually test anything, but shows speed of adding annots, from PR
+    #5338.
+    
+    The results are significantly improved by use of
+    pymupdf._make_unique_id(). For example:
+    
+    pymupdf-2.2:
+        100: 0.038363000000000036
+        200: 0.14290999999999998
+        400: 0.5932719999999999
+        800: 2.72115
+    
+    pymupdf with _make_unique_id(), 2026-12-09:
+        100: 0.006170000000000009
+        200: 0.015171999999999963
+        400: 0.052525000000000044
+        800: 0.18134300000000003
+    '''
+    print()
+    for n in (100, 200, 400, 800):
+        with pymupdf.open() as document:
+            page = document.new_page()
+            t = time.process_time()
+            for i in range(n):
+                page.add_highlight_annot(pymupdf.Rect(50, 50 + i % 700, 150, 60 + i % 700))
+            t = time.process_time() - t
+            print(f'test_5338(): {n}: {t}')
