@@ -1087,3 +1087,18 @@ def test_5319():
     text = page.get_text(sort=True)
     assert "7,0" in text
     assert "12,9" in text
+
+
+def test_html_xml_cropbox():
+    # html, xhtml and xml output used to be empty if the CropBox does not
+    # start at the top-left of the MediaBox.
+    doc = pymupdf.open()
+    page = doc.new_page()
+    page.insert_text((100, 600), "Hello")
+    page.set_cropbox(pymupdf.Rect(0, 400, 595, 842))
+    for rotation in (0, 90):
+        page.set_rotation(rotation)
+        assert page.get_text().strip() == "Hello"
+        assert "Hello" in page.get_text("html")
+        assert "Hello" in page.get_text("xhtml")
+        assert page.get_text("xml").count("<char ") == 5
