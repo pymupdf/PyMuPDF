@@ -1029,6 +1029,7 @@ The top-level object returned for every extraction.
 .. rubric:: Example
 
 .. code-block:: json
+   :force:
 
    {
      "filename": "hello-world.pdf",
@@ -1072,6 +1073,7 @@ Represents a single page of the PDF. Found in ``pages[]``.
 .. rubric:: Example
 
 .. code-block:: json
+   :force:
 
    {
      "page_number": 1,
@@ -1147,6 +1149,7 @@ Each box covers a rectangular area and is classified into one of these types:
 .. rubric:: Text box example
 
 .. code-block:: json
+   :force:
 
    {
      "x0": 70.69,
@@ -1177,6 +1180,7 @@ Each box covers a rectangular area and is classified into one of these types:
 .. rubric:: Table box example
 
 .. code-block:: json
+   :force:
 
    {
      "x0": 72,
@@ -1234,6 +1238,7 @@ Structured data for a detected table. Found in ``boxes[].table`` when
 .. rubric:: Example
 
 .. code-block:: json
+   :force:
 
    {
      "bbox": [71.15, 72.19, 523.22, 117.68],
@@ -1286,6 +1291,7 @@ A single line of text within a box. Found in ``boxes[].textlines[]``.
 .. rubric:: Example
 
 .. code-block:: json
+   :force:
 
    {
      "bbox": [70.69, 295.88, 197.28, 304.63],
@@ -1434,6 +1440,7 @@ contains one or more lines, and each line contains spans.
 .. rubric:: Example
 
 .. code-block:: json
+   :force:
 
    {
      "type": 0,

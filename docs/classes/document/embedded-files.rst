@@ -42,7 +42,7 @@ Embedded files
 
         PDF only: Retrieve information of an embedded file given by its number or by its name.
 
-        :arg int/str item: index or name of entry. An integer must be in `range(embfile_count())`.
+        :arg int,str item: index or name of entry. An integer must be in `range(embfile_count())`.
 
         :rtype: dict
         :returns: a dictionary with the following keys:
@@ -97,7 +97,7 @@ Embedded files
 
         PDF only: Change an embedded file given its entry number or name. All parameters are optional. Letting them default leads to a no-operation.
 
-        :arg int/str item: index or name of entry. An integer must be in `range(embfile_count())`.
+        :arg int,str item: index or name of entry. An integer must be in `range(embfile_count())`.
         :arg bytes,bytearray,BytesIO buffer_: the new file content.
 
         :arg str filename: the new filename.
@@ -114,7 +114,7 @@ Embedded files
 
         PDF only: Remove an entry from `/EmbeddedFiles`. As always, physical deletion of the embedded file content (and file space regain) will occur only when the document is saved to a new file with a suitable garbage option.
 
-        :arg int/str item: index or name of entry.
+        :arg int,str item: index or name of entry.
 
         .. warning:: When specifying an entry name, this function will only **delete the first item** with that name. Be aware that PDFs not created with PyMuPDF may contain duplicate names. So you may want to take appropriate precautions.
 

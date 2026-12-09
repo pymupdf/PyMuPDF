@@ -327,8 +327,8 @@ flags           font characteristics *(int)*
 char_flags      char characteristics *(int)*
 color           text color in sRGB format 0xRRGGBB *(int)*.
 alpha           text opacity 0..255 *(int)*.
-text            (only for :meth:`extractDICT`) text *(str)*
-chars           (only for :meth:`extractRAWDICT`) *list* of character dictionaries
+text            (only for :meth:`TextPage.extractDICT`) text *(str)*
+chars           (only for :meth:`TextPage.extractRAWDICT`) *list* of character dictionaries
 =============== =====================================================================
 
 |history_begin|
@@ -395,8 +395,8 @@ For example if not filled and not stroked (`if not (char_flags & 2**3 & 2**4):
 (`char_flags` is new in v1.25.2.)
 
 
-Character Dictionary for :meth:`extractRAWDICT`
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+Character Dictionary for :meth:`TextPage.extractRAWDICT`
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 =============== ===========================================================
 **Key**             **Value**

@@ -128,14 +128,14 @@ There is a parent-child relationship between an annotation and its page. If the 
          * "json" -- :meth:`TextPage.extractJSON`
          * "rawdict" -- :meth:`TextPage.extractRAWDICT`
 
-      :arg rect-like clip: (keyword only) restrict the extraction to this area. Should hardly ever be required, defaults to :attr:`Annot.rect`.
+      :arg rect_like clip: (keyword only) restrict the extraction to this area. Should hardly ever be required, defaults to :attr:`Annot.rect`.
       :arg int flags: (keyword only) control the amount of data returned. Defaults to simple text extraction.
 
    .. method:: get_textbox(rect)
 
       Return the annotation text. Mostly (except line breaks) equal to :meth:`Annot.get_text` with the "text" option.
 
-      :arg rect-like rect: the area to consider, defaults to :attr:`Annot.rect`.
+      :arg rect_like rect: the area to consider, defaults to :attr:`Annot.rect`.
 
 
    .. method:: get_textpage(clip=None, flags=0)
@@ -144,7 +144,7 @@ There is a parent-child relationship between an annotation and its page. If the 
 
       :arg int flags: indicator bits controlling the content available for subsequent text extractions and searches -- see the parameter of :meth:`Annot.get_text`.
 
-      :arg rect-like clip: restrict extracted text to this area.
+      :arg rect_like clip: restrict extracted text to this area.
 
       :returns: :ref:`TextPage`
 

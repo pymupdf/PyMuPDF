@@ -55,7 +55,7 @@ Constants
 
     'x.xx.x' -- MuPDF version that is being used by PyMuPDF.
 
-    :type: string
+    :type: str
 
 .. py:data:: mupdf_version_tuple
 
@@ -67,7 +67,7 @@ Constants
 
     'x.xx.x' -- PyMuPDF version.
 
-    :type: string
+    :type: str
 
 .. py:data:: pymupdf_version_tuple
 

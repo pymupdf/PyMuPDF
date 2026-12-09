@@ -183,7 +183,7 @@ Change the page structure of a PDF.
 
         **Format 2:** Two page numbers as positional parameters. Handled like Format 1.
 
-        **Format 3:** One positional integer parameter. Equivalent to :meth:`Page.delete_page`.
+        **Format 3:** One positional integer parameter. Equivalent to :meth:`Document.delete_page`.
 
         **Format 4:** One positional parameter of type *list*, *tuple* or *range()* of page numbers. The items of this sequence may be in any order and may contain duplicates.
 
@@ -414,7 +414,7 @@ Lay out documents that have no fixed page size, such as e-books, HTML and Markdo
         .. note:: This method is primarily intended for use with :ref:`Markdown documents <Markdown_to_PDF>`.
 
 
-.. NOTE:: For methods that change the structure of a PDF (:meth:`insert_pdf`, :meth:`select`, :meth:`copy_page`, :meth:`delete_page` and others), be aware that objects or properties in your program may have been invalidated or orphaned. Examples are :ref:`Page` objects and their children (links, annotations, widgets), variables holding old page counts, tables of content and the like. Remember to keep such variables up to date or delete orphaned objects. Also refer to :ref:`ReferenialIntegrity`.
+.. NOTE:: For methods that change the structure of a PDF (:meth:`Document.insert_pdf`, :meth:`Document.select`, :meth:`Document.copy_page`, :meth:`Document.delete_page` and others), be aware that objects or properties in your program may have been invalidated or orphaned. Examples are :ref:`Page` objects and their children (links, annotations, widgets), variables holding old page counts, tables of content and the like. Remember to keep such variables up to date or delete orphaned objects. Also refer to :ref:`ReferenialIntegrity`.
 
 
 Examples

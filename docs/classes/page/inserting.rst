@@ -187,7 +187,7 @@ Inserting text
       :arg rect_like rect: where to place the text. If omitted, the rectangle union of the text writers is used.
       :arg sequence writers: a non-empty tuple / list of :ref:`TextWriter` objects or a single :ref:`TextWriter`.
       :arg float opacity: set transparency, overwrites resp. value in the text writers.
-      :arg sequ color: set the text color, overwrites  resp. value in the text writers.
+      :arg sequence color: set the text color, overwrites  resp. value in the text writers.
       :arg bool overlay: put the text in foreground or background.
       :arg bool keep_proportion: maintain the aspect ratio.
       :arg float rotate: rotate the text by an arbitrary angle.
@@ -215,7 +215,7 @@ Inserting text
 
       :arg str fontfile: a path to a font file. If used, *fontname* must be **different from all reserved names**.
 
-      :arg bytes/bytearray fontbuffer: the memory image of a font file. If used, *fontname* must be **different from all reserved names**. This parameter would typically be used with :attr:`Font.buffer` for fonts supported / available via :ref:`Font`.
+      :arg bytes,bytearray fontbuffer: the memory image of a font file. If used, *fontname* must be **different from all reserved names**. This parameter would typically be used with :attr:`Font.buffer` for fonts supported / available via :ref:`Font`.
 
       :arg int set_simple: applicable for *fontfile* / *fontbuffer* cases only: enforce treatment as a "simple" font, i.e. one that only uses character codes up to 255.
 

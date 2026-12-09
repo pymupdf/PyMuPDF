@@ -112,6 +112,22 @@ exclude_patterns = ["_build", "build"]
 # documents.
 default_role = "any"
 
+# Informal type names used in ":arg <type> <name>:" fields and type
+# annotations. They are not documented objects, so tell nitpicky mode (-n)
+# not to warn about them.
+nitpick_ignore = [
+    ("py:class", name)
+    for name in (
+        "sequence", "callable", "generator", "iterator", "multiple",
+        "file", "fp", "pointer", "Path", "pathlib.Path", "os.PathLike",
+        "BytesIO", "io.BytesIO", "logging.Logger", "pandas.DataFrame",
+        "pymupdf.Document", "LlamaIndexDocument",
+    )
+] + [
+    ("py:exc", "EmptyFileError"),
+    ("py:exc", "FileDataError"),
+]
+
 # If true, '()' will be appended to :func: etc. cross-reference text.
 add_function_parentheses = True
 

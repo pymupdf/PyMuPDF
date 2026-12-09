@@ -168,7 +168,8 @@ Extracting vector graphics
 
       :arg list drawings: (optional) provide a previously generated output of :meth:`Page.get_drawings`. If `None` the method will execute the method.
 
-      :arg float x_tolerance / y_tolerance: Assume vector graphics to be close enough neighbors for belonging to the same rectangle. Default is 3 points.
+      :arg float x_tolerance: Assume vector graphics to be close enough neighbors for belonging to the same rectangle. Default is 3 points.
+      :arg float y_tolerance: see ``x_tolerance``.
 
       :arg bool final_filter: If `True` (default), the method will to remove rectangles having width or height smaller than the respective tolerance value. If `False` no such filtering is done.
 

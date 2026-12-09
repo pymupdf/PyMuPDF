@@ -658,7 +658,7 @@ To add a blank page, do the following:
         page = doc.new_page(width = w, height = h)
 
 
-    The convenience function :meth:`paper_size` knows over 40 industry standard paper formats to choose from. To see them, inspect dictionary :attr:`paperSizes`. Pass the desired dictionary key to :meth:`paper_size` to retrieve the paper dimensions. Upper and lower case is supported. If you append "-L" to the format name, the landscape version is returned.
+    The convenience function :meth:`paper_size` knows over 40 industry standard paper formats to choose from. To see them, inspect the dictionary returned by :meth:`paper_sizes`. Pass the desired dictionary key to :meth:`paper_size` to retrieve the paper dimensions. Upper and lower case is supported. If you append "-L" to the format name, the landscape version is returned.
 
     Here is a 3-liner that creates a |PDF|: with one empty page. Its file size is 460 bytes:
 
@@ -672,7 +672,7 @@ To add a blank page, do the following:
     **API reference**
 
     - :meth:`Document.new_page`
-    - :attr:`paperSizes`
+    - :meth:`paper_sizes`
 
 
 ----------
@@ -850,7 +850,7 @@ Starting with version 1.16.0, |PDF| decryption and encryption (using passwords) 
 
 * Check whether a document is password protected / (still) encrypted (:attr:`Document.needs_pass`, :attr:`Document.is_encrypted`).
 * Gain access authorization to a document (:meth:`Document.authenticate`).
-* Set encryption details for PDF files using :meth:`Document.save` or :meth:`Document.write` and
+* Set encryption details for PDF files using :meth:`Document.save` or :meth:`Document.tobytes` and
 
     - decrypt or encrypt the content
     - set password(s)

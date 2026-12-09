@@ -272,7 +272,7 @@ This hierarchy is reflected in the field's name. For example, a field named "Add
 
 Automatic Hierarchy Creation via Dotted Names
 --------------------------------------------------
-Using dots (".") in a widget's :attr:`field_name` automatically creates or updates the corresponding form field hierarchy. For example:
+Using dots (".") in a widget's :attr:`Widget.field_name` automatically creates or updates the corresponding form field hierarchy. For example:
 
 * Creating a widget named "Person.Name" creates or updates the form field "Person" and adds the widget as a child of "Person".
 

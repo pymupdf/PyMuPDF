@@ -308,8 +308,8 @@ Control how a PDF viewer initially displays the document.
         :arg dict markinfo: a dictionary like this one: `{"Marked": False, "UserProperties": False, "Suspects": False}`. This dictionary contains information about the usage of Tagged PDF conventions. For details please see the `PDF specifications <https://opensource.adobe.com/dc-acrobat-sdk-docs/standards/pdfstandards/pdf/PDF32000_2008.pdf>`_.
 
 
-:meth:`set_metadata` Example
--------------------------------
+:meth:`Document.set_metadata` Example
+-------------------------------------
 Clear metadata information. If you do this out of privacy / data protection concerns, make sure you save the document as a new file with *garbage > 0*. Only then the old */Info* object will also be physically removed from the file. In this case, you may also want to clear any XML metadata inserted by several PDF editors:
 
 >>> import pymupdf
@@ -328,8 +328,8 @@ Clear metadata information. If you do this out of privacy / data protection conc
 >>> doc.save("anonymous.pdf", garbage = 4)       # save anonymized doc
 
 
-:meth:`set_toc` Demonstration
-----------------------------------
+:meth:`Document.set_toc` Demonstration
+--------------------------------------
 This shows how to modify or add a table of contents. Also have a look at `import.py <https://github.com/pymupdf/PyMuPDF-Utilities/blob/master/examples/import-toc/import.py>`_ and `export.py <https://github.com/pymupdf/PyMuPDF-Utilities/tree/master/examples/export-toc/export.py>`_ in the examples directory.
 
 >>> import pymupdf
