@@ -640,7 +640,7 @@ def build():
         compile_extra_cpp += ' -Wno-non-pod-varargs'
         # Avoid errors caused by mupdf's C++ bindings' exception classes
         # not having `nothrow` to match the base exception class.
-        compile_extra_cpp += ' -std=c++14'
+        compile_extra_cpp += ' -std=gnu++14'
     
     if 1:
         # Build `extra` module.
