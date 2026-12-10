@@ -494,6 +494,16 @@ DEFAULT_X_TOLERANCE = 3
 DEFAULT_Y_TOLERANCE = 3
 DEFAULT_X_DENSITY = 7.25
 DEFAULT_Y_DENSITY = 13
+# Upper bound on the number of vector drawing primitives (line/rect/quad items)
+# that find_tables() will turn into table edges. A page can pack hundreds of
+# thousands of tiny line ops into a few KB of compressed content; each becomes a
+# table edge and the downstream snapping/merging/intersection search over them
+# costs memory roughly linearly in their count, so a crafted (even text-less)
+# page can drive find_tables() to multi-GB allocations and OOM the host process
+# (CWE-400 / CWE-770). Real tables use orders of magnitude fewer primitives than
+# this default, so it does not affect normal input. Pass a larger value to
+# find_tables(max_vector_edges=...) to raise the bound, or 0/None to disable it.
+DEFAULT_MAX_VECTOR_EDGES = 100_000
 bbox_getter = itemgetter("x0", "top", "x1", "bottom")
 
 
@@ -2554,8 +2564,28 @@ def _is_batched_rule(rect, min_length):
     return _is_line_like(rect, min_length) and max(rect.width, rect.height) > min_length
 
 
-def make_edges(page, clip=None, tset=None, paths=None, add_lines=None, add_boxes=None):
+def make_edges(
+    page, clip=None, tset=None, paths=None, add_lines=None, add_boxes=None,
+    max_vector_edges=0,
+):
     edges = EDGES._list()  # bind once: avoid per-append proxy overhead below
+    # Resource guard (CWE-400 / CWE-770): a page can carry an effectively
+    # unbounded number of vector drawing primitives, and turning each one into a
+    # table edge -- then snapping, merging and intersecting them -- costs memory
+    # roughly linearly in their count. A crafted, even text-less, page can thus
+    # drive this to multi-GB allocations and OOM the process. If there are more
+    # than max_vector_edges primitives, skip edge building and leave EDGES empty,
+    # so find_tables() returns no tables instead. 0/None disables the guard.
+    if max_vector_edges:
+        src = paths if paths is not None else _get_table_drawings(page)
+        nprim = sum(len(p["items"]) for p in src)
+        if nprim > max_vector_edges:
+            pymupdf.message(
+                "find_tables: %s vector drawing primitives exceed"
+                " max_vector_edges=%s; skipping table detection"
+                % (nprim, max_vector_edges)
+            )
+            return
     snap_x = tset.snap_x_tolerance
     snap_y = tset.snap_y_tolerance
     min_length = tset.edge_min_length
@@ -3190,6 +3220,7 @@ def find_tables(
     use_layout: bool = True,  # gate line-based tables by layout table boxes
     union: bool = False,  # opt-in: fuse layout grids with line-based candidates
     refine: bool = False,  # opt-in: refine each detected table's cell grid
+    max_vector_edges: int = DEFAULT_MAX_VECTOR_EDGES,  # DoS guard on vector count
     _cell_group_filter=None,  # internal: union admission, before Table construction
 ):
     """Detect and extract tables on a page.
@@ -3219,6 +3250,15 @@ def find_tables(
     placement grid. A refined grid whose leading header row recurs verbatim is
     split into one table per recurrence: that is several tables printed under one
     another which the line grid detected as one.
+
+    max_vector_edges: resource guard (CWE-400/CWE-770). A page can carry an
+    effectively unbounded number of vector drawing primitives in a few KB of
+    compressed content, and the line-based detector turns each into a table edge
+    whose memory cost grows roughly linearly, so a crafted page can OOM the
+    process. If the page has more than this many drawing primitives, line-based
+    detection is skipped and no line-based tables are returned (a message is
+    logged). Real tables use far fewer, so the default does not affect normal
+    input; raise it for unusually dense pages, or set it to 0/None to disable.
     """
     pymupdf._warn_layout_once()
     _CHARS_VAR.set([])
@@ -3321,6 +3361,7 @@ def find_tables(
                 paths=paths,
                 add_lines=add_lines,
                 add_boxes=add_boxes,
+                max_vector_edges=max_vector_edges,
             )  # create lines and curves
 
             tbf = TableFinder(page, settings=tset, cell_group_filter=_cell_group_filter)
