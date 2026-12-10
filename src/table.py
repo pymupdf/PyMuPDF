@@ -2554,6 +2554,71 @@ def _is_batched_rule(rect, min_length):
     return _is_line_like(rect, min_length) and max(rect.width, rect.height) > min_length
 
 
+def _is_invisible_fs(p):
+    """Whether p is an opaque fill+stroke path whose stroke has the fill color.
+
+    Such a path draws no border of its own, so it is treated like a fill-only
+    path, e.g. white redaction boxes: issue #5175."""
+    return (
+        p["type"] == "fs"
+        and p.get("fill") == p.get("color")
+        and p.get("fill_opacity") == 1
+        and p.get("stroke_opacity") == 1
+    )
+
+
+def _is_opaque_white_fill(p):
+    """Whether p paints opaque white, fill-only or with a same-colored stroke.
+
+    Gray and CMYK white are reported as RGB (1, 1, 1) by get_drawings()."""
+    fill = p.get("fill")
+    if not fill or min(fill) < 0.99:
+        return False
+    return (p["type"] == "f" and p.get("fill_opacity") == 1) or _is_invisible_fs(p)
+
+
+def _painted_rect(p):
+    """p's rect as a tuple, grown by half the line width if p is stroked:
+    get_drawings() reports the geometric path without the stroke."""
+    r = p["rect"]
+    w = (p.get("width") or 0) if "s" in p["type"] else 0
+    return (r.x0 - w / 2, r.y0 - w / 2, r.x1 + w / 2, r.y1 + w / 2)
+
+
+def _hidden_white_fills(page, paths, dx, dy):
+    """ids of opaque white fills that touch nothing else on the page.
+
+    A PDF page has no background color of its own, so a white fill can only
+    show where it meets something that is not white. A white fill is ignored
+    only if no other path (colored, stroked or transparent), image, image mask
+    or shading comes within dx, dy of it, in any layer and any paint order.
+    Colors are not composited: whenever something else is near, the fill is
+    kept as before. Blend modes are not looked at. Text does not count, so
+    white strips behind text give no table lines: issue #5311."""
+    whites, others = [], set()
+    for p in paths:
+        if _is_opaque_white_fill(p):
+            whites.append(p)
+        else:
+            others.add(_painted_rect(p))
+    if not whites:
+        return set()
+    others.update(
+        tuple(r)
+        for kind, r in page.get_bboxlog()
+        if kind in ("fill-image", "fill-imgmask", "fill-shade")
+    )
+    hidden = set()
+    for p in whites:
+        x0, y0, x1, y1 = _painted_rect(p)
+        if not any(
+            ox0 - dx <= x1 and ox1 + dx >= x0 and oy0 - dy <= y1 and oy1 + dy >= y0
+            for ox0, oy0, ox1, oy1 in others
+        ):
+            hidden.add(id(p))
+    return hidden
+
+
 def make_edges(page, clip=None, tset=None, paths=None, add_lines=None, add_boxes=None):
     edges = EDGES._list()  # bind once: avoid per-append proxy overhead below
     snap_x = tset.snap_x_tolerance
@@ -2615,7 +2680,14 @@ def make_edges(page, clip=None, tset=None, paths=None, add_lines=None, add_boxes
             allpaths = npaths[:]  # paths relevant for table detection
         paths = []
         bbox_paths = []  # paths that may contribute an enveloping bbox
+        # Paths passed in by the caller may be a selection. What else is on
+        # the page is then unknown, so no white fill is taken as hidden.
+        hidden = set()
+        if npaths is None:
+            hidden = _hidden_white_fills(page, allpaths, snap_x, snap_y)
         for p in allpaths:
+            if id(p) in hidden:  # touches nothing visible: issue #5311
+                continue
             # If only looking at lines, we ignore fill-only paths, except
             # simulated lines (i.e. small width or height) -- including the ones
             # batched inside a large path. Some producers put hundreds of thin
@@ -2625,18 +2697,11 @@ def make_edges(page, clip=None, tset=None, paths=None, add_lines=None, add_boxes
             # and keep those items (see _is_batched_rule). They contribute no
             # enveloping bbox: bbox_paths holds only the paths whose own rect is
             # real graphics.
-            # A fill+stroke path whose stroke has the same color as its fill
-            # (both opaque) draws no visible border either, so it is treated
-            # like a fill-only path, e.g. white redaction boxes: issue #5175.
-            is_invisible_fs = (
-                p["type"] == "fs"
-                and p.get("fill") == p.get("color")
-                and p.get("fill_opacity") == 1
-                and p.get("stroke_opacity") == 1
-            )
+            # A fill+stroke path whose stroke has its fill color is treated
+            # like a fill-only path (see _is_invisible_fs).
             if (
                 lines_strict
-                and (p["type"] == "f" or is_invisible_fs)
+                and (p["type"] == "f" or _is_invisible_fs(p))
                 and p["rect"].width > snap_x
                 and p["rect"].height > snap_y
             ):
