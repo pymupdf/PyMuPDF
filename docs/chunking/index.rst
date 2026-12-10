@@ -100,7 +100,7 @@ element ``p{page}.b{box}`` ``p5.b7`` (1-based page, 0-based box)
 to_dicts() schema
 ~~~~~~~~~~~~~~~~~
 
-The method :meth:`ChunkedDocument.to_dicts` returns one dict per chunk; ``metadata`` carries every :doc:`../chunk-metadata` field as-is, for example:
+The method :meth:`ChunkedDocument.to_dicts` returns one dict per chunk; ``metadata`` carries every :doc:`../classes/chunk-metadata` field as-is, for example:
 
 .. code:: text
 

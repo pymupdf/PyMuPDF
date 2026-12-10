@@ -1090,13 +1090,13 @@ JM_py_from_quad(fz_quad q)
 //----------------------------------------------------------------
 static mupdf::FzRect Annot_rect(mupdf::PdfAnnot& annot)
 {
-    mupdf::FzRect rect = mupdf::pdf_bound_annot(annot);
+    mupdf::FzRect rect = mupdf::pdf_annot_rect(annot);
     return rect;
 }
 
 static PyObject* Annot_rect3(mupdf::PdfAnnot& annot)
 {
-    fz_rect rect = mupdf::ll_pdf_bound_annot(annot.m_internal);
+    fz_rect rect = mupdf::ll_pdf_annot_rect(annot.m_internal);
     return JM_py_from_rect(rect);
 }
 
@@ -3214,6 +3214,14 @@ mupdf::FzRect JM_make_spanlist(
             DICT_SETITEM_DROP(char_dict, dictkey_origin, JM_py_from_point(ch.m_internal->origin));
 
             DICT_SETITEM_DROP(char_dict, dictkey_bbox, JM_py_from_rect(r));
+
+            // Internal raw=2 mode retains quads when font metrics cannot
+            // recover them, for example with quad corrections disabled.
+            if (raw == 2)
+            {
+                fz_quad quad = JM_char_quad(line.m_internal, ch.m_internal);
+                DICT_SETITEMSTR_DROP(char_dict, "quad", JM_py_from_quad(quad));
+            }
 
             DICT_SETITEM_DROP(char_dict, dictkey_c, Py_BuildValue("C", ch.m_internal->c));
             DICT_SETITEMSTR_DROP(char_dict, "synthetic", Py_BuildValue("O", (ch.m_internal->flags & FZ_STEXT_SYNTHETIC) ? Py_True : Py_False));

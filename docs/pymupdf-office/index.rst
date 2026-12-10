@@ -1,13 +1,13 @@
 
 .. include:: ../header.rst
 
-.. _pymupdf-office:
-
 .. raw:: html
 
     <script>
         document.getElementById("headerSearchWidget").action = '../search.html';
     </script>
+
+.. _pymupdf-office:
 
 PyMuPDF Office
 ==============
@@ -160,7 +160,7 @@ If you require a byte representation of the PDF data, you can use the :meth:`to_
 **Office** document to Images
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-In order to convert an **Office** document to images, you should iterate the document pages, convert to :doc:`../pixmap` and save, e.g.:
+In order to convert an **Office** document to images, you should iterate the document pages, convert to :doc:`../classes/pixmap` and save, e.g.:
 
 .. code-block:: python
 

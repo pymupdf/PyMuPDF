@@ -112,6 +112,22 @@ exclude_patterns = ["_build", "build"]
 # documents.
 default_role = "any"
 
+# Informal type names used in ":arg <type> <name>:" fields and type
+# annotations. They are not documented objects, so tell nitpicky mode (-n)
+# not to warn about them.
+nitpick_ignore = [
+    ("py:class", name)
+    for name in (
+        "sequence", "callable", "generator", "iterator", "multiple",
+        "file", "fp", "pointer", "Path", "pathlib.Path", "os.PathLike",
+        "BytesIO", "io.BytesIO", "logging.Logger", "pandas.DataFrame",
+        "pymupdf.Document", "LlamaIndexDocument",
+    )
+] + [
+    ("py:exc", "EmptyFileError"),
+    ("py:exc", "FileDataError"),
+]
+
 # If true, '()' will be appended to :func: etc. cross-reference text.
 add_function_parentheses = True
 
@@ -316,3 +332,28 @@ pdf_break_level = 2
 
 pdf_verbosity = 0
 pdf_invariant = True
+
+# Custom glossary link role
+def glossary_role(name, rawtext, text, lineno, inliner, options=None, content=None):
+    """
+    Role for linking to glossary entries.
+    Usage: :gterm:`radio-button-group` or :gterm:`RBG <radio-button-group>`
+    """
+    if options is None:
+        options = {}
+    
+    # Parse the text to handle both "text <target>" and just "target" formats
+    if '<' in text and '>' in text:
+        label, target = text.rsplit('<', 1)
+        label = label.strip()
+        target = target.rstrip('>').strip()
+    else:
+        label = text
+        target = text.replace(' ', '-').lower()
+    
+    ref_node = nodes.reference(rawtext, label, refuri=f'glossary.html#{target}', **options)
+    return [ref_node], []
+
+def setup(app):
+    from docutils import nodes
+    app.add_role('gterm', glossary_role)

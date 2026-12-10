@@ -116,6 +116,9 @@ Environmental variables:
     PYMUPDF_SETUP_MUPDF_VS_UPGRADE
         If '1' we run mupdf `scripts/mupdfwrap.py` with `--vs-upgrade 1` to
         help Windows builds work with Visual Studio versions newer than 2019.
+        
+        If undefined and we are running on windows-arm, we also specify
+        `--vs-upgrade 1`, because otherwise the mupdf build fails.
 
     PYMUPDF_SETUP_MUPDF_TGZ
         If set, overrides location of MuPDF .tar.gz file:
@@ -268,7 +271,7 @@ PYMUPDF_SETUP_REQUIRE_LAYOUT_4LLM = os.environ.get('PYMUPDF_SETUP_REQUIRE_LAYOUT
 
 
 # PyMuPDF version.
-version_p = '2.1'
+version_p = '2.2'
 
 version_mupdf = '1.28.6'
 
@@ -308,13 +311,28 @@ else:
     g_package_name = 'pymupdf-lite'
 
 
+def _vs_upgrade():
+    '''
+    Returns true if we should upgrade mupdf's Visual Studio build files before
+    build.
+    '''
+    if PYMUPDF_SETUP_MUPDF_VS_UPGRADE == '1':
+        return True
+    if (PYMUPDF_SETUP_MUPDF_VS_UPGRADE is None
+            and platform.system() == 'Windows'
+            and platform.machine() == 'ARM64'
+            ):
+        # Windows-arm builds require vs upgrade.
+        return True
+    return False
+
 def mupdf_win32_infix():
     '''
     Returns subdirectory in mupdf:platform/ that contains windows
     libraries. Usually 'win32', but if we have told mupdf to upgrade the VS
     project files it will be 'win32-vs-upgrade'.
     '''
-    if PYMUPDF_SETUP_MUPDF_VS_UPGRADE == '1':
+    if _vs_upgrade():
         return 'win32-vs-upgrade'
     else:
         return 'win32'
@@ -661,6 +679,7 @@ def build():
         ret.append( (f'{g_root}/src/__main__.py', to_dir) )
         ret.append( (f'{g_root}/src/pymupdf.py', to_dir) )
         ret.append( (f'{g_root}/src/table.py', to_dir) )
+        ret.append( (f'{g_root}/src/_textsearch.py', to_dir) )
         ret.append( (f'{g_root}/src/_table_refine.py', to_dir) )
         ret.append( (f'{g_root}/src/_table_spans.py', to_dir) )
         ret.append( (f'{g_root}/src/_table_union.py', to_dir) )
@@ -1040,7 +1059,7 @@ def build_mupdf_windows(
         devenv = 'devenv.com'
         log( f'Cannot find devenv.com in default locations, using: {devenv!r}')
     command = f'cd "{mupdf_local}" && "{sys.executable}" ./scripts/mupdfwrap.py'
-    if PYMUPDF_SETUP_MUPDF_VS_UPGRADE == '1':
+    if _vs_upgrade():
         command += ' --vs-upgrade 1'
         
     # Would like to simply do f'... --devenv {shutil.quote(devenv)}', but

@@ -38,10 +38,12 @@ If you require a byte representation of the PDF, you can use :meth:`Document.con
 Markdown to PDF
 ~~~~~~~~~~~~~~~~~
 
+To turn a Markdown document into a PDF without running Python, `convert it with PDF.co <https://developer.pdf.co/api/pdf-from-markdown?utm_source=pymupdf_docs&utm_medium=referral&utm_campaign=rtd_cloud_recipes&utm_content=markdown-to-pdf>`_.
+
 Defining paper size
 """""""""""""""""""
 
-The default paper size is 400 x 600 :doc:`rect` but you can specify a custom paper size if you wish, to do this just send through the `rect` parameter as required, for example:
+The default paper size is 400 x 600 :doc:`classes/rect` but you can specify a custom paper size if you wish, to do this just send through the `rect` parameter as required, for example:
 
 .. code-block:: python
 
@@ -207,7 +209,7 @@ To get an SVG representation of a page use the :meth:`Page.get_svg_image` method
 PDF to Images
 ~~~~~~~~~~~~~~~~~~
 
-In order to convert a document to images, you should iterate the document pages, convert to :doc:`pixmap` and save, e.g.:
+In order to convert a document to images, you should iterate the document pages, convert to :doc:`classes/pixmap` and save, e.g.:
 
 .. code-block:: python
 

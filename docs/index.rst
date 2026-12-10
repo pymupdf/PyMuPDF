@@ -1,17 +1,31 @@
 .. include:: header.rst
 
-.. This is the TOC in the sidebar!
-
 .. raw:: html
 
    <style>
-
+      /* This is the TOC in the sidebar */
       .toc-drawer {
-         display: none;
+        display: none;
       }
 
       .main .content {
-         width:  100% !important;
+        width:  100% !important;
+      }
+
+      .cross-marketing-panel {
+        margin: 20px auto;
+        width: auto;
+        background-image:linear-gradient(160deg, #DC2626, #FF4545, #FF8A3D);
+        color: #fff;
+        border-radius: 5px;
+        padding: 20px;
+        font-size: 18px;
+        font-weight: bold;
+      }
+
+      .cross-marketing-panel a {
+        color: #fff;
+        text-decoration: underline;
       }
 
    </style>
@@ -57,20 +71,17 @@ This documentation covers all versions up to |version|.
    resources.rst
    faq/index.rst
 
-
-
 .. toctree::
    :caption: How to Guide
    :maxdepth: 3
 
    recipes.rst
 
-
 .. toctree::
    :caption: API Reference
    :maxdepth: 2
 
-   classes.rst
+   classes/index.rst
    json-schema.rst
    algebra.rst
    lowlevel.rst
@@ -78,6 +89,11 @@ This documentation covers all versions up to |version|.
    vars.rst
    colors.rst
 
+.. toctree::
+   :caption: Integrations
+   :maxdepth: 2
+
+   langchain/index.rst
 
 .. toctree::
    :caption: Other
