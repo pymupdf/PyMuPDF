@@ -863,6 +863,7 @@ def build():
         log(f'{swig_version=}')
         text = ''
         text += pipcl.git_info_py(g_root, check=0, prefix = 'pymupdf_git_')
+        text += pipcl.git_info_py(mupdf_location, check=0, prefix = 'mupdf_git_')
         text += f'mupdf_location = {mupdf_location!r}\n'
         text += f'pymupdf_version = {version_p!r}\n'
         text += f'pymupdf_version_tuple = {version_p_tuple!r}\n'
