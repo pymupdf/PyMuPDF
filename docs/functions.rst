@@ -75,7 +75,7 @@ Yet others are handy, general-purpose utilities.
    
    .. method:: use_layout(yes: bool)
 
-        * New in v2.0
+        |new_in_v2_0|
 
         Switch on/off the use of the :ref:`PyMuPDF Layout module <pymupdf_and_layout>`. 
         
@@ -89,7 +89,7 @@ Yet others are handy, general-purpose utilities.
 
    .. method:: convert_batch(inputs, *, workers=None, streaming=False, out_dir=None, backend="md", options=None, consumer=None, consumer_kwargs=None, progress_callback=None, persistent=False)
 
-    * New in v2.0
+    |new_in_v2_0|
 
     Convert a batch of documents using the selected processing strategy.
 
@@ -129,7 +129,7 @@ Yet others are handy, general-purpose utilities.
         state can be reused across documents.
     :type persistent: bool
 
-    :returns: A list of :doc:`batch-result` instances for non-streaming mode, or
+    :returns: A list of :doc:`classes/batch-result` instances for non-streaming mode, or
         a generator yielding those results as they complete when ``streaming`` is
         enabled.
     :rtype: list or iterator
@@ -794,6 +794,38 @@ Yet others are handy, general-purpose utilities.
 
       Clean the :data:`contents` streams associated with the annotation. This is the same type of action which :meth:`Page.clean_contents` performs -- just restricted to this annotation.
 
+
+-----
+
+   .. attribute:: Annot.apn_bbox
+
+      PDF only: the bounding box of the annotation's appearance object (``/AP/N``), in page coordinates. If there is no appearance object, an infinite rectangle is returned.
+
+      :type: :ref:`Rect`
+
+-----
+
+   .. attribute:: Annot.apn_matrix
+
+      PDF only: the matrix of the annotation's appearance object (``/AP/N``). If there is no appearance object, the zero matrix is returned.
+
+      :type: :ref:`Matrix`
+
+-----
+
+   .. method:: Annot.set_apn_bbox(bbox)
+
+      PDF only: set the bounding box of the annotation's appearance object.
+
+      :arg rect_like bbox: the new bbox, in page coordinates.
+
+-----
+
+   .. method:: Annot.set_apn_matrix(matrix)
+
+      PDF only: set the matrix of the annotation's appearance object.
+
+      :arg matrix_like matrix: the new matrix.
 
 -----
 

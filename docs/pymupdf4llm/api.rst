@@ -28,6 +28,7 @@ The PyMuPDF4LLM API
 
 
 .. property:: version
+    :no-index:
 
     The version of the library as a string.
 

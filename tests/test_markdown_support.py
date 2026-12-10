@@ -1,6 +1,10 @@
-import pymupdf
+import collections
 import os
 import textwrap
+
+import pymupdf
+
+import util
 
 
 def test_archive_markdown():
@@ -161,3 +165,121 @@ def test_markdown_bad_unicode():
         for line in textb_expected.split(b'\n'):
             print(f'    {line}')
     assert textb == textb_expected
+
+
+def test_5343():
+    print()
+    root = os.path.normpath(f'{__file__}/../../')
+    
+    # We need to reset quad_corrections and small_glyph_heights, because they
+    # are modified by `import pymupdf4llm`.
+    quad_corrections0 = pymupdf.TOOLS.unset_quad_corrections()
+    small_glyph_heights0 = pymupdf.TOOLS.set_small_glyph_heights()
+    
+    if util._use_4llm():
+        import pymupdf4llm
+    
+    num_errors = 0
+    
+    for use_layout in True, False:
+        print(f'### {use_layout=}')
+        if util._use_layout():
+            # pymupdf.
+            pymupdf.use_layout(use_layout)
+        else:
+            # pymupdf-lite.
+            if use_layout:
+                continue
+        if pymupdf.pymupdf_version_tuple <= (1, 28, 0):
+            # Correct behaviour.
+            expected_markdown_chars = (
+                    2844,
+                     969,
+                    2680,
+                    2829,
+                    2907,
+                     981,
+                    )
+        else:
+            # pymupdf 2.x.
+            if util._use_4llm() and util._use_layout():
+                # Expect regression.
+                if use_layout:
+                    expected_markdown_chars = (
+                             163,
+                             865,
+                            2538,
+                             163,
+                            1140,
+                             874,
+                            )
+                else:
+                    # pymupdf with disabled layout.
+                    expected_markdown_chars = (
+                            11,
+                            0,
+                            11,
+                            11,
+                            11,
+                            (88, 92),
+                            )
+            else:
+                # pymupdf-lite.
+                expected_markdown_chars = (
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        0,
+                        )
+        print(f'### {expected_markdown_chars=}')
+        for i, name in enumerate([
+                'tests/resources/test_5343_full.pdf',
+                'tests/resources/test_5343_nofooter.pdf',
+                'tests/resources/test_5343_nopanels.pdf',
+                'tests/resources/test_5343_noshot.pdf',
+                'tests/resources/test_5343_notab.pdf',
+                'tests/resources/test_5343_visible.pdf',
+                ]):
+            path = f'{root}/{name}'
+            with pymupdf.open(path) as document:
+                page = document[0]
+                alpha = collections.Counter()
+                for b in page.get_text('dict')['blocks']:
+                    for l in b.get('lines', []):
+                        for s in l['spans']:
+                            alpha[s.get('alpha')] += len(s['text'].strip())
+                if use_layout:
+                    page.get_layout(return_raw=True)
+                    boxes = [f'{b["class_name"]}' for b in page.layout_information if isinstance(b, dict)]
+                else:
+                    boxes = list()
+                if util._use_4llm():
+                    with pymupdf.open(path) as document2:
+                        kwargs = dict(write_images=False)
+                        if use_layout:
+                            kwargs['use_ocr'] = False
+                        md = pymupdf4llm.to_markdown(document2, **kwargs)
+                else:
+                    md = ''
+                expected_len = expected_markdown_chars[i]
+                if isinstance(expected_len, int):
+                    ok = (len(md) == expected_len)
+                else:
+                    mi, ma = expected_len
+                    ok = (mi <= len(md) <= ma)
+                text = f'pymupdf={pymupdf.pymupdf_version} {use_layout=} {os.path.basename(name):<22} {" " if ok else "*"}{len(md)=:<4} {dict(alpha)=} {collections.Counter(boxes)=}'
+                for p in ('Planning Key', 'NETCH', 'Lead time scheduling', 'Enter the site', 'Order Planning'):
+                    text += f' {p!r}={p in md}'
+                print(text)
+                if not ok:
+                    num_errors += 1
+    
+    if util._use_layout():
+        pymupdf.use_layout(True)
+    pymupdf.TOOLS.unset_quad_corrections(quad_corrections0)
+    pymupdf.TOOLS.set_small_glyph_heights(small_glyph_heights0)
+    
+    print(f'{num_errors=}')
+    assert num_errors == 0

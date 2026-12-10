@@ -116,9 +116,9 @@ Basic queries with chunked documents can be made as follows:
     **API reference**
 
     - :meth:`Document.to_chunks`
-    - :doc:`chunked-document`
-    - :doc:`chunk`
-    - :doc:`chunk-metadata`
+    - :doc:`classes/chunked-document`
+    - :doc:`classes/chunk`
+    - :doc:`classes/chunk-metadata`
     
     
 
@@ -146,7 +146,7 @@ For **Office** document support, |PyMuPDF| works seamlessly with |PyMuPDF Office
 |PyMuPDF| & |PyMuPDF Layout|
 -----------------------------------
 
-By default |PyMuPDF| includes a `layout analysis module`_ to enhance output results. To disable this module you can do so by calling the :meth:`pymupdf.use_layout` method.
+By default |PyMuPDF| includes a `layout analysis module`_ to enhance output results. To disable this module you can do so by calling the :meth:`use_layout` method.
 
 .. _pymupdf_layout_and_onnx_runtime:
 
@@ -171,7 +171,7 @@ Disabling |PyMuPDF Layout|
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 |PyMuPDF Layout| is enabled by default.
-To disable this module you can do so by calling the :meth:`pymupdf.use_layout` method.
+To disable this module you can do so by calling the :meth:`use_layout` method.
 
 
 

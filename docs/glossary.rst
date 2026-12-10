@@ -171,31 +171,33 @@ Glossary
 
 .. _Glossary_radio-button-group:
 
-.. data:: radio-button-group
+.. data:: radio_button_group
 
         The form field type "Radio Button Group" (Abbreviation: |RBG|) is a set of Radio Button widgets where only one button can be selected at a time. The typical use case is that the user makes a choice from a set of mutually exclusive options by clicking the respective button. The recommended way of defining a |RBG| is to create a field dictionary with a ``/Kids`` array whose elements point to the individual Radio Button widgets. Each widget then points back to this field via its ``/Parent`` key.
 
 .. _Glossary_flat-radio-button-group:
 
-.. data:: flat-radio-button-group
+.. data:: flat_radio_button_group
 
         A |flat RBG| consists of a set of Radio Button widgets only -- without a parent field (hence the attribute **flat** |RBG|). The only property that unites the widgets is the identical field name. Detecting flat |RBGs| therefore requires parsing the entire document. Supporting PDF viewers do exactly this and create a temporary, "virtual" field. Flat |RBGs| are fairly often encountered in real-world PDF forms, even though explicitly discouraged by the PDF specification.
 
 .. _Glossary_radio-button-groups:
 
-.. data:: radio-button-groups
+.. data:: radio_button_groups
 
-        The plural form of :ref:`radio-button-group <Glossary_radio-button-group>`. (Abbreviation: |RBGs|)
+        The plural form of :ref:`radio_button_group <Glossary_radio-button-group>`. (Abbreviation: |RBGs|)
 
 .. _Glossary_flat-field:
 
-.. data:: flat-field
+.. data:: flat_field
 
         Similar to a |flat RBG|, a |flat field| is a set of multiple (more than one) widgets with the same field name but without a parent field that enumerates them via its ``/Kids`` array. Detecting a flat field thus requires parsing the entire document. Supporting PDF viewers can detect this and create a temporary, "virtual" field.
 
-.. data:: field-widget
+.. _Glossary_field-widget:
 
-        A frequently used, simplified way of defining a form field **and** a widget annotation within one single PDF object. Although explicitly discouraged by the PDF specification, it is still encountered in many real-world PDF forms. It is prone to lead to structural issues and complicates form field management, for instance we don't know whether a |field-widget| belongs to a |flat field| until we parse the entire document.
+.. data:: field_widget 
+
+        A frequently used, simplified way of defining a form field **and** a widget annotation within one single PDF object. Although explicitly discouraged by the PDF specification, it is still encountered in many real-world PDF forms. It is prone to lead to structural issues and complicates form field management, for instance we don't know whether a |field widget| belongs to a |flat field| until we parse the entire document.
 
 .. data:: ligature
 
