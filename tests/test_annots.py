@@ -796,9 +796,10 @@ def test_4944():
         print(f'{text2=}')
         #print(text2_json)
         
-        if 0:
+        if pymupdf.mupdf_version_tuple >= (1, 29):
             assert text2 == ''        
         else:
+            # Bug #4944.
             assert text2 == 'p\np\n'
 
 
