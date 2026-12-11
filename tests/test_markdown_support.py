@@ -1,5 +1,6 @@
 import collections
 import os
+import subprocess
 import textwrap
 
 import pymupdf
@@ -168,7 +169,12 @@ def test_markdown_bad_unicode():
 
 
 def test_5343():
+    '''
+    Test with pymupdf-1.28.0 with:
+        aptest/aptest.py -p pip:==1.28.0 --layout pip:==1.28.0 --4llm pip:==1.28.0 -p PyMuPDF build test -t p --pytest-path tests/test_markdown_support.py::test_5343
+    '''
     print()
+    print(f'{pymupdf.pymupdf_version=}')
     root = os.path.normpath(f'{__file__}/../../')
     
     # We need to reset quad_corrections and small_glyph_heights, because they
@@ -176,21 +182,29 @@ def test_5343():
     quad_corrections0 = pymupdf.TOOLS.unset_quad_corrections()
     small_glyph_heights0 = pymupdf.TOOLS.set_small_glyph_heights()
     
-    if util._use_4llm():
+    pymupdf_1_28_2 = pymupdf.pymupdf_version_tuple <= (1, 28, 0)
+    
+    if pymupdf_1_28_2 or util._use_4llm():
         import pymupdf4llm
     
     num_errors = 0
     
-    for use_layout in True, False:
+    for (use_layout, invisible_text) in (
+            (True, None),
+            (True, 'KEEP'),
+            (False, None),
+            ):
         print(f'### {use_layout=}')
-        if util._use_layout():
-            # pymupdf.
-            pymupdf.use_layout(use_layout)
-        else:
-            # pymupdf-lite.
-            if use_layout:
-                continue
-        if pymupdf.pymupdf_version_tuple <= (1, 28, 0):
+        print(f'### {invisible_text=}')
+        if not pymupdf_1_28_2:
+            if util._use_layout():
+                # pymupdf.
+                pymupdf.use_layout(use_layout)
+            else:
+                # pymupdf-lite.
+                if use_layout:
+                    continue
+        if pymupdf_1_28_2:
             # Correct behaviour.
             expected_markdown_chars = (
                     2844,
@@ -205,14 +219,24 @@ def test_5343():
             if util._use_4llm() and util._use_layout():
                 # Expect regression.
                 if use_layout:
-                    expected_markdown_chars = (
-                             163,
-                             865,
-                            2538,
-                             163,
-                            1140,
-                             874,
-                            )
+                    if invisible_text == 'KEEP':
+                        expected_markdown_chars = (
+                                 870,
+                                 865,
+                                 857,
+                                 858,
+                                 952,
+                                 874,
+                                )
+                    else:
+                        expected_markdown_chars = (
+                                 163,
+                                 865,
+                                2538,
+                                 163,
+                                1140,
+                                 874,
+                                )
                 else:
                     # pymupdf with disabled layout.
                     expected_markdown_chars = (
@@ -250,7 +274,7 @@ def test_5343():
                     for l in b.get('lines', []):
                         for s in l['spans']:
                             alpha[s.get('alpha')] += len(s['text'].strip())
-                if use_layout:
+                if not pymupdf_1_28_2 and use_layout:
                     page.get_layout(return_raw=True)
                     boxes = [f'{b["class_name"]}' for b in page.layout_information if isinstance(b, dict)]
                 else:
@@ -258,25 +282,32 @@ def test_5343():
                 if util._use_4llm():
                     with pymupdf.open(path) as document2:
                         kwargs = dict(write_images=False)
-                        if use_layout:
+                        kwargs['invisible_text'] = invisible_text
+                        if pymupdf_1_28_2 or use_layout:
                             kwargs['use_ocr'] = False
+                        print(f'{kwargs=}')
                         md = pymupdf4llm.to_markdown(document2, **kwargs)
                 else:
                     md = ''
+                path_out = f'{path}.{pymupdf.pymupdf_version}.{use_layout=}.invisible_text={invisible_text}.md'
+                with open(path_out, 'w') as f:
+                    f.write(md)
+                # Convert .md to .html, ignoring any error.
+                subprocess.run(f'markdown_py -f {path_out}.html {path_out}', shell=1)
                 expected_len = expected_markdown_chars[i]
                 if isinstance(expected_len, int):
                     ok = (len(md) == expected_len)
                 else:
                     mi, ma = expected_len
                     ok = (mi <= len(md) <= ma)
-                text = f'pymupdf={pymupdf.pymupdf_version} {use_layout=} {os.path.basename(name):<22} {" " if ok else "*"}{len(md)=:<4} {dict(alpha)=} {collections.Counter(boxes)=}'
+                text = f'pymupdf={pymupdf.pymupdf_version} {use_layout=} {invisible_text=} {os.path.basename(name):<22} {" " if ok else "*"}{len(md)=:<4} {dict(alpha)=} {collections.Counter(boxes)=}'
                 for p in ('Planning Key', 'NETCH', 'Lead time scheduling', 'Enter the site', 'Order Planning'):
                     text += f' {p!r}={p in md}'
                 print(text)
                 if not ok:
                     num_errors += 1
     
-    if util._use_layout():
+    if not pymupdf_1_28_2 and util._use_layout():
         pymupdf.use_layout(True)
     pymupdf.TOOLS.unset_quad_corrections(quad_corrections0)
     pymupdf.TOOLS.set_small_glyph_heights(small_glyph_heights0)
