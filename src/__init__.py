@@ -17540,6 +17540,8 @@ class TextPage:
         this_tpage = self.this
         assert isinstance(this_tpage, mupdf.FzStextPage)
         area = JM_rect_from_py(rect)
+        if g_use_extra:
+            return extra.extractTextbox(this_tpage, area)
         found = JM_copy_rectangle(this_tpage, area)
         rc = PyUnicode_DecodeRawUnicodeEscape(found)
         return rc
