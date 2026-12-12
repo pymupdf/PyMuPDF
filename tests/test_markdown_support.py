@@ -292,8 +292,9 @@ def test_5343():
                 path_out = f'{path}.{pymupdf.pymupdf_version}.{use_layout=}.invisible_text={invisible_text}.md'
                 with open(path_out, 'w') as f:
                     f.write(md)
-                # Convert .md to .html, ignoring any error.
-                subprocess.run(f'markdown_py -f {path_out}.html {path_out}', shell=1)
+                if not os.environ.get('PYODIDE_ROOT'):
+                    # Convert .md to .html, ignoring any error.
+                    subprocess.run(f'markdown_py -f {path_out}.html {path_out}', shell=1)
                 expected_len = expected_markdown_chars[i]
                 if isinstance(expected_len, int):
                     ok = (len(md) == expected_len)
