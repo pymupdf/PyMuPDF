@@ -275,7 +275,7 @@ version_p = '2.2'
 
 version_mupdf = '1.28.6'
 
-g_requires_dist = list()
+g_requires_dist = ["platformdirs"]  # required for all pymupdf versions
 
 if PYMUPDF_SETUP_PATH_LAYOUT:
     g_requires_dist += [
