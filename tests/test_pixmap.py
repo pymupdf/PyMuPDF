@@ -842,3 +842,14 @@ def test_5125():
     else:
         assert e
     
+
+def test_5361():
+    print()
+    src = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 2480, 3508), False)
+    pixmap = pymupdf.Pixmap(src, 1240, 1754, None)
+    print(f'test_5361(): {pixmap.this.m_internal.storable.refs=}')
+    if pymupdf.mupdf_version_tuple >= (1, 29):
+        assert pixmap.this.m_internal.storable.refs == 1
+    else:
+        # Expect incorrect refcount.
+        assert pixmap.this.m_internal.storable.refs == 2
