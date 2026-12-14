@@ -2415,11 +2415,6 @@ class TableFinder:
         return filter_edges(edges, min_length=settings.edge_min_length)
 
     def __getitem__(self, i):
-        tcount = len(self.tables)
-        if i >= tcount:
-            raise IndexError("table not on page")
-        while i < 0:
-            i += tcount
         return self.tables[i]
 
 
