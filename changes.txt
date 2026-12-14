@@ -7,6 +7,7 @@ Change Log
 Other:
 
 * Added `__len__` and `__iter__` to `TableFinder`. A `TableFinder` with no tables is now falsy.
+* `TableFinder` indexing now follows list semantics: out-of-range negative indices raise `IndexError` and slices work.
 
 
 **Changes in version 2.3** (2026-12-18)
