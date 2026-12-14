@@ -2417,6 +2417,12 @@ class TableFinder:
     def __getitem__(self, i):
         return self.tables[i]
 
+    def __iter__(self):
+        return iter(self.tables)
+
+    def __len__(self):
+        return len(self.tables)
+
 
 """
 Start of PyMuPDF interface code.
