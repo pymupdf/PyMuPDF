@@ -14373,32 +14373,34 @@ class Pixmap:
         import zlib
 
         w, h, n = self.width, self.height, self.n
-        if self.alpha or n not in (1, 3) or not (0 < h <= 32768 and w > 0):
+        # Bound both the number of row views and the temporary pixel buffer.
+        stride = self.stride
+        if self.alpha or n not in (1, 3) or w <= 0 or not 0 < h <= 32768:
             return None
-        if self.stride != w * n or h * self.stride > 32 * 1024 * 1024:
+        if stride != w * n or h * stride > 32 * 1024 * 1024:
             return None
         cs = self.colorspace
         if cs is None or cs.name != ('DeviceGray' if n == 1 else 'DeviceRGB'):
             return None
-        if not (0 < self.xres <= 100000 and 0 < self.yres <= 100000):
+        xppm, yppm = round(self.xres / 0.0254), round(self.yres / 0.0254)
+        if not (0 < xppm <= 0xffffffff and 0 < yppm <= 0xffffffff):
             return None
 
         def chunk(kind, data):
             crc = zlib.crc32(data, zlib.crc32(kind))
-            return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', crc)
+            return struct.pack('>I4s', len(data), kind), data, struct.pack('>I', crc)
 
         # Prefix every row with filter 0. Join views directly so the source
         # pixels are copied only once, without materializing Pixmap.samples.
-        stride = self.stride
         pixels = self.samples_mv
         rows = [b'']
-        rows.extend(pixels[i:i+stride] for i in range(0, h*stride, stride))
+        rows.extend(pixels[i:i + stride] for i in range(0, h * stride, stride))
         compressed = zlib.compress(b'\0'.join(rows), 1)
         header = struct.pack('>IIBBBBB', w, h, 8, 0 if n == 1 else 2, 0, 0, 0)
-        phys = struct.pack('>IIB', round(self.xres / 0.0254), round(self.yres / 0.0254), 1)
+        phys = struct.pack('>IIB', xppm, yppm, 1)
         return b''.join((
-            b'\x89PNG\r\n\x1a\n', chunk(b'IHDR', header), chunk(b'pHYs', phys),
-            chunk(b'IDAT', compressed), chunk(b'IEND', b''),
+            b'\x89PNG\r\n\x1a\n', *chunk(b'IHDR', header), *chunk(b'pHYs', phys),
+            *chunk(b'IDAT', compressed), *chunk(b'IEND', b''),
         ))
 
     def _tobytes(self, format_, jpg_quality):
