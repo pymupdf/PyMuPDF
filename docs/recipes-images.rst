@@ -248,7 +248,10 @@ The scripts `extract-from-pages.py <https://github.com/pymupdf/PyMuPDF-Utilities
 
 How to Make one PDF of all your Pictures (or Files)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
 We show here **three scripts** that take a list of (image and other) files and put them all in one PDF.
+
+To combine several JPG or PNG files, you can also `turn the images into one PDF with PDF.co <https://developer.pdf.co/api/pdf-from-image?utm_source=pymupdf_docs&utm_medium=referral&utm_campaign=rtd_cloud_recipes&utm_content=images-to-pdf>`_.
 
 **Method 1: Inserting Images as Pages**
 

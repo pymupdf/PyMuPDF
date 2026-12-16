@@ -20,7 +20,7 @@
 
 .. toctree::
 
-   recipes-ocr.rst
+   compressing-files.rst
 
 ----
 

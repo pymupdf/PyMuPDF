@@ -19,9 +19,12 @@ def install_required_packages():
         # We can't run child processes, so rely on required test packages
         # already being installed, e.g. in our wheel's <requires_dist>.
         return
-    packages = 'pytest fontTools pymupdf-fonts flake8 pylint codespell mypy'
+    packages = 'fontTools pymupdf-fonts flake8 pylint codespell mypy'
     packages += ' pipcl'
-    if platform.system() == 'Windows' and int.bit_length(sys.maxsize+1) == 32:
+    win_x32 = (platform.system() == 'Windows' and sys.maxsize.bit_length()+1 == 32)
+    if not win_x32:
+        packages += ' pandas'
+    if win_x32:
         # No pillow wheel available, and doesn't build easily.
         pass
     elif platform.python_implementation() == 'GraalVM':
@@ -33,9 +36,36 @@ def install_required_packages():
         pass
     else:
         packages += ' psutil'
-    command = f'pip install --upgrade {packages}'
-    print(f'{__file__}:install_required_packages)(): Running: {command}', flush=1)
-    subprocess.run(command, shell=1, check=1)
+    packages += ' pytest-asyncio'   # Required for test_4392().
+    
+    PYMUPDF_TEST_USE_LAYOUT = os.environ.get('PYMUPDF_TEST_USE_LAYOUT')
+    PYMUPDF_TEST_USE_4LLM = os.environ.get('PYMUPDF_TEST_USE_4LLM')
+    if PYMUPDF_TEST_USE_LAYOUT == '0' and PYMUPDF_TEST_USE_4LLM == '0':
+        # pymupdf_lite.
+        pass
+    else:
+        # Pymupdf contains layout and 4llm.
+        
+        # From pymupdf_layout/tests/conftest.py.
+        packages += ' opencv-python'
+
+        # From pymupdf4llm/tests/conftest.py.
+        packages += ' llama_index rapidocr-onnxruntime'
+    
+    PYMUPDF_SYSINSTALL_ROOT = os.environ.get('PYMUPDF_SYSINSTALL_ROOT')
+    if PYMUPDF_SYSINSTALL_ROOT == '-':
+        # Do not install any python packages.
+        pass
+    else:
+        if PYMUPDF_SYSINSTALL_ROOT:
+            # We do not specify `--upgrade`, because this appears to make pip
+            # attempt to upgrade system python packages.
+            pir = f' --root {PYMUPDF_SYSINSTALL_ROOT}'
+        else:
+            pir = ' --upgrade'
+        command = f'{sys.executable} -m pip install{pir} {packages}'
+        print(f'{__file__}:install_required_packages)(): Running: {command}', flush=1)
+        subprocess.run(command, shell=1, check=1)
 
 install_required_packages()
 
@@ -115,7 +145,11 @@ def wrap(request):
                 v = getattr(a, n)
                 ret[n] = v
         return ret
-        
+    
+    # We test without Annot.rect fallback to Annot.bounds, so that we avoid
+    # relying on the fallback in the main code and in tests.
+    pymupdf._globals.annot_rect_fallback = False
+    
     # Allow post-test checking that pymupdf._globals has not changed.
     _globals_pre = get_members(pymupdf._globals)
     
@@ -149,7 +183,7 @@ def wrap(request):
     
     _globals_post = get_members(pymupdf._globals)
     if _globals_post != _globals_pre:
-        print(f'Test has changed pymupdf._globals from {_globals_pre=} to {_globals_post=}')
+        print(f'Test has changed pymupdf._globals from\n    {_globals_pre=}\nto\n    {_globals_post=}')
         assert 0
     
     log_items = pymupdf._log_items()

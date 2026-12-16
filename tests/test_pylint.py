@@ -7,6 +7,9 @@ import textwrap
 
 def test_pylint():
     
+    if os.environ.get('PYMUPDF_SYSINSTALL_ROOT'):
+        print(f'test_pylint(): doing nothing in sysinstall.')
+        return
     if os.environ.get('PYODIDE_ROOT'):
         print('test_pylint(): not running on Pyodide - cannot run child processes.')
         return
@@ -118,6 +121,11 @@ def test_pylint():
             '__init__.py',
             '__main__.py',
             '_apply_pages.py',
+            '_table_headers.py',
+            '_table_refine.py',
+            '_table_spans.py',
+            '_table_union.py',
+            '_textsearch.py',
             '_wxcolors.py',
             'fitz___init__.py',
             'fitz_table.py',
@@ -125,6 +133,8 @@ def test_pylint():
             'pymupdf.py',
             'table.py',
             'utils.py',
+            'show_features.py',
+            'unified_field_model.py',
             ]
     leafs.sort()
     try:

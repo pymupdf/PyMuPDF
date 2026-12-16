@@ -136,6 +136,37 @@ def test_2788():
             ), f'{wt=}'
 
 
+def test_2788_page_param_order():
+    """Ensure '#page=' destinations do not fall back to LINK_NAMED.
+
+    The order of URI parameters is not guaranteed. Any URI with a valid
+    'page' parameter must still be interpreted as LINK_GOTO.
+    """
+    import inspect
+    import pytest
+
+    source = inspect.getsource(pymupdf.linkDest.__init__)
+    if "params = uri_to_dict(self.uri)" not in source:
+        pytest.skip("test requires patched linkDest parser")
+
+    class DummyDestObj:
+        is_external = False
+        page = -1
+
+        def __init__(self, uri):
+            self.uri = uri
+
+    for uri in (
+        "#page=2&zoom=0,123.5,456.25",
+        "#zoom=0,123.5,456.25&page=2",
+        "#page=2&foo=bar&zoom=0,123.5,456.25",
+    ):
+        dest = pymupdf.linkDest(DummyDestObj(uri), None, None)
+        assert dest.kind == pymupdf.LINK_GOTO
+        assert dest.page == 1
+        assert dest.lt == pymupdf.Point(123.5, 456.25)
+
+
 def test_toc_count():
     file_in = os.path.abspath(f'{__file__}/../../tests/resources/test_toc_count.pdf')
     file_out = os.path.abspath(f'{__file__}/../../tests/test_toc_count_out.pdf')
@@ -284,3 +315,39 @@ def test_3820():
         assert epage == dest["page"] + 1
 
 
+def test_set_toc_y_with_shifted_cropbox():
+    """TOC y is in page space. Destinations are in PDF user space (MediaBox)."""
+    doc = pymupdf.open()
+    page = doc.new_page(width=612, height=792)
+    page.set_cropbox(pymupdf.Rect(108, 90, 504, 702))
+    y = 304.6222839355469
+    doc.set_toc([[1, "title", 1, y]])
+    toc = doc.get_toc(simple=False)
+    actual_y = toc[0][3]["to"][1]
+    assert abs(actual_y - y) < 0.05, (y, actual_y)
+    doc.close()
+
+
+def test_5239():
+    doc = pymupdf.open()
+    doc.new_page()
+    doc.set_toc([[1, "Chapter 1", 1]])
+
+    p = pymupdf.Point(100, 200)
+    dest_dict = {"kind": pymupdf.LINK_GOTO, "page": 0, "to": p}
+    doc.set_toc_item(0, dest_dict=dest_dict)
+    toc = doc.get_toc(simple=False)
+    link_dict = toc[0][-1]
+    assert link_dict["to"] == p
+
+
+def test_4484():
+    path = os.path.normpath(f'{__file__}/../../tests/resources/test_4484.pdf')
+    doc = pymupdf.open(path)
+    toc = [[1, 'Engine Fire In Flight', 0, 304.6222839355469]]
+    doc.set_toc(toc)
+    read_toc = doc.get_toc(simple=False)
+    desired_y_position = toc[0][3]
+    actual_y_position = read_toc[0][3]["to"][1]
+    dy = abs(actual_y_position - desired_y_position)
+    assert dy < 0.01, f'dy too large: {desired_y_position=} {actual_y_position=} {dy=}'

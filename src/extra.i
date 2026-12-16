@@ -221,17 +221,31 @@ int asprintf(char** str, const char* fmt, ...)
 
 static void messagev(const char* format, va_list va)
 {
+    // Put aside any pending exception before the static variables below are
+    // initialised: with one set, PyImport_ImportModule() returns NULL.
+    PyObject* exc_type;
+    PyObject* exc_value;
+    PyObject* exc_traceback;
+    PyErr_Fetch(&exc_type, &exc_value, &exc_traceback);
+
     static PyObject* pymupdf_module = PyImport_ImportModule("pymupdf");
     static PyObject* message_fn = PyObject_GetAttrString(pymupdf_module, "message");
     char* text;
     vasprintf(&text, format, va);
-    PyObject* text_py = PyString_FromString(text);
+    PyObject* text_py = PyUnicode_FromString(text);
     PyObject* args = PyTuple_Pack(1, text_py);
     PyObject* ret = PyObject_CallObject(message_fn, args);
     Py_XDECREF(ret);
     Py_XDECREF(args);
     Py_XDECREF(text_py);
     free(text);
+
+    if (exc_type)
+    {
+        // The caller's exception takes precedence; PyErr_Restore() discards
+        // any error from outputting the message.
+        PyErr_Restore(exc_type, exc_value, exc_traceback);
+    }
 }
 
 static void messagef(const char* format, ...)
@@ -788,6 +802,10 @@ static void JM_set_annot_callout_line(mupdf::PdfAnnot& annot, PyObject *callout,
 {
     fz_point points[3];
     mupdf::FzPoint p;
+    if (count > sizeof(points)/sizeof(points[0]))
+    {
+        throw std::runtime_error(MSG_BAD_ARG_POINTS);
+    }
     for (int i = 0; i < count; i++)
     {
         p = JM_point_from_py(PyTuple_GetItem(callout, (Py_ssize_t) i));
@@ -1072,13 +1090,13 @@ JM_py_from_quad(fz_quad q)
 //----------------------------------------------------------------
 static mupdf::FzRect Annot_rect(mupdf::PdfAnnot& annot)
 {
-    mupdf::FzRect rect = mupdf::pdf_bound_annot(annot);
+    mupdf::FzRect rect = mupdf::pdf_annot_rect(annot);
     return rect;
 }
 
 static PyObject* Annot_rect3(mupdf::PdfAnnot& annot)
 {
-    fz_rect rect = mupdf::ll_pdf_bound_annot(annot.m_internal);
+    fz_rect rect = mupdf::ll_pdf_annot_rect(annot.m_internal);
     return JM_py_from_rect(rect);
 }
 
@@ -1757,6 +1775,9 @@ static void jm_trace_text_span(
     fz_point dir = mupdf::ll_fz_transform_vector(mupdf::ll_fz_make_point(1, 0), mat); // writing direction
     double fsize = sqrt(dir.x * dir.x + dir.y * dir.y); // font size
 
+    fz_point vdir = mupdf::ll_fz_transform_vector(mupdf::ll_fz_make_point(0, 1), mat);
+    double vsize = sqrt(vdir.x * vdir.x + vdir.y * vdir.y);
+
     dir = mupdf::ll_fz_normalize_vector(dir);
 
     // compute effective ascender / descender
@@ -1767,8 +1788,8 @@ static void jm_trace_text_span(
         asc = 0.9;
     }
 
-    double ascsize = asc * fsize / (asc - dsc);
-    double dscsize = dsc * fsize / (asc - dsc);
+    double ascsize = asc * vsize / (asc - dsc);
+    double dscsize = dsc * vsize / (asc - dsc);
     int fflags = 0; // font flags
     int mono = mupdf::ll_fz_font_is_monospaced(span->font);
     fflags += mono * TEXT_FONT_MONOSPACED;
@@ -1915,7 +1936,10 @@ static void jm_trace_text_span(
     if (stroke)
         dict_setitemstr_drop(span_dict, "linewidth", PyFloat_FromDouble((double) stroke->linewidth));
     else
+    {
+        Py_INCREF(Py_None);
         dict_setitemstr_drop(span_dict, "linewidth", Py_None);
+    }
     dict_setitemstr_drop(span_dict, "spacewidth", PyFloat_FromDouble(space_adv));
     dict_setitem_drop(span_dict, dictkey_type, PyLong_FromLong((long) type));
     dict_setitem_drop(span_dict, dictkey_bbox, JM_py_from_rect(span_bbox));
@@ -2136,8 +2160,12 @@ mupdf::FzDevice JM_new_texttrace_device(PyObject* out)
     dev->super.render_flags = nullptr;
     dev->super.set_default_colorspaces = nullptr;
 
-    Py_XINCREF(out);
+    if (PyList_Check(out)) {
+        Py_INCREF(out);
+    }
+    Py_INCREF(Py_None);
     dev->out = out;
+    dev->method = Py_None;
     dev->seqno = 0;
     return device;
 }
@@ -2294,16 +2322,23 @@ void _as_text(fz_stext_block *block, mupdf::FzBuffer& res, mupdf::FzStextPage& p
                 last_char = 0;
                 for (line = block->u.t.first_line; line; line = line->next)
                 {
+                    int break_line = 1;
                     for (ch = line->first_char; ch; ch = ch->next)
                     {
                         fz_rect chbbox = JM_char_bbox( line, ch);
-                        if (mupdf::ll_fz_is_infinite_rect(rect) || JM_rects_overlap(rect, chbbox))
+                        if (!ch->next && (line->flags & FZ_STEXT_LINE_FLAGS_JOINED)) {
+                            break_line = 0;
+                        }
+                        else if (mupdf::ll_fz_is_infinite_rect(rect) || JM_rects_overlap(rect, chbbox))
                         {
                             last_char = ch->c;
                             JM_append_rune(res.m_internal, last_char);
                         }
                     }
-                    if (last_char != 10 && last_char > 0)
+                    if (!break_line)
+                    {
+                    }
+                    else if (last_char != 10 && last_char > 0)
                     {
                         mupdf::ll_fz_append_string(res.m_internal, "\n");
                         last_char = 10;
@@ -2449,8 +2484,10 @@ jm_checkrect(jm_lineart_device* dev)
         ur.x != lr.x) {
         goto drop_out;  // not a rectangle
     }
+    // we have a rect
+    dev->lastpoint = fz_make_point(ll.x, ll.y);  // set last point to start of first line
 
-    // we have a rect, replace last 3 "l" items by one "re" item.
+    // replace last 3 "l" items by one "re" item.
     if (ul.y < lr.y) {
         r = fz_make_rect(ul.x, ul.y, lr.x, lr.y);
         orientation = 1;
@@ -3178,6 +3215,14 @@ mupdf::FzRect JM_make_spanlist(
 
             DICT_SETITEM_DROP(char_dict, dictkey_bbox, JM_py_from_rect(r));
 
+            // Internal raw=2 mode retains quads when font metrics cannot
+            // recover them, for example with quad corrections disabled.
+            if (raw == 2)
+            {
+                fz_quad quad = JM_char_quad(line.m_internal, ch.m_internal);
+                DICT_SETITEMSTR_DROP(char_dict, "quad", JM_py_from_quad(quad));
+            }
+
             DICT_SETITEM_DROP(char_dict, dictkey_c, Py_BuildValue("C", ch.m_internal->c));
             DICT_SETITEMSTR_DROP(char_dict, "synthetic", Py_BuildValue("O", (ch.m_internal->flags & FZ_STEXT_SYNTHETIC) ? Py_True : Py_False));
             if (!char_list)
@@ -3491,7 +3536,7 @@ int _as_blocks(fz_stext_block *block, fz_rect tp_rect, PyObject *lines, int bloc
             PyTuple_SET_ITEM(litem, 1, Py_BuildValue("f", blockrect.y0));
             PyTuple_SET_ITEM(litem, 2, Py_BuildValue("f", blockrect.x1));
             PyTuple_SET_ITEM(litem, 3, Py_BuildValue("f", blockrect.y1));
-            PyTuple_SET_ITEM(litem, 4, Py_BuildValue("O", text));
+            PyTuple_SET_ITEM(litem, 4, text);
             PyTuple_SET_ITEM(litem, 5, Py_BuildValue("i", block_n));
             PyTuple_SET_ITEM(litem, 6, Py_BuildValue("i", block->type));
             LIST_APPEND(lines, litem);
@@ -3616,7 +3661,17 @@ void JM_make_image_block(fz_stext_block *block, PyObject *block_dict)
         }
         else if (n == 4 && strcmp(ext, "jpeg") == 0) // JPEG CMYK needs another step
         {
-            buf = freebuf = fz_new_buffer_from_image_as_jpeg(ctx, image, fz_default_color_params, 95, 1);        
+            buf = freebuf = fz_new_buffer_from_image_as_jpeg(
+                    ctx,
+                    image,
+                    fz_default_color_params,
+                    95 /*quality*/,
+                    #if 100*FZ_VERSION_MAJOR + FZ_VERSION_MINOR >= 129
+                        FZ_CMYK_JPEG_INVERTED
+                    #else
+                        1
+                    #endif
+                    );
         }
         else
         {
@@ -3721,7 +3776,11 @@ void make_table_dict(fz_stext_page *tp, PyObject *table_dict, PyObject *bbox)
 
     try
     {
-        block = mupdf::ll_fz_find_table_within_bounds(tp, bounds);
+#if MUPDF_VERSION_GE(1, 28, 1)
+      block = mupdf::ll_fz_find_table_within_bounds(tp, bounds, NULL);
+#else
+      block = mupdf::ll_fz_find_table_within_bounds(tp, bounds);
+#endif
     }
     catch (std::exception&)
     {
@@ -3729,10 +3788,23 @@ void make_table_dict(fz_stext_page *tp, PyObject *table_dict, PyObject *bbox)
         return;
     }
 
+    if (!block)
+    {
+        /* No table structure found. */
+        return;
+    }
     // Check if a table structure was found
-    if (block && block->type == FZ_STEXT_BLOCK_GRID)
+    if (block->type == FZ_STEXT_BLOCK_GRID)
     {
         JM_make_grid_block(block, table_dict);
+        return;
+    }
+    if (block->type == FZ_STEXT_BLOCK_STRUCT &&
+        block->u.s.down &&
+        block->u.s.down->first_block &&
+        block->u.s.down->first_block->type == FZ_STEXT_BLOCK_GRID)
+    {
+        JM_make_grid_block(block->u.s.down->first_block, table_dict);
     }
 
 }
@@ -3949,11 +4021,11 @@ PyObject *set_pixel(fz_pixmap* pm, int x, int y, PyObject *color)
         throw std::range_error( MSG_PIXEL_OUTSIDE);
     }
     int n = pm->n;
-    if (!PySequence_Check(color) || PySequence_Size(color) != n) {
-        throw std::range_error(MSG_BAD_COLOR_SEQ);
-    }
     int i, j;
     unsigned char c[5];
+    if (!PySequence_Check(color) || PySequence_Size(color) != n || n > sizeof(c)) {
+        throw std::range_error(MSG_BAD_COLOR_SEQ);
+    }
     for (j = 0; j < n; j++) {
         if (JM_INT_ITEM(color, j, &i) == 1) {
             throw std::range_error(MSG_BAD_COLOR_SEQ);
@@ -3989,14 +4061,22 @@ JM_new_buffer_from_stext_page(fz_stext_page *page)
         for (block = page->first_block; block; block = block->next) {
             if (block->type == FZ_STEXT_BLOCK_TEXT) {
                 for (line = block->u.t.first_line; line; line = line->next) {
+                    int break_line = 1;
                     for (ch = line->first_char; ch; ch = ch->next) {
                         if (!JM_rects_overlap(rect, JM_char_bbox(line, ch)) &&
                             !fz_is_infinite_rect(rect)) {
                             continue;
                         }
-                        fz_append_rune(ctx, buf, ch->c);
+                        if (!ch->next && (line->flags & FZ_STEXT_LINE_FLAGS_JOINED)) {
+                            break_line = 0;
+                        }
+                        else {
+                            fz_append_rune(ctx, buf, ch->c);
+                        }
                     }
-                    fz_append_byte(ctx, buf, '\n');
+                    if (break_line) {
+                        fz_append_byte(ctx, buf, '\n');
+                    }
                 }
                 fz_append_byte(ctx, buf, '\n');
             }
@@ -4237,8 +4317,9 @@ try_new_match:
                     haystack += fz_chartorune(&c, haystack);
 next_char:;
                 }
-                assert(*haystack == '\n');
-                ++haystack;
+                if (*haystack == '\n') {
+                    ++haystack;
+                }
             }
             assert(*haystack == '\n');
             ++haystack;
@@ -4323,7 +4404,10 @@ PyObject* ll_JM_color_count(fz_pixmap *pm, PyObject *clip)
     unsigned char* s = pm->samples + stride * (irect.y0 - pm->y) + n * (irect.x0 - pm->x);
     // Cache previous pixel.
     char oldpix[10];
-    assert(n <= sizeof(oldpix));
+    if (n > sizeof(oldpix))
+    {
+        throw std::range_error(MSG_PIXEL_OUTSIDE);
+    }
     memcpy(oldpix, s, n);
     long cnt = 0;
     for (size_t i = 0; i < height; i++)

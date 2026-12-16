@@ -8,6 +8,7 @@ import sys
 import textwrap
 
 import pymupdf
+import pytest
 
 import gentle_compare
 
@@ -340,6 +341,64 @@ def test_4524():
     print(f'{len(texts_single)=}')
     print(f'{len(texts_mp)=}')
     assert texts_mp == texts_single
+    if platform.system() != 'Windows':
+        texts_fork = pymupdf.get_text(path, method='fork', pages=[1, 3, 5])
+        print(f'{len(texts_fork)=}')
+        assert texts_fork == texts_single
+
+
+@pytest.mark.parametrize('pages', [None, [2, 0]])
+@pytest.mark.parametrize('with_init', [False, True])
+def test_apply_pages_kwargs(tmp_path, pages, with_init):
+    path = tmp_path / 'pages.pdf'
+    with pymupdf.open() as document:
+        for number in range(3):
+            document.new_page().insert_text((72, 72), f'Page {number}')
+        document.save(path)
+
+    initialized = []
+
+    def initialize(value, *, marker):
+        initialized.append((value, marker))
+
+    def extract(page, prefix, *, suffix):
+        return prefix + page.get_text().strip() + suffix
+
+    kwargs = {}
+    if with_init:
+        kwargs = dict(initfn=initialize, initfn_args=('init',),
+                      initfn_kwargs={'marker': 'initialized'})
+    result = pymupdf.apply_pages(
+        path, extract, pagefn_args=('[',), pagefn_kwargs={'suffix': ']'},
+        pages=pages, method='single', **kwargs,
+    )
+    selected = range(3) if pages is None else pages
+    assert result == [f'[Page {number}]' for number in selected]
+    assert initialized == ([('init', 'initialized')] if with_init else [])
+
+
+@pytest.mark.parametrize('method', ['single', 'mp'])
+@pytest.mark.parametrize('options', [
+    {'option': 'words', 'delimiters': '.'},
+    {'option': 'dict'},
+    {'clip': (0, 0, 200, 100)},
+    {'sort': True},
+])
+def test_get_text_kwargs(tmp_path, method, options):
+    if method == 'mp' and os.environ.get('PYODIDE_ROOT'):
+        pytest.skip('multiprocessing not available on Pyodide')
+    path = tmp_path / 'text.pdf'
+    with pymupdf.open() as document:
+        for number in range(3):
+            page = document.new_page()
+            page.insert_text((72, 144), 'second.line')
+            page.insert_text((72, 72), f'first.line.{number}')
+        document.save(path)
+        expected = [document[number].get_text(**options) for number in [2, 0]]
+
+    assert pymupdf.get_text(
+        path, pages=[2, 0], method=method, concurrency=1, **options,
+    ) == expected
 
 
 def test_3594():
@@ -354,9 +413,7 @@ def test_3594():
                 print(f'    {line!r}')
             print('='*40)
     wt = pymupdf.TOOLS.mupdf_warnings()
-    if pymupdf.mupdf_version_tuple < (1, 26, 8):
-        assert not wt
-    elif pymupdf.mupdf_version_tuple < (1, 28):
+    if pymupdf.mupdf_version_tuple < (1, 28):
         assert wt == 'Actualtext with no position. Text may be lost or mispositioned.\n... repeated 2 times...'
     else:
         assert wt == 'ActualText with no position. Text may be lost or mispositioned.\n... repeated 2 times...'
@@ -407,14 +464,10 @@ def test_3705():
     if pymupdf.mupdf_version_tuple >= (1, 27, 1):
         expected = ''
         assert wt == expected
-    elif pymupdf.mupdf_version_tuple >= (1, 27):
+    else:
         expected = 'format error: No common ancestor in structure tree\nstructure tree broken, assume tree is missing'
         expected = '\n'.join([expected] * 56)
         assert wt == expected
-    elif pymupdf.mupdf_version_tuple >= (1, 26, 8):
-        assert wt == 'Actualtext with no position. Text may be lost or mispositioned.\n... repeated 7684 times...'
-    else:
-        assert wt == 'Actualtext with no position. Text may be lost or mispositioned.\n... repeated 434 times...'
 
 def test_3650():
     path = os.path.normpath(f'{__file__}/../../tests/resources/test_3650.pdf')
@@ -529,6 +582,9 @@ def test_4245():
 
 
 def test_4180():
+    if os.environ.get('PYMUPDF_SYSINSTALL_ROOT'):
+        print(f'test_4180(): doing nothing in sysinstall.')
+        return
     path = os.path.normpath(f'{__file__}/../../tests/resources/test_4180.pdf')
     with pymupdf.open(path) as document:
         page = document[0]
@@ -910,18 +966,11 @@ def test_4546():
     print(f'{text.encode()=}')
     
     wt = pymupdf.TOOLS.mupdf_warnings()
-    if pymupdf.mupdf_version_tuple >= (1, 26, 8):
-        assert text == expected_mupdf_1_27_0
-        if pymupdf.mupdf_version_tuple >= (1, 28):
-            assert wt == 'ActualText with no position. Text may be lost or mispositioned.\n... repeated 120 times...'
-        else:
-            assert wt == 'Actualtext with no position. Text may be lost or mispositioned.\n... repeated 120 times...'
-    elif pymupdf.mupdf_version_tuple >= (1, 26, 1):
-        assert text == expected_mupdf_1_26_1
-        assert not wt
+    assert text == expected_mupdf_1_27_0
+    if pymupdf.mupdf_version_tuple >= (1, 28):
+        assert wt == 'ActualText with no position. Text may be lost or mispositioned.\n... repeated 120 times...'
     else:
-        print(f'No expected output for {pymupdf.mupdf_version_tuple=}')
-        assert not wt
+        assert wt == 'Actualtext with no position. Text may be lost or mispositioned.\n... repeated 120 times...'
 
 
 def test_4503():
@@ -959,21 +1008,82 @@ def test_4503():
     strikeout = span_0['char_flags'] & pymupdf.mupdf.FZ_STEXT_STRIKEOUT
     print(f'{strikeout=}')
     
-    if pymupdf.mupdf_version_tuple >= (1, 26, 3):
-        assert strikeout, f'Expected bit 0 (FZ_STEXT_STRIKEOUT) to be set in {span_0["char_flags"]=:#x}.'
-        assert text_0 == 'the right to request the state to review and, if appropriate,'
-    elif pymupdf.mupdf_version_tuple >= (1, 26, 2):
-        # 2025-06-09: This is still incorrect - the span should include the
-        # following text 'and, if appropriate,'. It looks like following spans
-        # are:
-        #   strikeout=0: 'and, '
-        #   strikeout=1: 'if '
-        #   strikeout=0: 'appropri' 
-        #   strikeout=1: 'ate,'
-        #
-        assert strikeout, f'Expected bit 0 (FZ_STEXT_STRIKEOUT) to be set in {span_0["char_flags"]=:#x}.'
-        assert text_0 == 'the right to request the state to review '
+    assert strikeout, f'Expected bit 0 (FZ_STEXT_STRIKEOUT) to be set in {span_0["char_flags"]=:#x}.'
+    assert text_0 == 'the right to request the state to review and, if appropriate,'
+
+
+def test_4994():
+    print()
+    print(f'{pymupdf.pymupdf_version=}.')
+    print(f'{pymupdf.pymupdf_version_tuple=}.')
+    sys.stdout.flush()
+    path = os.path.normpath(f'{__file__}/../../tests/resources/test_4994.pdf')
+    with pymupdf.open(path) as document:
+        for page in document:
+            text = page.get_text()
+            print(f'test_4994(): {page.get_text()=}')
+            print(f'test_4994(): {page.get_text(flags=pymupdf.TEXTFLAGS_TEXT | pymupdf.TEXT_DEHYPHENATE)=}')
+            print(f'test_4994(): {page.get_text(flags=pymupdf.TEXT_DEHYPHENATE)=}')
+            sys.stdout.flush()
+            search_results = page.search_for('climate')
+            print(f'test_4994(): {search_results=}')
+            print(f'test_4994(): {len(search_results)=}')
+            print(f'test_4994(): {search_results=}')
+            sys.stdout.flush()
+            assert len(search_results) == 2
+            #assert text == 'planet-warming gas driving climate change.'
+    sys.stdout.flush()
+
+
+def test_5218():
+    print()
+    num_errors = 0
+    for use_actualtext in True, False:
+        with pymupdf.open() as doc:
+            page = doc.new_page()
+            font = doc.get_new_xref()
+            doc.update_object(font, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>')
+            if not use_actualtext:
+                cmap = doc.get_new_xref()
+                doc.update_object(cmap, '<< >>')
+                doc.update_stream(
+                        cmap,
+                        b'/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /X def '
+                            b'1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfchar <41> <FDE2> endbfchar '
+                            b'endcmap CMapName currentdict /CMap defineresource pop end end'
+                        )
+                doc.xref_set_key(font, 'ToUnicode', f'{cmap} 0 R')
+            doc.xref_set_key(page.xref, 'Resources', f'<< /Font << /F1 {font} 0 R >> >>')
+            if use_actualtext:
+                body = '/Span << /ActualText <FEFFFDE2> >> BDC BT /F1 12 Tf 72 720 Td ( ) Tj ET EMC'
+            else:
+                body = 'BT /F1 12 Tf 72 720 Td (A) Tj ET'
+            c = doc.get_new_xref()
+            doc.update_object(c, '<< >>')
+            doc.update_stream(c, body.encode())
+            doc.xref_set_key(page.xref, 'Contents', f'{c} 0 R')
+            
+            # Note that mupdf.FzStextBlock and fz_stext_block are POD without
+            # ref counting, so we need to keep the enclosing pymupdf.TextPage
+            # alive while we are iterating.
+            tp = page.get_textpage(flags=0)
+            for b in tp.this:
+                if b.m_internal.type == 0:
+                    for l in b:
+                        for ch in l:
+                            print(f'{use_actualtext=}: {ch.m_internal.c:#x}')
+                            if ch.m_internal.c != 0xfde2:
+                                num_errors += 1
+    print(f'{num_errors=}')
+    if pymupdf.mupdf_version_tuple >= (1, 28, 8):
+        assert not num_errors
     else:
-        # Expecting the bug.
-        assert not strikeout, f'Expected bit 0 (FZ_STEXT_STRIKEOUT) to be unset in {span_0["char_flags"]=:#x}.'
-        assert text_0 == 'notice the right to request the state to review and, if appropriate,'
+        assert num_errors
+
+def test_5319():
+    path = os.path.normpath(f'{__file__}/../../tests/resources/test_5319.pdf')
+    doc = pymupdf.open(path)
+    page = doc[0]
+    text = page.get_text(sort=True)
+    assert "7,0" in text
+    assert "12,9" in text

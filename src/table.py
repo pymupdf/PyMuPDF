@@ -77,11 +77,43 @@ import itertools
 import string
 import html
 from collections.abc import Sequence
+from contextvars import ContextVar
 from dataclasses import dataclass
 from operator import itemgetter
 import weakref
 import pymupdf
 from pymupdf import mupdf
+
+# The opt-in refine, cell-span and layout-union stages live in sibling modules,
+# re-imported here to keep the public pymupdf.table.* surface unchanged.
+# _table_union imports find_tables back from this module, so it is imported
+# lazily inside find_tables() instead, to avoid an import cycle.
+from pymupdf._table_refine import (
+    refine_grid_structure,
+    refine_grid_rows,
+    _refine_cells_to_grid,
+    _refine_grid_to_cells,
+    _refine_page_words,
+)
+from pymupdf._table_spans import (
+    resolve_spans,
+    SpanCell,
+    _span_select_words_in_rect,
+    _span_word_line_tuple,
+    _span_words_to_line_text,
+)
+# Header semantics and HTML serialization live in the _table_headers sibling.
+from pymupdf._table_headers import (
+    HeaderRegion,
+    extend_header_leaf_labels,
+    find_header_region,
+    collapse_cell_ws,
+    render_table_html,
+)
+
+# refine_grid is unused in this module; re-exported for the public
+# pymupdf.table.* surface.
+from pymupdf._table_refine import refine_grid  # noqa: F401  # pylint: disable=unused-import
 
 # -------------------------------------------------------------------
 # Start of PyMuPDF interface code
@@ -89,18 +121,102 @@ from pymupdf import mupdf
 
 # pylint: disable=no-name-in-module
 
-EDGES = []  # vector graphics from PyMuPDF
-CHARS = []  # text characters from PyMuPDF
-TEXTPAGE = None  # textpage for cell text extraction
+_EDGES_VAR = ContextVar("pymupdf_table_edges", default=None)
+_CHARS_VAR = ContextVar("pymupdf_table_chars", default=None)
+
+
+def _get_table_drawings(page, *, native=False):
+    """The page's vector drawings, shared within one find_tables() call.
+
+    One call reads them up to ``1 + 2T`` times -- once to build edges, and once
+    per refined table for shaded rows and for border lines -- and each read walks
+    the whole content stream. find_tables() therefore puts an empty cache on the
+    page for the duration of the call and removes it again, so nothing outlives
+    the call: a page whose content stream is rewritten between calls cannot be
+    served a stale extraction. Calling the public refine helpers directly, with
+    no find_tables() around them, extracts afresh exactly as before.
+
+    ``native=True`` returns per-path copies of the mutated members: make_edges
+    extends path rects, normalizes rectangle items and appends a closing line, so
+    the other consumers must not see its edits. Point and Quad values stay shared
+    because make_edges only reads them.
+    """
+    cache = getattr(page, "_table_drawings_cache", None)
+    if cache is None:
+        paths = page.get_drawings()
+    else:
+        if not cache:
+            cache.append(page.get_drawings())
+        paths = cache[0]
+    if not native:
+        return paths
+    return [
+        dict(
+            path,
+            rect=pymupdf.Rect(path["rect"]),
+            items=[
+                (item[0], pymupdf.Rect(item[1]), *item[2:]) if item[0] == "re" else item
+                for item in path["items"]
+            ],
+        )
+        for path in paths
+    ]
+
+
+class _TableStateList:
+    """List-like proxy for per-call table extraction state."""
+
+    def __init__(self, var):
+        self._var = var
+
+    def _list(self):
+        value = self._var.get()
+        if value is None:
+            value = []
+            self._var.set(value)
+        return value
+
+    def append(self, item):
+        return self._list().append(item)
+
+    def clear(self):
+        return self._list().clear()
+
+    def extend(self, items):
+        return self._list().extend(items)
+
+    def __bool__(self):
+        return bool(self._list())
+
+    def __getitem__(self, item):
+        return self._list()[item]
+
+    def __iter__(self):
+        return iter(self._list())
+
+    def __len__(self):
+        return len(self._list())
+
+    def __setitem__(self, key, value):
+        self._list()[key] = value
+
+
+EDGES = _TableStateList(_EDGES_VAR)  # vector graphics from PyMuPDF
+CHARS = _TableStateList(_CHARS_VAR)  # text characters from PyMuPDF
 TEXT_BOLD = mupdf.FZ_STEXT_BOLD
 TEXT_STRIKEOUT = mupdf.FZ_STEXT_STRIKEOUT
+
 FLAGS = (
     0
     | pymupdf.TEXTFLAGS_TEXT
     | pymupdf.TEXT_COLLECT_STYLES
-    | pymupdf.TEXT_ACCURATE_BBOXES
     | pymupdf.TEXT_MEDIABOX_CLIP
 )
+def textpage_flags():
+    if pymupdf._layout_available() and pymupdf._layout_enabled:
+        return FLAGS | pymupdf.TEXT_ACCURATE_BBOXES
+    return FLAGS
+
 # needed by mupdf function fz_find_table_within_bounds().
 TABLE_DETECTOR_FLAGS = (
     0
@@ -125,12 +241,15 @@ def rect_in_rect(inner, outer):
 
 def chars_in_rect(CHARS, rect):
     """Check whether any of the chars in CHAR are inside rectangle 'rect'."""
+    # NB: 'rect' (e.g. from page.get_drawings()) and c["x0"]/c["x1"] are in
+    # top-down page space; c["top"]/c["bottom"] are the top-down counterparts
+    # of c["y0"]/c["y1"], which are in PDF-native (bottom-up) space instead.
     return any(
         1
         and rect[0] <= c["x0"]
         and c["x1"] <= rect[2]
-        and rect[1] <= c["y0"]
-        and rect[3] >= c["y1"]
+        and rect[1] <= c["top"]
+        and rect[3] >= c["bottom"]
         for c in CHARS
     )
 
@@ -220,7 +339,7 @@ def make_table_from_bbox(textpage, word_rects, rect):
     return cells
 
 
-def extract_cells(textpage, cell, markdown=False):
+def extract_cells(textpage, cell, markdown=False, *, clean=False):
     """Extract text from a rect-like 'cell' as plain or MD styled text.
 
     This function should ultimately be used to extract text from a table cell.
@@ -232,11 +351,14 @@ def extract_cells(textpage, cell, markdown=False):
             TEXTFLAGS_TEXT | TEXT_COLLECT_STYLES.
         cell: A tuple (x0, y0, x1, y1) defining the cell's bbox.
         markdown: If True, return text formatted for Markdown.
+        clean: With markdown=True, HTML-escape source text without escaping
+            generated line breaks and formatting.
 
     Returns:
         A string with the text extracted from the cell.
     """
     text = ""
+    cell_rect = pymupdf.Rect(cell)
     for block in textpage.extractRAWDICT()["blocks"]:
         if block["type"] != 0:
             continue
@@ -277,12 +399,21 @@ def extract_cells(textpage, cell, markdown=False):
                 ):
                     continue  # skip spans outside cell
 
-                # only include chars with more than 50% bbox overlap
+                # only include chars with more than 50% bbox overlap.
+                # A char with an empty bbox (e.g. second character of an expanded
+                # ligature with quad corrections unset, or a zero-width combining mark)
+                # has no area; fall back to testing if its origin is inside the cell:
+                # issue #5185.
                 span_text = ""
                 for char in span["chars"]:
                     this_char = char["c"]
                     bbox = pymupdf.Rect(char["bbox"])
-                    if abs(bbox & cell) > 0.5 * abs(bbox):
+                    if bbox.is_empty:
+                        in_cell = pymupdf.Point(char["origin"]) in cell_rect
+                    else:
+                        in_cell = abs(bbox & cell_rect) > 0.5 * abs(bbox)
+
+                    if in_cell:
                         span_text += this_char
                     elif this_char in white_spaces:
                         span_text += " "
@@ -311,6 +442,10 @@ def extract_cells(textpage, cell, markdown=False):
 
                 if len(span["chars"]) > 2:
                     span_text = span_text.rstrip()
+
+                # Escape source text before it is combined with generated markup.
+                if clean:
+                    span_text = html.escape(span_text)
 
                 # if span continues previous styling: extend cell text
                 if (ls := len(suffix)) and text.endswith(suffix):
@@ -584,6 +719,30 @@ class WordMap:
         return TextMap(_textmap)
 
 
+def _line_top(obj):
+    """Vertical position used to group chars and words into text lines.
+
+    make_chars() stores "line_top" for every char: the top of the text line
+    computed from the char's baseline and font metrics, i.e. where the quad
+    correction with small glyph heights would put the top of the char box. It
+    is the same for every char on a line whether or not quad corrections are
+    on. The bbox top ("doctop") is used for objects that do not carry it.
+    """
+    return obj.get("line_top", obj["doctop"])
+
+
+def _line_x0(obj):
+    """Left edge used to group rotated (non-upright) chars and words into lines:
+    the metric-derived "line_x0" stored by make_chars() for vertical lines, else
+    the bbox left edge ("x0")."""
+    return obj.get("line_x0", obj["x0"])
+
+
+def _line_x1(obj):
+    """Right edge used to order the lines of a rotated cell, same source."""
+    return obj.get("line_x1", obj["x1"])
+
+
 class WordExtractor:
     def __init__(
         self,
@@ -616,6 +775,9 @@ class WordExtractor:
 
     def merge_chars(self, ordered_chars: list):
         x0, top, x1, bottom = objects_to_bbox(ordered_chars)
+        line_tops = [c["line_top"] for c in ordered_chars if "line_top" in c]
+        line_x0s = [c["line_x0"] for c in ordered_chars if "line_x0" in c]
+        line_x1s = [c["line_x1"] for c in ordered_chars if "line_x1" in c]
         doctop_adj = ordered_chars[0]["doctop"] - ordered_chars[0]["top"]
         upright = ordered_chars[0]["upright"]
         direction = 1 if (self.horizontal_ltr if upright else self.vertical_ttb) else -1
@@ -648,6 +810,12 @@ class WordExtractor:
 
         for key in self.extra_attrs:
             word[key] = ordered_chars[0][key]
+
+        if line_tops:  # like the word top, the smallest of its chars
+            word["line_top"] = min(line_tops)
+        if line_x0s:  # like the word's x0 and x1
+            word["line_x0"] = min(line_x0s)
+            word["line_x1"] = max(line_x1s)
 
         return word
 
@@ -693,8 +861,8 @@ class WordExtractor:
         if curr_char["upright"]:
             x = self.x_tolerance
             y = self.y_tolerance
-            ay = prev_char["top"]
-            cy = curr_char["top"]
+            ay = _line_top(prev_char)
+            cy = _line_top(curr_char)
             if self.horizontal_ltr:
                 ax = prev_char["x0"]
                 bx = prev_char["x1"]
@@ -707,8 +875,8 @@ class WordExtractor:
         else:
             x = self.y_tolerance
             y = self.x_tolerance
-            ay = prev_char["x0"]
-            cy = curr_char["x0"]
+            ay = _line_x0(prev_char)
+            cy = _line_x0(curr_char)
             if self.vertical_ttb:
                 ax = prev_char["top"]
                 bx = prev_char["bottom"]
@@ -763,11 +931,11 @@ class WordExtractor:
 
         for upright_cluster in cluster_objects(list(chars), upright_key, 0):
             upright = upright_cluster[0]["upright"]
-            cluster_key = "doctop" if upright else "x0"
+            cluster_key = _line_top if upright else _line_x0
 
             # Cluster by line
             subclusters = cluster_objects(
-                upright_cluster, itemgetter(cluster_key), self.y_tolerance
+                upright_cluster, cluster_key, self.y_tolerance
             )
 
             for sc in subclusters:
@@ -840,13 +1008,13 @@ def extract_text(chars: list, **kwargs) -> str:
             rotation = 0
 
         if rotation == 90:
-            words.sort(key=lambda w: (w["x1"], -w["top"]))
+            words.sort(key=lambda w: (_line_x1(w), -w["top"]))
             lines = " ".join([w["text"] for w in words])
         elif rotation == 270:
-            words.sort(key=lambda w: (-w["x1"], w["top"]))
+            words.sort(key=lambda w: (-_line_x1(w), w["top"]))
             lines = " ".join([w["text"] for w in words])
         else:
-            lines = cluster_objects(words, itemgetter("doctop"), y_tolerance)
+            lines = cluster_objects(words, _line_top, y_tolerance)
             lines = "\n".join(" ".join(word["text"] for word in line) for line in lines)
             if rotation == 180:  # needs extra treatment
                 lines = "".join([(c if c != "\n" else " ") for c in reversed(lines)])
@@ -1468,7 +1636,28 @@ def cells_to_tables(page, cells) -> list:
         tables.append(list(current_cells))
 
     # PyMuPDF modification:
-    # Remove tables without text or having only 1 column
+    # Remove tables without text or having only 1 column.
+    # The text probe scans the current call's CHARS: the module-global
+    # TEXTPAGE it used to pass to page.get_textbox() was never assigned, so
+    # every probe built and walked a fresh full-page TextPage per candidate.
+    # The overlap test mirrors JM_rects_overlap() (strict), and a candidate
+    # counts as texty iff it overlaps a non-whitespace character.
+    text_bboxes = None
+
+    def has_text(r):
+        nonlocal text_bboxes
+        if text_bboxes is None:  # built once, only if a candidate survives
+            text_bboxes = [
+                (c["x0"], c["top"], c["x1"], c["bottom"])
+                for c in CHARS
+                if c["text"] not in white_spaces
+            ]
+        rx0, rtop, rx1, rbottom = r
+        for x0, top, x1, bottom in text_bboxes:
+            if x0 < rx1 and x1 > rx0 and top < rbottom and bottom > rtop:
+                return True
+        return False
+
     for i in range(len(tables) - 1, -1, -1):
         r = pymupdf.EMPTY_RECT()
         x1_vals = set()
@@ -1480,12 +1669,7 @@ def cells_to_tables(page, cells) -> list:
         if (
             len(x1_vals) < 2
             or len(x0_vals) < 2
-            or white_spaces.issuperset(
-                page.get_textbox(
-                    r,
-                    textpage=TEXTPAGE,
-                )
-            )
+            or not has_text(r)
         ):
             del tables[i]
 
@@ -1520,15 +1704,54 @@ class TableHeader:
         self.external = above
 
 
+def _cells_to_rows(cells):
+    """Canonical row order and None gap slots for a flat cell list.
+
+    Each row holds one slot per distinct cell x0 on the table, so a gap and a
+    span both appear as None. Shared by Table.rows and the union stage, which
+    needs the same grid before a Table exists."""
+    _sorted = sorted(cells, key=itemgetter(1, 0))
+    xs = list(sorted(set(map(itemgetter(0), cells))))
+    rows = []
+    for y, row_cells in itertools.groupby(_sorted, itemgetter(1)):
+        xdict = {cell[0]: cell for cell in row_cells}
+        row = TableRow([xdict.get(x) for x in xs])
+        rows.append(row)
+    return rows
+
+
+_NO_HEADER_YET = object()  # Table.header has not been computed yet
+
+
 class Table:
-    def __init__(self, page, cells):
+    def __init__(self, page, cells, bbox=None):
         self.page = page
         self.textpage = None
+        self._chars = None
         self.cells = cells
-        self.header = self._get_header()  # PyMuPDF extension
+        # Explicit reported-bbox override; None means bbox is computed from
+        # cells. Set only for a union grid-ref table, whose reported region
+        # (its layout box) is decoupled from its replacement cell grid.
+        self._bbox = bbox
+        self._header = _NO_HEADER_YET
+        # The header rules read the page through the two global text-extraction
+        # toggles that were in force when this table was detected, so a header
+        # computed on first access has to put them back. Both are plain getters.
+        self._header_flags = (
+            bool(pymupdf.TOOLS.set_small_glyph_heights()),
+            bool(pymupdf.TOOLS.unset_quad_corrections()),
+        )
+        # Filled by find_tables(refine=True): placements is a row-major grid of
+        # tagged SpanCell colspan/rowspan placements (None otherwise); header_rows
+        # is the leading header-row count, section_rows the section-label rows.
+        self.placements = None
+        self.header_rows = 0
+        self.section_rows = ()
 
     @property
     def bbox(self):
+        if self._bbox is not None:
+            return tuple(self._bbox)
         c = self.cells
         return (
             min(map(itemgetter(0), c)),
@@ -1538,15 +1761,35 @@ class Table:
         )
 
     @property
+    def header(self):  # PyMuPDF extension
+        """The identified table header, computed on first access.
+
+        Identifying it renders the top row twice, so tables whose header is never
+        read -- every table serialized through placements, and every candidate a
+        later stage discards -- must not pay for it at construction time. The
+        header rules re-read the page, so the two global text-extraction toggles
+        of the detecting call are restored for the duration (see __init__): the
+        result is then the one an eager computation would have produced."""
+        if self._header is _NO_HEADER_YET:
+            small, quads = self._header_flags
+            old_small = bool(pymupdf.TOOLS.set_small_glyph_heights())
+            old_quads = bool(pymupdf.TOOLS.unset_quad_corrections())
+            pymupdf.TOOLS.set_small_glyph_heights(small)
+            pymupdf.TOOLS.unset_quad_corrections(quads)
+            try:
+                self._header = self._get_header()
+            finally:
+                pymupdf.TOOLS.set_small_glyph_heights(old_small)
+                pymupdf.TOOLS.unset_quad_corrections(old_quads)
+        return self._header
+
+    @header.setter
+    def header(self, value):
+        self._header = value
+
+    @property
     def rows(self) -> list:
-        _sorted = sorted(self.cells, key=itemgetter(1, 0))
-        xs = list(sorted(set(map(itemgetter(0), self.cells))))
-        rows = []
-        for y, row_cells in itertools.groupby(_sorted, itemgetter(1)):
-            xdict = {cell[0]: cell for cell in row_cells}
-            row = TableRow([xdict.get(x) for x in xs])
-            rows.append(row)
-        return rows
+        return _cells_to_rows(self.cells)
 
     @property
     def row_count(self) -> int:  # PyMuPDF extension
@@ -1557,7 +1800,7 @@ class Table:
         return max([len(r.cells) for r in self.rows])
 
     def extract(self, **kwargs) -> list:
-        chars = CHARS
+        chars = self._chars if self._chars is not None else CHARS
         table_arr = []
 
         def char_in_bbox(char, bbox) -> bool:
@@ -1616,7 +1859,7 @@ class Table:
             for j, cell in enumerate(row):
                 if cell is not None:
                     cells[i][j] = extract_cells(
-                        self.textpage, cell_boxes[i][j], markdown=True
+                        self.textpage, cell_boxes[i][j], markdown=True, clean=clean
                     )
 
         if fill_empty:  # fill "None" cells where possible
@@ -1637,9 +1880,9 @@ class Table:
         for i, name in enumerate(self.header.names):
             if not name:  # generate a name if empty
                 name = f"Col{i+1}"
+            if clean:
+                name = html.escape(name)
             name = name.replace("\n", "<br>")  # use HTML line breaks
-            if clean:  # remove sensitive syntax
-                name = html.escape(name.replace("-", "&#45;"))
             output += name + "|"
 
         output += "\n"
@@ -1657,12 +1900,30 @@ class Table:
                 # use HTML line break tag
                 if cell is None:
                     cell = ""
-                if clean:  # remove sensitive syntax
-                    cell = html.escape(cell.replace("-", "&#45;"))
                 line += cell + "|"
             line += "\n"
             output += line
         return output + "\n"
+
+    def to_html(self):
+        """Output the table as an HTML ``<table>`` string.
+
+        With span placements (from ``find_tables(refine=True)``) each
+        placement's colspan/rowspan and th/td tag are honoured and a
+        section-label row collapses to one spanning ``<th>``. Otherwise a flat
+        td-only table is built from :meth:`extract`.
+        """
+        if self.placements is not None:
+            return render_table_html(self.placements, self.section_rows)
+        # No placements: flat td-only grid from extract().
+        rows = [
+            [
+                SpanCell(bbox=None, text=(cell or ""), colspan=1, rowspan=1)
+                for cell in row
+            ]
+            for row in self.extract()
+        ]
+        return render_table_html(rows)
 
     def to_pandas(self, **kwargs):
         """Return a pandas DataFrame version of the table."""
@@ -1675,7 +1936,7 @@ class Table:
         pd_dict = {}
         extract = self.extract()
         hdr = self.header
-        names = self.header.names
+        names = list(self.header.names)
         hdr_len = len(names)
         # ensure uniqueness of column names
         for i in range(hdr_len):
@@ -1749,10 +2010,13 @@ class Table:
 
             Returns True if any spans are bold else False.
             """
+            # This table's own character snapshot, so a lazily computed header
+            # reads the same characters an eager one would have.
+            chars = self._chars if self._chars is not None else CHARS
             return any(
                 c["bold"]
-                for c in CHARS
-                if rect_in_rect((c["x0"], c["y0"], c["x1"], c["y1"]), bbox)
+                for c in chars
+                if rect_in_rect((c["x0"], c["top"], c["x1"], c["bottom"]), bbox)
             )
 
         try:
@@ -1842,17 +2106,17 @@ class Table:
             h0 = line_heights[-1]
             bold0 = line_bolds[-1]
 
-            if bold0 and not bold:
-                break  # stop if switching from bold to non-bold
-
             # if fitting in height of previous span, modify bbox
             if y0 - y1 <= y_delta or abs((y0 - h0) - s["bbox"][1]) <= y_delta:
                 s["bbox"] = (s["bbox"][0], y0 - h0, s["bbox"][2], y0)
                 spans[i] = s
+                line_heights[-1] = min(h0, h)
                 if bold:
                     line_bolds[-1] = bold
                 continue
-            elif y0 - y1 > 1.5 * h0:
+            if bold0 and not bold:
+                break  # stop if switching from bold to non-bold
+            if y0 - y1 > 1.5 * h0:
                 break  # stop if distance to previous line too large
             select.append(y1)
             line_heights.append(h)
@@ -2033,7 +2297,7 @@ class TableFinder:
     https://github.com/tabulapdf/tabula-extractor/issues/16
     """
 
-    def __init__(self, page, settings=None):
+    def __init__(self, page, settings=None, *, cell_group_filter=None):
         self.page = weakref.proxy(page)
         self.textpage = None
         self.settings = TableSettings.resolve(settings)
@@ -2044,10 +2308,12 @@ class TableFinder:
             self.settings.intersection_y_tolerance,
         )
         self.cells = intersections_to_cells(self.intersections)
-        self.tables = [
-            Table(self.page, cell_group)
-            for cell_group in cells_to_tables(self.page, self.cells)
-        ]
+        groups = cells_to_tables(self.page, self.cells)
+        if cell_group_filter is not None:
+            # Internal hook: the union stage decides admission on the cell groups,
+            # so a rejected candidate never becomes a Table at all.
+            groups = cell_group_filter(self.page, groups)
+        self.tables = [Table(self.page, group) for group in groups]
 
     def get_edges(self) -> list:
         settings = self.settings
@@ -2180,10 +2446,11 @@ page information themselves.
 # -----------------------------------------------------------------------------
 def make_chars(page, clip=None):
     """Extract text as "rawdict" to fill CHARS."""
+    chars = CHARS._list()  # bind once: avoid per-append proxy overhead below
     page_number = page.number + 1
     page_height = page.rect.height
     ctm = page.transformation_matrix
-    TEXTPAGE = page.get_textpage(clip=clip, flags=FLAGS)
+    TEXTPAGE = page.get_textpage(clip=clip, flags=textpage_flags())
     blocks = page.get_text("rawdict", textpage=TEXTPAGE)["blocks"]
     doctop_base = page_height * page.number
     for block in blocks:
@@ -2198,6 +2465,21 @@ def make_chars(page, clip=None):
             for span in sorted(line["spans"], key=lambda s: s["bbox"][0]):
                 fontname = span["font"]
                 fontsize = span["size"]
+                # Line top relative to the baseline: the normalised ascender
+                # times the font size, which is what the quad correction with
+                # small glyph heights uses for the top of every char box.
+                # With quad corrections off each char keeps its exact glyph
+                # box instead, so a "." starts far below the digits around
+                # it; grouping by this value keeps such chars on their line.
+                # Vertical lines (page rotated by 90 or 270 degrees) stack along
+                # x; for them the two box edges along x are derived the same way
+                # ("line_x0", "line_x1"). The normalised ascender and descender
+                # add up to the font size, so the descender side is the rest.
+                asc = span.get("ascender", 0.8)
+                dsc = span.get("descender", -0.2)
+                if asc < 1e-3:  # glyphless font, same fallback as the quad correction
+                    asc, dsc = 0.9, -0.1
+                line_ascent = fontsize * (asc / (asc - dsc) if asc - dsc > 0 else 0.8)
                 span_bold = bool(
                     span["flags"] & pymupdf.TEXT_FONT_BOLD or span["char_flags"] & 8
                 )
@@ -2213,6 +2495,7 @@ def make_chars(page, clip=None):
                         "adv": bbox.x1 - bbox.x0 if upright else bbox.y1 - bbox.y0,
                         "bottom": bbox.y1,
                         "doctop": bbox.y0 + doctop_base,
+                        "line_top": char["origin"][1] - line_ascent + doctop_base,
                         "fontname": fontname,
                         "height": bbox.y1 - bbox.y0,
                         "matrix": tuple(matrix),
@@ -2234,7 +2517,15 @@ def make_chars(page, clip=None):
                         "y0": bbox_ctm.y0,
                         "y1": bbox_ctm.y1,
                     }
-                    CHARS.append(char_dict)
+                    if not upright and ldir[0] == 0:
+                        ox = char["origin"][0]
+                        if ldir[1] > 0:  # glyph top points to +x
+                            char_dict["line_x0"] = ox - (fontsize - line_ascent)
+                            char_dict["line_x1"] = ox + line_ascent
+                        else:  # glyph top points to -x
+                            char_dict["line_x0"] = ox - line_ascent
+                            char_dict["line_x1"] = ox + (fontsize - line_ascent)
+                    chars.append(char_dict)
     return TEXTPAGE
 
 
@@ -2243,7 +2534,28 @@ def make_chars(page, clip=None):
 # We are ignoring Bézier curves completely and are converting everything
 # else to lines.
 # ------------------------------------------------------------------------
+def _is_line_like(rect, min_length):
+    """Whether a rectangle is thin enough to be a simulated line."""
+    return (rect.width <= min_length and rect.width < rect.height) or (
+        rect.height <= min_length and rect.height < rect.width
+    )
+
+
+def _is_batched_rule(rect, min_length):
+    """Whether a rectangle inside a large fill path is a simulated line.
+
+    A path's aggregate bbox is no evidence about its individual items, so a thin
+    rectangle batched into a large fill can still be a grid rule. A thin *and
+    short* one cannot: dot screens and vector-drawn glyph fragments consist of
+    rectangles that are small in both directions, and a few hundred of them snap
+    and join into one long spurious edge. A rule reaches at least the minimum
+    edge length along its length, which is the same bound filter_edges() applies
+    to the finished edges."""
+    return _is_line_like(rect, min_length) and max(rect.width, rect.height) > min_length
+
+
 def make_edges(page, clip=None, tset=None, paths=None, add_lines=None, add_boxes=None):
+    edges = EDGES._list()  # bind once: avoid per-append proxy overhead below
     snap_x = tset.snap_x_tolerance
     snap_y = tset.snap_y_tolerance
     min_length = tset.edge_min_length
@@ -2298,24 +2610,51 @@ def make_edges(page, clip=None, tset=None, paths=None, add_lines=None, add_boxes
     def clean_graphics(npaths=None):
         """Detect and join rectangles of "connected" vector graphics."""
         if npaths is None:
-            allpaths = page.get_drawings()
+            allpaths = _get_table_drawings(page, native=True)
         else:  # accept passed-in vector graphics
             allpaths = npaths[:]  # paths relevant for table detection
         paths = []
+        bbox_paths = []  # paths that may contribute an enveloping bbox
         for p in allpaths:
-            # If only looking at lines, we ignore fill-only paths,
-            # except simulated lines (i.e. small width or height).
+            # If only looking at lines, we ignore fill-only paths, except
+            # simulated lines (i.e. small width or height) -- including the ones
+            # batched inside a large path. Some producers put hundreds of thin
+            # grid rules into a single fill path, whose aggregate bbox is large
+            # although every relevant item in it is a simulated line. A path's
+            # bbox is not evidence about its individual items, so drop the path
+            # and keep those items (see _is_batched_rule). They contribute no
+            # enveloping bbox: bbox_paths holds only the paths whose own rect is
+            # real graphics.
+            # A fill+stroke path whose stroke has the same color as its fill
+            # (both opaque) draws no visible border either, so it is treated
+            # like a fill-only path, e.g. white redaction boxes: issue #5175.
+            is_invisible_fs = (
+                p["type"] == "fs"
+                and p.get("fill") == p.get("color")
+                and p.get("fill_opacity") == 1
+                and p.get("stroke_opacity") == 1
+            )
             if (
                 lines_strict
-                and p["type"] == "f"
+                and (p["type"] == "f" or is_invisible_fs)
                 and p["rect"].width > snap_x
                 and p["rect"].height > snap_y
             ):
+                line_items = [
+                    item
+                    for item in p["items"]
+                    if item[0] == "re" and _is_batched_rule(item[1].normalize(), min_length)
+                ]
+                if line_items:
+                    line_path = p.copy()
+                    line_path["items"] = line_items
+                    paths.append(line_path)
                 continue
             paths.append(p)
+            bbox_paths.append(p)
 
         # start with all vector graphics rectangles
-        prects = sorted(set([p["rect"] for p in paths]), key=lambda r: (r.y1, r.x0))
+        prects = sorted(set([p["rect"] for p in bbox_paths]), key=lambda r: (r.y1, r.x0))
         new_rects = []  # the final list of joined rectangles
         # ----------------------------------------------------------------
         # Strategy: Join rectangles that "almost touch" each other.
@@ -2419,50 +2758,42 @@ def make_edges(page, clip=None, tset=None, paths=None, add_lines=None, add_boxes
                 p1, p2 = i[1:]
                 line_dict = make_line(p, p1, p2, clip)
                 if line_dict:
-                    EDGES.append(line_to_edge(line_dict))
+                    edges.append(line_to_edge(line_dict))
 
             elif i[0] == "re":
                 # A rectangle: decompose into 4 lines, but filter out
                 # the ones that simulate a line
                 rect = i[1].normalize()  # normalize the rectangle
 
-                if (
-                    rect.width <= min_length and rect.width < rect.height
-                ):  # simulates a vertical line
-                    x = abs(rect.x1 + rect.x0) / 2  # take middle value for x
-                    p1 = pymupdf.Point(x, rect.y0)
-                    p2 = pymupdf.Point(x, rect.y1)
+                if _is_line_like(rect, min_length):  # simulates a single line
+                    if rect.width < rect.height:  # a vertical one
+                        x = abs(rect.x1 + rect.x0) / 2  # take middle value for x
+                        p1 = pymupdf.Point(x, rect.y0)
+                        p2 = pymupdf.Point(x, rect.y1)
+                    else:  # a horizontal one
+                        y = abs(rect.y1 + rect.y0) / 2  # take middle value for y
+                        p1 = pymupdf.Point(rect.x0, y)
+                        p2 = pymupdf.Point(rect.x1, y)
                     line_dict = make_line(p, p1, p2, clip)
                     if line_dict:
-                        EDGES.append(line_to_edge(line_dict))
-                    continue
-
-                if (
-                    rect.height <= min_length and rect.height < rect.width
-                ):  # simulates a horizontal line
-                    y = abs(rect.y1 + rect.y0) / 2  # take middle value for y
-                    p1 = pymupdf.Point(rect.x0, y)
-                    p2 = pymupdf.Point(rect.x1, y)
-                    line_dict = make_line(p, p1, p2, clip)
-                    if line_dict:
-                        EDGES.append(line_to_edge(line_dict))
+                        edges.append(line_to_edge(line_dict))
                     continue
 
                 line_dict = make_line(p, rect.tl, rect.bl, clip)
                 if line_dict:
-                    EDGES.append(line_to_edge(line_dict))
+                    edges.append(line_to_edge(line_dict))
 
                 line_dict = make_line(p, rect.bl, rect.br, clip)
                 if line_dict:
-                    EDGES.append(line_to_edge(line_dict))
+                    edges.append(line_to_edge(line_dict))
 
                 line_dict = make_line(p, rect.br, rect.tr, clip)
                 if line_dict:
-                    EDGES.append(line_to_edge(line_dict))
+                    edges.append(line_to_edge(line_dict))
 
                 line_dict = make_line(p, rect.tr, rect.tl, clip)
                 if line_dict:
-                    EDGES.append(line_to_edge(line_dict))
+                    edges.append(line_to_edge(line_dict))
 
             else:  # must be a quad
                 # we convert it into (up to) 4 lines
@@ -2470,37 +2801,37 @@ def make_edges(page, clip=None, tset=None, paths=None, add_lines=None, add_boxes
 
                 line_dict = make_line(p, ul, ll, clip)
                 if line_dict:
-                    EDGES.append(line_to_edge(line_dict))
+                    edges.append(line_to_edge(line_dict))
 
                 line_dict = make_line(p, ll, lr, clip)
                 if line_dict:
-                    EDGES.append(line_to_edge(line_dict))
+                    edges.append(line_to_edge(line_dict))
 
                 line_dict = make_line(p, lr, ur, clip)
                 if line_dict:
-                    EDGES.append(line_to_edge(line_dict))
+                    edges.append(line_to_edge(line_dict))
 
                 line_dict = make_line(p, ur, ul, clip)
                 if line_dict:
-                    EDGES.append(line_to_edge(line_dict))
+                    edges.append(line_to_edge(line_dict))
 
     path = {"color": (0, 0, 0), "fill": None, "width": 1}
     for bbox in bboxes:  # add the border lines for all enveloping bboxes
         line_dict = make_line(path, bbox.tl, bbox.tr, clip)
         if line_dict:
-            EDGES.append(line_to_edge(line_dict))
+            edges.append(line_to_edge(line_dict))
 
         line_dict = make_line(path, bbox.bl, bbox.br, clip)
         if line_dict:
-            EDGES.append(line_to_edge(line_dict))
+            edges.append(line_to_edge(line_dict))
 
         line_dict = make_line(path, bbox.tl, bbox.bl, clip)
         if line_dict:
-            EDGES.append(line_to_edge(line_dict))
+            edges.append(line_to_edge(line_dict))
 
         line_dict = make_line(path, bbox.tr, bbox.br, clip)
         if line_dict:
-            EDGES.append(line_to_edge(line_dict))
+            edges.append(line_to_edge(line_dict))
 
     if add_lines is not None:  # add user-specified lines
         assert isinstance(add_lines, (tuple, list))
@@ -2511,7 +2842,7 @@ def make_edges(page, clip=None, tset=None, paths=None, add_lines=None, add_boxes
         p2 = pymupdf.Point(p2)
         line_dict = make_line(path, p1, p2, clip)
         if line_dict:
-            EDGES.append(line_to_edge(line_dict))
+            edges.append(line_to_edge(line_dict))
 
     if add_boxes is not None:  # add user-specified rectangles
         assert isinstance(add_boxes, (tuple, list))
@@ -2521,16 +2852,16 @@ def make_edges(page, clip=None, tset=None, paths=None, add_lines=None, add_boxes
         r = pymupdf.Rect(box)
         line_dict = make_line(path, r.tl, r.bl, clip)
         if line_dict:
-            EDGES.append(line_to_edge(line_dict))
+            edges.append(line_to_edge(line_dict))
         line_dict = make_line(path, r.bl, r.br, clip)
         if line_dict:
-            EDGES.append(line_to_edge(line_dict))
+            edges.append(line_to_edge(line_dict))
         line_dict = make_line(path, r.br, r.tr, clip)
         if line_dict:
-            EDGES.append(line_to_edge(line_dict))
+            edges.append(line_to_edge(line_dict))
         line_dict = make_line(path, r.tr, r.tl, clip)
         if line_dict:
-            EDGES.append(line_to_edge(line_dict))
+            edges.append(line_to_edge(line_dict))
 
 
 def page_rotation_set0(page):
@@ -2590,6 +2921,246 @@ def page_rotation_reset(page, xref, rot, mediabox):
     return page
 
 
+# ---------------------------------------------------------------------------
+# find_tables(refine=True) reconstruction glue.
+#
+# Resolve a merged-cell placement grid (falling back to a flat 1x1 grid when
+# span resolution changes the column count), determine the header/body split,
+# and tag each placement td/th. Built on resolve_spans, find_header_region and
+# the refine_* stages; only reached when refine=True.
+# ---------------------------------------------------------------------------
+def _refine_placement_grid_width(placements):
+    """Column extent of a placement grid after resolving colspan/rowspan."""
+    occupied = set()
+    max_col = 0
+    for row_idx, row in enumerate(placements):
+        col_idx = 0
+        for placement in row:
+            while (row_idx, col_idx) in occupied:
+                col_idx += 1
+            for dr in range(placement.rowspan):
+                for dc in range(placement.colspan):
+                    occupied.add((row_idx + dr, col_idx + dc))
+            col_idx += placement.colspan
+            max_col = max(max_col, col_idx)
+    return max_col
+
+
+def _refine_flat_placement_grid(page, cells, col_count):
+    """Flat fallback grid: one 1x1 SpanCell per slot, padded to ``col_count``.
+
+    Selects words per cell by center-point and synthesizes each cell's line text
+    ("" for a gap), using the same word source and line builder as resolve_spans.
+    Used when span resolution changes the column count."""
+    page_words = _refine_page_words(page)
+    grid = []
+    for row in cells:
+        out = []
+        for cell in row:
+            if cell is None:
+                out.append(SpanCell(bbox=None, text="", colspan=1, rowspan=1))
+            else:
+                rect = pymupdf.Rect(cell)
+                line_words = [
+                    _span_word_line_tuple(word)
+                    for _, word in _span_select_words_in_rect(page_words, rect, page=page)
+                ]
+                out.append(
+                    SpanCell(
+                        bbox=tuple(rect),
+                        text=_span_words_to_line_text(line_words),
+                        colspan=1,
+                        rowspan=1,
+                    )
+                )
+        while len(out) < col_count:
+            out.append(SpanCell(bbox=None, text="", colspan=1, rowspan=1))
+        grid.append(out)
+    return grid
+
+
+def _refine_placement_or_flat_grid(page, cells, *, strict_colspan=False, header_row_count=None):
+    """The reconstructed cell grid: resolved SpanCell placements, or the flat 1x1
+    fallback when span resolution changes the column count (grid width != col
+    count). ``strict_colspan``/``header_row_count`` pass straight to resolve_spans."""
+    col_count = max((len(row) for row in cells), default=0)
+    placements = resolve_spans(
+        page, cells, header_row_count=header_row_count, strict_colspan=strict_colspan
+    )
+    if _refine_placement_grid_width(placements) == col_count:
+        return placements
+    return _refine_flat_placement_grid(page, cells, col_count)
+
+
+def _refine_placements_text_grid(grid):
+    """Row-major whitespace-collapsed cell text -- the ``[[text]]`` header rules read."""
+    return [[collapse_cell_ws(cell.text) for cell in row] for row in grid]
+
+
+def _refine_tag_grid(grid, top_header_rows):
+    """Set each placement's HTML tag in place: cells in the top header rows
+    become ``th``; every other cell becomes ``td``."""
+    for row_idx, row in enumerate(grid):
+        for cell in row:
+            cell.tag = "th" if row_idx < top_header_rows else "td"
+    return grid
+
+
+def _refine_model_grid(page, cells):
+    """The merge-preserved model grid plus the header counts derived from it.
+
+    Returns ``(grid, header_rows, body_start)``. ``grid`` is None when span
+    resolution or the header rules fail. ``header_rows`` is the header finder's
+    own count, where 0 means it found no header row at all; ``body_start`` is
+    that count clamped to [1, rows], which is what the row splitter needs. One
+    resolve_spans pass serves both the header/body boundary and the repeated-
+    header split check, so the split costs no extra pass.
+    """
+    try:
+        grid = _refine_placement_or_flat_grid(page, cells)
+        region = find_header_region(_refine_placements_text_grid(grid))
+    except Exception:
+        return None, 0, 1
+    header_rows = int(region.top_header_rows)
+    return grid, header_rows, (max(1, min(header_rows, len(cells))) if cells else 0)
+
+
+def _refine_body_start_row(page, cells):
+    """Header/body boundary: resolve the merge-preserved placement grid once and
+    ask the header finder how many leading rows are header, clamped to [1, rows]."""
+    grid, _header_rows, body_start = _refine_model_grid(page, cells)
+    return 1 if grid is None else body_start
+
+
+def _refine_repeated_leading_header_cuts(rows, header_rows):
+    """Rows at which an exactly repeated leading header splits a stacked table.
+
+    Several tables printed one under another with no gap are detected as one
+    grid, and the giveaway is that their shared header row recurs verbatim. The
+    signature is the first row that carries at least two non-empty cells in a
+    grid at least two columns wide and is not purely numeric or punctuation; it
+    must also be a leading row -- inside the header region the header rules found,
+    or within the first three rows, because that finder is conservative and a
+    title row and a units row often precede the real header. A repeat further down
+    is data, not a header. Repeats are matched on case- and whitespace-normalized
+    text only: no fuzzy matching.
+
+    A header signature also carries the grid's column structure, so it must hold
+    at least half as many placements as the widest row: a row of a few spanning
+    cells is a group header -- a sub-header such as "From- / To-" under an
+    eight-column header, which recurs inside one table -- and not the header.
+
+    A repeat is accepted as a cut only if the result really looks like a stack of
+    tables rather than a table that happens to repeat a row: every segment must
+    hold at least one row below its own signature row. That single structural
+    invariant rejects both adjacent duplicate header rows (one header, not a cut)
+    and a trailing repeat with no records under it, and it needs no row-count
+    constant. Each cut row opens its segment by construction; the first segment
+    may carry a title row above the signature. Returns the cut row indices, or ()
+    for no split.
+    """
+    normalized = [
+        tuple(collapse_cell_ws(text).casefold() for text in row) for row in rows
+    ]
+    if not normalized:
+        return ()
+    width = max(len(row) for row in normalized)
+    if width < 2:
+        return ()
+    # Every candidate signature is a leading row, so the scan is bounded; the
+    # first such row that actually recurs is the one that splits.
+    for index in range(min(max(int(header_rows), 3), len(normalized))):
+        signature = normalized[index]
+        if len(signature) * 2 < width:
+            continue  # a few spanning cells: a group header, not the header
+        nonempty = [text for text in signature if text]
+        if len(nonempty) < 2:
+            continue
+        if not any(char.isalpha() for text in nonempty for char in text):
+            continue  # a repeated all-numeric row is data, not a header
+        repeats = [
+            row_index
+            for row_index in range(index + 1, len(normalized))
+            if normalized[row_index] == signature
+        ]
+        if not repeats:
+            continue
+        signature_rows = [index, *repeats]
+        segment_ends = [*repeats, len(normalized)]
+        if all(end - start >= 2 for start, end in zip(signature_rows, segment_ends)):
+            return tuple(repeats)
+        return ()
+    return ()
+
+
+def _refine_build_placements(page, working, body_start):
+    """Resolve the final placement grid (strict colspan, header boundary known),
+    run header rules on its own text grid, complete the header under spanning
+    header cells from the grid's spans, tag cells -> (tagged grid, region)."""
+    grid = _refine_placement_or_flat_grid(
+        page, working, strict_colspan=True, header_row_count=body_start
+    )
+    region = find_header_region(_refine_placements_text_grid(grid))
+    # The text-grid rules cannot see spans. A row added here holds at least two
+    # labels, so it is never a section row and the section rows stand.
+    depth = extend_header_leaf_labels(grid, region.top_header_rows)
+    region = HeaderRegion(depth, region.section_header_rows)
+    tagged = _refine_tag_grid(grid, region.top_header_rows)
+    return tagged, region
+
+
+def _refine_grid_tables(page, tab):
+    """Refine one detected table's grid and yield the resulting tagged tables.
+
+    Order: structural split (shaded rows + under-segmented columns), the model
+    grid that carries both the header/body boundary and the repeated-header split
+    decision, then per segment the body-row split, the final merged-cell
+    placement grid and the td/th tagging. A grid whose leading header row recurs
+    verbatim is several tables printed under one another and yields one table per
+    segment; that is the ordinary case of one segment, which yields exactly the
+    table the unsplit path produced.
+    """
+    grid = _refine_cells_to_grid(tab.cells)
+    # The reported bbox (a union grid-ref table's layout box, else the cells'
+    # union) bounds the shaded-rectangle search.
+    working = refine_grid_structure(page, grid, table_bbox=tab.bbox)
+    model_grid, header_rows, body_start = _refine_model_grid(page, working)
+    if model_grid is None:
+        body_start = 1
+        cuts = ()
+    else:
+        # The model grid has one row per row of `working`, so its cut indices
+        # index `working` directly.
+        cuts = _refine_repeated_leading_header_cuts(
+            _refine_placements_text_grid(model_grid), header_rows
+        )
+    if cuts:
+        boundaries = (0, *cuts, len(working))
+        segments = [working[start:end] for start, end in zip(boundaries, boundaries[1:])]
+    else:
+        segments = [working]
+    was_split = len(segments) > 1
+    for segment in segments:
+        # A split segment has its own header region; without a split this is the
+        # boundary the model grid already produced.
+        start = _refine_body_start_row(page, segment) if was_split else body_start
+        segment = refine_grid_rows(page, segment, header_row_count=start)
+        flat = _refine_grid_to_cells(segment)
+        if not flat and was_split:
+            continue  # an all-gap segment produces no table of its own
+        # Preserve an explicit reported-bbox override (union grid-ref tables): the
+        # refined grid must not change the reported region. A split does change
+        # it, so each segment reports its own cells.
+        new_tab = Table(page, flat, bbox=None if was_split else tab._bbox) if flat else tab
+        # Build the tagged model on `segment` directly, not on the re-gridded
+        # new_tab.cells, so placements match the refined grid.
+        placements, region = _refine_build_placements(page, segment, start)
+        new_tab.placements = placements
+        new_tab.header_rows = region.top_header_rows
+        new_tab.section_rows = region.section_header_rows
+        yield new_tab
+
+
 def find_tables(
     page,
     clip=None,
@@ -2616,17 +3187,58 @@ def find_tables(
     add_lines=None,  # user-specified lines
     add_boxes=None,  # user-specified rectangles
     paths=None,  # accept vector graphics as parameter
+    use_layout: bool = True,  # gate line-based tables by layout table boxes
+    union: bool = False,  # opt-in: fuse layout grids with line-based candidates
+    refine: bool = False,  # opt-in: refine each detected table's cell grid
+    _cell_group_filter=None,  # internal: union admission, before Table construction
 ):
+    """Detect and extract tables on a page.
+
+    use_layout: if True (default), use page.get_layout() to find layout-
+    identified table regions and use them to restrict/complete line-based
+    detection; if layout ran and found no tables, return an empty result
+    immediately. Set False to always run full detection.
+
+    union: if True (requires the layout analyzer), detect tables by fusing the
+    layout analyzer's table grids with the line-based finder's candidates -- a
+    candidate matching a layout table 1:1 can replace its grid, candidates
+    contained in one layout table can split it, and unowned candidates are
+    appended -- returning the fused tables in layout order then appended order.
+    Off by default. Needs the raw layout form: when page.layout_information is
+    None it is computed with page.get_layout(return_raw=True); when already
+    populated it is reused as-is.
+
+    refine: if True, refine each detected table's cell grid before building the
+    Table -- splitting rows/columns the line grid merged (using page text and
+    background shading) -- then reconstruct its merged-cell structure and header
+    semantics. The tagged grid is attached as Table.placements (a row-major grid
+    of SpanCell colspan/rowspan placements, each carrying its td/th tag; None on
+    the default path), the header meta as Table.header_rows/section_rows, and
+    Table.to_html() serializes it. Off by default. A grid whose column count the
+    span resolution cannot preserve falls back to a flat one-cell-per-slot
+    placement grid. A refined grid whose leading header row recurs verbatim is
+    split into one table per recurrence: that is several tables printed under one
+    another which the line grid detected as one.
+    """
     pymupdf._warn_layout_once()
-    CHARS.clear()
-    EDGES.clear()
-    TEXTPAGE = None
+    _CHARS_VAR.set([])
+    _EDGES_VAR.set([])
     old_small = bool(pymupdf.TOOLS.set_small_glyph_heights())  # save old value
     pymupdf.TOOLS.set_small_glyph_heights(True)  # we need minimum bboxes
     if page.rotation != 0:
         page, old_xref, old_rot, old_mediabox = page_rotation_set0(page)
     else:
         old_xref, old_rot, old_mediabox = None, None, None
+
+    # Share one drawings extraction for the duration of this call (see
+    # _get_table_drawings). A nested call -- the union path runs one -- finds the
+    # cache already there and must neither replace nor remove it.
+    owns_drawings = getattr(page, "_table_drawings_cache", None) is None
+    if owns_drawings:
+        try:
+            page._table_drawings_cache = []
+        except Exception:
+            owns_drawings = False
 
     if snap_x_tolerance is None:
         snap_x_tolerance = UNSET
@@ -2668,63 +3280,109 @@ def find_tables(
 
     old_quad_corrections = pymupdf.TOOLS.unset_quad_corrections()
     try:
-        page.get_layout()
-        if page.layout_information:
-            pymupdf.TOOLS.unset_quad_corrections(True)
-            boxes = [
-                pymupdf.Rect(b[:4]) for b in page.layout_information if b[-1] == "table"
-            ]
+        if union:
+            # Union path: fuse layout grids with line-based candidates instead
+            # of the ordinary use_layout gating. It builds its own tables (and,
+            # via a nested find_tables, its own char list), so the make_chars/
+            # make_edges/TableFinder setup below is skipped; TEXTPAGE comes from
+            # the nested finder. Imported here, not at module top, to avoid an
+            # import cycle: _table_union imports find_tables back from this module.
+            from pymupdf._table_union import _find_tables_union
+            tbf = _find_tables_union(page, add_lines=add_lines, add_boxes=add_boxes)
+            TEXTPAGE = tbf.textpage
         else:
             boxes = []
+            if use_layout:
+                # Layout results depend on the quad correction setting.
+                # Importing pymupdf4llm disables corrections globally, so do
+                # the same here to be independent of that import.
+                pymupdf.TOOLS.unset_quad_corrections(True)
+                page.get_layout()
+                if page.layout_information:
+                    pymupdf.TOOLS.unset_quad_corrections(True)
+                    boxes = [
+                        pymupdf.Rect(b[:4]) for b in page.layout_information if b[-1] == "table"
+                    ]
 
-        if boxes:  # layout did find some tables
-            pass
-        elif page.layout_information is not None:
-            # layout was executed but found no tables
-            # make sure we exit quickly with an empty TableFinder
-            tbf = TableFinder(page)
-            return tbf
+                if not boxes and page.layout_information is not None:
+                    # layout was executed but found no tables
+                    # make sure we exit quickly with an empty TableFinder
+                    tbf = TableFinder(page)
+                    return tbf
 
-        tset = TableSettings.resolve(settings=settings)
-        page.table_settings = tset
+            tset = TableSettings.resolve(settings=settings)
+            page.table_settings = tset
 
-        TEXTPAGE = make_chars(page, clip=clip)  # create character list of page
-        make_edges(
-            page,
-            clip=clip,
-            tset=tset,
-            paths=paths,
-            add_lines=add_lines,
-            add_boxes=add_boxes,
-        )  # create lines and curves
+            TEXTPAGE = make_chars(page, clip=clip)  # create character list of page
+            make_edges(
+                page,
+                clip=clip,
+                tset=tset,
+                paths=paths,
+                add_lines=add_lines,
+                add_boxes=add_boxes,
+            )  # create lines and curves
 
-        tbf = TableFinder(page, settings=tset)
-        tbf.textpage = TEXTPAGE  # store textpage for later use
-        if boxes:
-            # only keep Finder tables that match a layout box
-            tbf.tables = [
-                tab
-                for tab in tbf.tables
-                if any(_iou(tab.bbox, r) >= 0.6 for r in boxes)
+            tbf = TableFinder(page, settings=tset, cell_group_filter=_cell_group_filter)
+            tbf.textpage = TEXTPAGE  # store textpage for later use
+            if boxes:
+                # only keep Finder tables that match a layout box
+                tbf.tables = [
+                    tab
+                    for tab in tbf.tables
+                    if any(_iou(tab.bbox, r) >= 0.6 for r in boxes)
+                ]
+            # build the complementary list of layout table boxes
+            my_boxes = [
+                r for r in boxes if all(_iou(r, tab.bbox) < 0.6 for tab in tbf.tables)
             ]
-        # build the complementary list of layout table boxes
-        my_boxes = [
-            r for r in boxes if all(_iou(r, tab.bbox) < 0.6 for tab in tbf.tables)
-        ]
-        if my_boxes:
-            word_rects = [pymupdf.Rect(w[:4]) for w in TEXTPAGE.extractWORDS()]
-            tp2 = page.get_textpage(flags=TABLE_DETECTOR_FLAGS)
-        for rect in my_boxes:
-            cells = make_table_from_bbox(tp2, word_rects, rect)  # pylint: disable=E0606
-            tbf.tables.append(Table(page, cells))
+            if my_boxes:
+                word_rects = [pymupdf.Rect(w[:4]) for w in TEXTPAGE.extractWORDS()]
+                tp2 = page.get_textpage(flags=TABLE_DETECTOR_FLAGS)
+            for rect in my_boxes:
+                cells = make_table_from_bbox(tp2, word_rects, rect)  # pylint: disable=E0606
+                if cells:
+                    tbf.tables.append(Table(page, cells))
+        if refine:
+            # Grid refinement + reconstruction. Runs while the page is still
+            # derotated (before the finally block resets rotation) so word and
+            # vector coordinates match the detected cells. Order: structural
+            # split (shaded rows + under-segmented columns), resolve the header/
+            # body boundary, split over-merged body rows, resolve the final
+            # merged-cell placement grid (strict colspan) and tag each placement
+            # td/th. The tagged grid is attached as .placements, the header meta
+            # as .header_rows/.section_rows.
+            refined_tables = []
+            for tab in tbf.tables:
+                refined_tables.extend(_refine_grid_tables(page, tab))
+            tbf.tables = refined_tables
+        if old_xref is not None:
+            # The header rules read the page itself -- a pixmap of the top row
+            # and the text above the table -- in the detected cells' coordinate
+            # system. On a derotated page that system disappears when the finally
+            # block restores the rotation, so resolve the header now. Pages that
+            # were not rotated keep the lazy header.
+            for table in tbf.tables:
+                table._header = table._get_header()
     except Exception as e:
         pymupdf.message("find_tables: exception occurred: %s" % str(e))
         return None
     finally:
+        if owns_drawings:  # before the rotation reset rebinds `page`
+            try:
+                del page._table_drawings_cache
+            except Exception:
+                pass
         pymupdf.TOOLS.set_small_glyph_heights(old_small)
         if old_xref is not None:
             page = page_rotation_reset(page, old_xref, old_rot, old_mediabox)
         pymupdf.TOOLS.unset_quad_corrections(old_quad_corrections)
+
+    # Snapshot the page's characters onto each table so a later find_tables()
+    # call's CHARS reset cannot leak into this table's extract(). One shallow
+    # copy shared per call.
+    chars = list(CHARS)
     for table in tbf.tables:
         table.textpage = TEXTPAGE
+        table._chars = chars
     return tbf

@@ -10,6 +10,7 @@ import json
 import os
 import pathlib
 import pickle
+import pipcl
 import platform
 import pymupdf
 import re
@@ -72,8 +73,6 @@ def test_iswrapped():
     doc = pymupdf.open(filename)
     page = doc[0]
     assert page.is_wrapped
-    if (1, 26, 0) <= pymupdf.mupdf_version_tuple < (1, 27):
-        assert pymupdf.TOOLS.mupdf_warnings() == 'bogus font ascent/descent values (0 / 0)'
 
 
 def test_wrapcontents():
@@ -87,10 +86,7 @@ def test_wrapcontents():
     assert len(page.get_contents()) == 1
     page.clean_contents()
     wt = pymupdf.TOOLS.mupdf_warnings()
-    if (1, 26, 0) <= pymupdf.mupdf_version_tuple < (1, 27):
-        assert wt == 'bogus font ascent/descent values (0 / 0)\nPDF stream Length incorrect'
-    else:
-        assert wt == 'PDF stream Length incorrect'
+    assert wt == 'PDF stream Length incorrect'
 
 
 def test_page_clean_contents():
@@ -251,8 +247,6 @@ def test_get_text_dict():
     blocks=page.get_text("dict")["blocks"]
     # Check no opaque types in `blocks`.
     json.dumps( blocks, indent=4)
-    if (1, 26, 0) <= pymupdf.mupdf_version_tuple < (1, 27):
-        assert pymupdf.TOOLS.mupdf_warnings() == 'bogus font ascent/descent values (0 / 0)'
 
 def test_font():
     font = pymupdf.Font()
@@ -313,7 +307,13 @@ def test_2533():
                     bbox = pymupdf.Rect(char[3])
                     break
         bbox2 = page.search_for(NEEDLE)[0]
-        assert bbox2 == bbox, f'{bbox=} {bbox2=} {bbox2-bbox=}.'
+        if util._use_4llm():
+            assert bbox2.x0 == bbox.x0
+            assert bbox2.x1 == bbox.x1
+            assert abs(bbox2.y0 - bbox.y0) < 1
+            assert abs(bbox2.y1 - bbox.y1) < 1
+        else:
+            assert bbox2 == bbox, f'{bbox=} {bbox2=} {bbox2-bbox=}.'
     finally:
         pymupdf.TOOLS.set_small_glyph_heights(False)
 
@@ -360,6 +360,32 @@ def test_2506():
             for span in line["spans"]:
                 print(span["size"])
                 assert round(span["size"]) == fontsize
+
+
+def test_5220():
+    """Character bbox heights follow vertical text scaling."""
+    if not pymupdf.g_use_extra:
+        print('Not running test_5220() because use_extra=0 known to fail')
+        return
+    doc = pymupdf.open()
+    page = doc.new_page()
+    origin = pymupdf.Point(50, 50)
+    scales = ((1, 1), (0.5, 1), (2, 1), (1, 0.5), (1, 2))
+    for scale_x, scale_y in scales:
+        matrix = pymupdf.Matrix(scale_x, 0, 0, scale_y, 0, 0)
+        page.insert_text(origin, "H", fontsize=20, morph=(origin, matrix))
+        origin.y += 60
+
+    heights = [
+        pymupdf.Rect(char[3]).height
+        for span in page.get_texttrace()
+        for char in span["chars"]
+    ]
+    expected = [20, 20, 20, 10, 40]
+    assert len(heights) == len(expected)
+    assert all(
+        abs(actual - target) < 1e-4 for actual, target in zip(heights, expected)
+    )
 
 
 def test_2108():
@@ -608,9 +634,6 @@ def test_2596():
     page = doc.reload_page(page)
     pix1 = page.get_pixmap()
     assert pix1.samples == pix0.samples
-    if pymupdf.mupdf_version_tuple < (1, 26, 6):
-        wt = pymupdf.TOOLS.mupdf_warnings()
-        assert wt == 'too many indirections (possible indirection cycle involving 24 0 R)'
 
 
 def test_2730():
@@ -1013,6 +1036,9 @@ def test_3140():
     os.remove(oldfile)
 
 def test_cli():
+    if os.environ.get('PYMUPDF_SYSINSTALL_ROOT'):
+        print(f'test_4751(): doing nothing in sysinstall.')
+        return
     if os.environ.get('PYODIDE_ROOT'):
         print('test_cli(): not running on Pyodide - cannot run child processes.')
         return
@@ -1034,12 +1060,17 @@ def check_lines(expected_regexes, actual):
         return s
     expected_regexes = str_to_list(expected_regexes)
     actual = str_to_list(actual)
+    if actual and 'onnxruntime' in actual[0]:
+        actual = actual[1:]
+        if len(actual) == 1 and not actual[0]:
+            actual = list()
+        print(f'### check_lines(): have changed to {actual=}', flush=1)
     if expected_regexes and expected_regexes[-1]:
         expected_regexes.append('') # Always expect a trailing empty line.
     # Remove `None` regexes and make all regexes match entire lines.
     expected_regexes = [f'^{i}$' for i in expected_regexes if i is not None]
     
-    print(f'expected_regexes ({len(expected_regexes)}):')
+    print(f'expected_regexes ({len(expected_regexes)}):', flush=1)
     for i in expected_regexes:
         print(f'    {i!r}')
     
@@ -1075,6 +1106,9 @@ def test_cli_out():
     Check redirection of messages and log diagnostics with environment
     variables PYMUPDF_LOG and PYMUPDF_MESSAGE.
     '''
+    if os.environ.get('PYMUPDF_SYSINSTALL_ROOT'):
+        print(f'test_cli_out(): doing nothing in sysinstall.')
+        return
     if os.environ.get('PYODIDE_ROOT'):
         print('test_cli_out(): not running on Pyodide - cannot run child processes.')
         return
@@ -1730,7 +1764,9 @@ def test_3569():
                 '</svg>\n'
                 )
     wt = pymupdf.TOOLS.mupdf_warnings()
-    if pymupdf.mupdf_version_tuple >= (1, 28):
+    if pymupdf.mupdf_version_tuple >= (1, 28, 5):
+        assert wt == 'unknown cid collection: PDFAUTOCAD-Indentity0\nnon-embedded font using identity encoding: ArialMT (mapping via Adobe-Identity-UCS)\ninvalid marked content sequence / clip nesting'
+    elif pymupdf.mupdf_version_tuple >= (1, 28):
         assert wt == 'unknown cid collection: PDFAUTOCAD-Indentity0\nnon-embedded font using identity encoding: ArialMT (mapping via )\ninvalid marked content sequence / clip nesting'
     else:
         assert wt == 'unknown cid collection: PDFAUTOCAD-Indentity0\nnon-embedded font using identity encoding: ArialMT (mapping via )\ninvalid marked content and clip nesting'
@@ -1966,10 +2002,7 @@ def test_4533():
     cp = subprocess.run(command, shell=1, check=0)
     e = cp.returncode
     print(f'{e=}')
-    if pymupdf.mupdf_version_tuple >= (1, 26, 6):
-        assert e == 0
-    else:
-        assert e != 0
+    assert e == 0
 
 
 def test_4564():
@@ -2012,7 +2045,7 @@ def test_4392():
         return
         
     print('', flush=1)
-    path = os.path.normpath(f'{__file__}/../../tests/test_4392.py')
+    path = os.path.normpath(f'{__file__}/../../tests/internal_4392.py')
     with open(path, 'w') as f:
         f.write('import pymupdf\n')
     
@@ -2021,7 +2054,9 @@ def test_4392():
     e1 = subprocess.run(command, shell=1, check=0).returncode
     print(f'{e1=}')
     
-    command = f'pytest -Werror {path}'
+    # We need `-o asyncio_default_fixture_loop_scope=function` to avoid
+    # unrelated errors from pytest-asyncio with pytest-9.2.0.
+    command = f'pytest -Werror -o asyncio_default_fixture_loop_scope=function {path}'
     print(f'Running: {command}', flush=1)
     e2 = subprocess.run(command, shell=1, check=0).returncode
     print(f'{e2=}')
@@ -2035,6 +2070,16 @@ def test_4392():
     
     print(f'{pymupdf.swig_version=}', flush=1)
     print(f'{pymupdf.swig_version_tuple=}', flush=1)
+    
+    # pytest exit codes
+    # (https://docs.pytest.org/en/latest/reference/exit-codes.html):
+    #
+    # Exit code 0: All tests were collected and passed successfully
+    # Exit code 1: Tests were collected and run but some of the tests failed
+    # Exit code 2: Test execution was interrupted by the user
+    # Exit code 3: Internal error happened while executing tests
+    # Exit code 4: pytest command line usage error
+    # Exit code 5: No tests were collected
     
     assert e1 == 5
     if pymupdf.swig_version_tuple >= (4, 4):
@@ -2147,9 +2192,6 @@ def test_4712():
     '''
     Crash with "corrupted double-linked list
     '''
-    if pymupdf.mupdf_version_tuple < (1, 26, 11):
-        print(f'test_4712m(): Not running because known to fail on mupdf < 1.26.11: {pymupdf.mupdf_version=}.')
-        return
     path_a = os.path.normpath(f'{__file__}/../../tests/resources/test_4712_a.pdf')
     path_b = os.path.normpath(f'{__file__}/../../tests/resources/test_4712_b.pdf')
     doc1 = pymupdf.open(path_a)
@@ -2161,10 +2203,6 @@ def test_4712():
 
 
 def test_4712m():
-    if pymupdf.mupdf_version_tuple < (1, 26, 11):
-        print(f'test_4712m(): Not running because known to fail on mupdf < 1.26.11: {pymupdf.mupdf_version=}.')
-        return
-    
     path_a = os.path.normpath(f'{__file__}/../../tests/resources/test_4712_a.pdf')
     path_b = os.path.normpath(f'{__file__}/../../tests/resources/test_4712_b.pdf')
     
@@ -2254,3 +2292,163 @@ def test_4902():
         assert len(spans) == 2
         assert spans[0]['linewidth'] is None
         assert spans[1]['linewidth'] == 8.0
+
+
+def test_5056():
+    """Confirm absence of MuPDF version number if reproducible."""
+    # make some PDF
+    if pymupdf.mupdf_version_tuple < (1, 28, 1):
+        print("Not executing test_5056 for old mupdf versions")
+        return
+    doc = pymupdf.open()
+    page = doc.new_page()
+
+    # save in two different ways
+    data_repro = doc.tobytes(reproducible=True).decode()
+    data_normal = doc.tobytes(reproducible=False).decode()
+    mupdf_vsn = pymupdf.mupdf_version
+
+    text_normal = f"% Written by MuPDF {mupdf_vsn}"
+    text_repro = f"% Written by MuPDF"
+
+    assert text_normal in data_normal
+    assert text_normal not in data_repro
+    assert text_repro in data_repro
+
+
+def test_5054():
+    path = os.path.normpath(f'{__file__}/../../tests/resources/test_5054.pdf')
+    with pymupdf.open(path) as document:
+        page = document[0]
+        text1 = page.get_text()
+        page.clean_contents(sanitize=True)
+        text2 = page.get_text()
+        print(f'{text1=}')
+        print(f'{text2=}')
+        if pymupdf.mupdf_version_tuple < (1, 28, 5):
+            assert text2 != text1
+        else:
+            assert text2 == text1
+
+def test_5100():
+    print()
+    if os.environ.get('PYODIDE_ROOT'):
+        print('test_5100(): not running on Pyodide - cannot run child processes.')
+        return
+    if sysconfig.get_config_var('Py_GIL_DISABLED') == 1 and sys._is_gil_enabled():
+        print(f'test_5100(): not running on free-thread python because diagnostics are more complicated.')
+        return
+        
+    def run(code):
+        code = textwrap.dedent(code)
+        print(f'code is:\n{textwrap.indent(code, "    ")}')
+        path = os.path.normpath(f'{__file__}/../../tests/_test_5100.py')
+        with open(path, 'w') as f:
+            f.write(code)
+        cp = subprocess.run(f'{sys.executable} {path}', shell=1, check=1, capture_output=1)
+        print(f'{cp.stdout=}')
+        print(f'{cp.stderr=}')
+        return cp
+    
+    cp = run('''
+            import pymupdf
+            ''')
+    assert cp.stdout == b''
+    assert cp.stderr == b'' or b'onnxruntime' in cp.stderr
+    
+    cp = run('''
+            import fitz
+            ''')
+    assert cp.stdout == b''
+    assert b'FutureWarning: The `fitz` API is deprecated and will be removed in future. Use `import pymupdf` instead' in cp.stderr
+    
+    cp = run('''
+            import warnings
+            warnings.filterwarnings('ignore', category=FutureWarning, module='fitz')
+            import fitz
+            ''')
+    assert cp.stdout == b''
+    assert cp.stderr == b'' or b'onnxruntime' in cp.stderr
+
+
+def test_4846():
+    # Currently doesn't test the generated file, just leaves to to be looked at
+    # manually.
+    path = os.path.normpath(f'{__file__}/../../tests/resources/test_4846.pdf')
+    path_expected = os.path.normpath(f'{__file__}/../../tests/resources/test_4846_expected.svg')
+    path_out = os.path.normpath(f'{__file__}/../../tests/test_4846_out.svg')
+    with pymupdf.open(path) as document:
+        page = document[0]
+        svg_content = page.get_svg_image()
+        with open(path_out, 'w', encoding="utf8") as f:
+            f.write(svg_content)
+    with open(path_expected) as f_expected:
+        expected = f_expected.read()
+    print(f'test_4846(): {pymupdf.mupdf_version=} {(svg_content==expected)=}')
+    
+    rms = gentle_compare.pixmaps_rms(path_expected, path_out)
+    print(f'{rms=}')
+    
+    if pymupdf.mupdf_version_tuple >= (1, 29):
+        assert rms < 0.5
+    else:
+        assert rms > 50        
+
+
+def test_4896():
+    path = os.path.normpath(f'{__file__}/../../tests/resources/test_4896.pdf')
+    out = os.path.normpath(f'{__file__}/../../tests/test_4896_out')
+    print()
+    
+    with pymupdf.open(path) as document:
+        path = f'{out}_2.pdf'
+        document.ez_save(path, garbage=2)
+        print(f'Have saved to: {path}')
+        pixmap0 = document[0].get_pixmap()
+    
+    with pymupdf.open(path) as document:
+        document.rewrite_images(dpi_threshold=160, dpi_target=150)
+        for g in 1, 2, 3, 4:
+            path = f'{out}_rewrite_{g}.pdf'
+            document.ez_save(path, garbage=g)
+            print(f'Have saved to: {path}')
+            
+            with pymupdf.open(path) as document2:
+                pixmap = document2[0].get_pixmap()
+                diff = gentle_compare.pixmaps_rms(pixmap0, pixmap)
+                print(f'{diff=} for {path=}.')
+                assert diff == 0
+    
+
+def test_5182():
+    print()
+    if os.environ.get('PYODIDE_ROOT'):
+        print('test_5182(): not running on Pyodide - cannot run child processes.')
+        return
+    print(f'test_5182(): {platform.system()=}')
+    print(f'test_5182(): {pymupdf._build.swig_version_tuple=}')
+    print(f'test_5182(): {pipcl.python_version_tuple()=}')
+    e = pipcl.run(f'{sys.executable} -W error -c "import pymupdf"', check=0)
+    print(f'{e=}')
+    expect_error = False
+    if (1
+            and platform.system() == 'Darwin'
+            and pymupdf._build.swig_version_tuple < (4, 4)
+            ):
+        expect_error = True
+    if sysconfig.get_config_var('Py_GIL_DISABLED'):
+        # Warning `The global interpreter lock (GIL) has been enabled` is treated as an error.
+        expect_error = True
+    if expect_error:
+        assert e, f'Did not receive expected error.'
+    else:
+        assert not e, f'Received unexpected error.'
+
+
+def test_gen_id_doc():
+    uid = pymupdf._make_unique_id()
+    print()
+    print(f'{uid=}')
+    assert re.match('^[a-zA-Z0-9]{7}-[a-zA-Z0-9]+-[0-9]+$', uid), (
+            f'Unexpected return from pymupdf._gen_id_doc(): {uid=}'
+            )

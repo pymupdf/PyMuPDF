@@ -1,6 +1,7 @@
 """
 Tests for the Font class.
 """
+import math
 import os
 import platform
 import pymupdf
@@ -190,26 +191,12 @@ def test_3933():
 
 def test_3780():
     path = os.path.normpath(f'{__file__}/../../tests/resources/test_3780.pdf')
-    with pymupdf.open(path) as document:
-        for page_i, page in enumerate(document):
-            for itm in page.get_fonts():
-                buff=document.extract_font(itm[0])[-1]
-                font=pymupdf.Font(fontbuffer=buff)
-                print(f'{page_i=}: xref {itm[0]} {font.name=} {font.ascender=} {font.descender=}.')
-            if page_i == 0:
-                d = page.get_text('dict')
-                #for n, v in d.items():
-                #    print(f'    {n}: {v!r}')
-                for i, block in enumerate(d['blocks']):
-                    print(f'block {i}:')
-                    if block['type'] != 0:
-                        continue
-                    for j, line in enumerate(block['lines']):
-                        print(f'    line {j}:')
-                        for k, span in enumerate(line['spans']):
-                            print(f'        span {k}:')
-                            for n, v in span.items():
-                                print(f'            {n}: {v!r}')
+    doc = pymupdf.open(path)
+    page = doc[0]
+    words = page.get_text("words")
+    for i, w in enumerate(words):
+        xwords = page.get_text("words", clip=w[:4])
+        assert xwords[0][4] == w[4], f"wrong bbox {i} {w[:4]}, word 'w[4]'"
 
 
 def test_3887():
@@ -246,7 +233,7 @@ def test_4457():
             ('https://github.com/user-attachments/files/20862922/test_4457_b.pdf', 'test_4457_b.pdf', None, 9),
             )
     for url, name, size, rms_old_after_max in files:
-        path = util.download(url, name, size)
+        path = util.download(url, name, size=size)
         
         with pymupdf.open(path) as document:
             page = document[0]
@@ -323,17 +310,77 @@ def test_4457():
         
         assert text_before == text
         assert rms_before == 0
-        
-        if pymupdf.mupdf_version_tuple >= (1, 26, 6):
-            assert rms_after == 0
-        else:
-            # As of 2025-05-20 there are some differences in some characters,
-            # e.g. the non-ascii characters in `Philipp Krahenbuhl`.  See
-            # <path_pixmap> and <path_pixmap_after>.
-            assert abs(rms_after - rms_old_after_max) < 2
+        assert rms_after == 0
     
     # Avoid test failure caused by mupdf warnings.
     wt = pymupdf.TOOLS.mupdf_warnings()
     print(f'{wt=}')
     if pymupdf.mupdf_version_tuple < (1, 27):
         assert wt == 'bogus font ascent/descent values (0 / 0)\n... repeated 5 times...'
+
+
+def test_5049():
+    if os.environ.get('PYMUPDF_SYSINSTALL_ROOT'):
+        print(f'test_5049(): doing nothing in sysinstall.')
+        return
+    path = os.path.normpath(f'{__file__}/../../tests/resources/test_5049.pdf')
+    
+    def create_pdf() -> pymupdf.Document:
+        source_pdf = pymupdf.open(path)
+        N = len(source_pdf)
+        exam = pymupdf.open()
+
+        # copy the pages one at a time from the source
+        for pg in range(N):
+            exam.insert_pdf(source_pdf, from_page=pg, to_page=pg, start_at=-1)
+
+        source_pdf.close()
+        # note exam is still open
+        return exam
+
+
+    # I don't think the details matter too much here, just that we write the non-ascii
+    # name on the page somewhere
+    def add_name(page: pymupdf.Page, name: str) -> None:
+        x = 50
+        y = 42
+        page_width = page.bound().width
+        page_height = page.bound().height
+        box_width = 410
+        box1_height = 108
+        box2_height = 90
+
+        name_id_rect = pymupdf.Rect(
+            page_width * (x / 100.0) - box_width / 2,
+            (page_height - box1_height - box2_height) * (y / 100.0),
+            page_width * (x / 100.0) + box_width / 2,
+            (page_height - box1_height - box2_height) * (y / 100.0) + box1_height,
+        )
+        page.draw_rect(name_id_rect, color=(0, 0, 0), fill=(1, 1, 1), width=3)
+
+        fontsize = 37
+        w = math.inf
+        font = pymupdf.Font("helv")
+        while w > name_id_rect.width:
+            if fontsize < 6:
+                raise RuntimeError(
+                    f'Overly long name? fontsize={fontsize} for name="{name}"'
+                )
+            fontsize -= 1
+            w = font.text_length(name, fontsize=fontsize)
+        tw = pymupdf.TextWriter(page.rect)
+        tw.append(
+            pymupdf.Point(page_width * (x / 100.0) - w / 2, name_id_rect.y0 + 38),
+            name,
+            fontsize=fontsize,
+        )
+        tw.write_text(page)
+
+    exam = create_pdf()
+
+    add_name(exam[0], "싸이")  # CJK so we want subsetting
+
+    exam.subset_fonts()
+    path_out = os.path.normpath(f'{__file__}/../../tests/test_5049_out.pdf')
+    exam.save(path_out, garbage=4, deflate=True, clean=True)
+    exam.close()

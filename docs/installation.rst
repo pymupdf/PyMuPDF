@@ -30,34 +30,61 @@ For example:
 Installation
 ---------------------------------------------------------
 
-|PyMuPDF| should be installed using pip with::
+|PyMuPDF| should be installed using pip with:
 
-  pip install --upgrade pymupdf
+.. code-block:: bash
+    
+    pip install --upgrade pymupdf
 
 This will install from a Python wheel if one is available for your platform.
 
+If you have a broken installation due to upgrading |PyMuPDF| from earlier versions, 
+or from running separate installation commands for `pymupdf-layout` or
+`pymupdf4llm`, then please use:
 
-Installation when a suitable wheel is not available
----------------------------------------------------------
+.. code-block:: bash
+    
+    pip install --force-reinstall --no-cache-dir pymupdf
 
-If a suitable Python wheel is not available, pip will automatically build from
-source using a Python sdist.
 
-**This requires C/C++ development tools to be installed**:
+This will ensure a clean installation of PyMuPDF.
 
-* On Windows:
+.. note::
 
-  *
-    Install Visual Studio 2019. If not installed in a standard location, set
-    environmental variable `PYMUPDF_SETUP_DEVENV` to the location of the
-    `devenv.com` binary.
+    PyMuPDF uses the ONNX Runtime for certain layout analysis features.
 
-  *
-    Having other installed versions of Visual Studio, for example Visual Studio
-    2022, can cause problems because one can end up with MuPDF and PyMuPDF code
-    being compiled with different compiler versions.
+    For more details see: :ref:`PyMuPDF Layout & ONNX Runtime <pymupdf_layout_and_onnx_runtime>`.
+ 
 
-The build will automatically download and build MuPDF.
+PyMuPDF Config
+~~~~~~~~~~~~~~~~~
+
+After installation, run the `pymupdf-config` command.
+This will review what is installed and show information about what other packages
+(Python and otherwise) may be available for your system and could improve accuracy and speed.
+
+.. note::
+
+    If not using a virtual environment,Windows users need to make sure that their Python's `Scripts` directory is included in the `PATH` environment variable, because the executable `pymupdf-config.exe` will be located there.
+
+    If it is not already included, either add the `Scripts` directory to the system's (or user's) `PATH` environment variable using the Windows GUI, or execute the following little Python script that will do this for you.
+
+    This is a once-only operation: you do not need to run it ever again.
+
+    .. code-block:: python
+
+        import os, sys, subprocess
+
+        scripts = os.path.join(os.path.dirname(sys.executable), "Scripts")
+
+        # Check whether Scripts folder is already on PATH
+        paths = os.environ["PATH"].lower().split(";")
+        if scripts.lower() not in paths:
+            cmd = f"[Environment]::SetEnvironmentVariable('Path', $env:Path + ';{scripts}', 'User')"
+            subprocess.run(["powershell", "-Command", cmd], check=True)
+            print("Added to PATH:", scripts)
+        else:
+            print("Python Scripts folder already in PATH")
 
 
 .. _problems-after-installation:
@@ -84,7 +111,7 @@ Problems after installation
   Python error::
 
       ModuleNotFoundError: No module named 'frontend'
-  
+
   This can happen if PyMuPDF's legacy name `fitz` is used (for example `import
   fitz` instead of `import pymupdf`), and an unrelated Python package called
   `fitz` (https://pypi.org/project/fitz/) is installed.
@@ -101,7 +128,7 @@ Problems after installation
     match.
 
   * Or uninstall the `fitz` package and reinstall PyMuPDF::
-  
+
         pip uninstall fitz
         pip install --force-reinstall pymupdf
 
@@ -115,12 +142,32 @@ Problems after installation
   https://github.com/pymupdf/PyMuPDF/issues/3643#issuecomment-2210588778.
 
 * On Windows, Python error::
-    
+
     ImportError: dynamic module does not define module export function (PyInit__extra)
 
   This was reported 2025-03-26 in https://github.com/pymupdf/PyMuPDF/issues/4405.
-  
+
   The fix appears to be to install the latest `VC_redist.x64.exe`.
+
+
+*
+  Deprecation warnings on MacOS if warnings are enabled.
+  
+  For example::
+  
+      > python -W all -c 'import pymupdf'
+      <frozen importlib._bootstrap>:549: DeprecationWarning: builtin type SwigPyPacked has no __module__ attribute
+      <frozen importlib._bootstrap>:549: DeprecationWarning: builtin type SwigPyObject has no __module__ attribute
+      <frozen importlib._bootstrap>:549: DeprecationWarning: builtin type SwigPyPacked has no __module__ attribute
+      <frozen importlib._bootstrap>:549: DeprecationWarning: builtin type SwigPyObject has no __module__ attribute
+      <frozen importlib._bootstrap>:549: DeprecationWarning: builtin type swigvarlink has no __module__ attribute
+      <sys>:0: DeprecationWarning: builtin type swigvarlink has no __module__ attribute
+
+  This occurs because we use an older swig (version 4.3.1) when building for macos,
+  because of https://github.com/swig/swig/issues/3279.
+  
+  The issue with swig generating deprecation warnings was fixed in swig-4.4.0
+  (see https://github.com/swig/swig/issues/2881).
 
 
 Notes
@@ -128,23 +175,23 @@ Notes
 
 *
   Wheels are available for the following platforms:
-  
+
    * Windows 32-bit Intel.
    * Windows 64-bit Intel.
    * Linux 64-bit Intel.
    * Linux 64-bit ARM.
    * MacOS 64-bit Intel.
    * MacOS 64-bit ARM.
-  
+
   Details:
-  
+
   * We release a single wheel for each of the above platforms.
-  
+
   *
     Each wheel uses the Python Stable ABI of the current oldest supported
-    Python version (currently 3.10), and so works with all later Python
+    Python version (currently 3.11), and so works with all later Python
     versions, including new Python releases.
-  
+
   *
     Wheels are tested on all Python versions currently marked as "Supported"
     on https://devguide.python.org/versions/, currently |python_versions|.
@@ -166,7 +213,7 @@ Notes
   * `Pillow <https://pypi.org/project/Pillow/>`_ is required for :meth:`Pixmap.pil_save` and :meth:`Pixmap.pil_tobytes`.
   * `fontTools <https://pypi.org/project/fonttools/>`_ is required for :meth:`Document.subset_fonts`.
   * `pymupdf-fonts <https://pypi.org/project/pymupdf-fonts/>`_ is a collection of nice fonts to be used for text output methods.
-  * 
+  *
     `Tesseract-OCR <https://github.com/tesseract-ocr/tesseract>`_ for optical
     character recognition in images and document pages. Tesseract is separate
     software, not a Python package. To enable OCR functions in PyMuPDF,
@@ -179,8 +226,8 @@ Notes
 Build and install from a local PyMuPDF source tree
 ---------------------------------------------------------
 
-Initial setup:
-
+Initial setup
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 * Install C/C++ development tools as described above.
 * Enter a Python venv and update pip, as described above.
 
@@ -194,41 +241,59 @@ Initial setup:
     Or download and extract a `.zip` or `.tar.gz` source release from
     https://github.com/pymupdf/PyMuPDF/releases.
 
-Then one can build PyMuPDF in two ways:
 
-* Build and install PyMuPDF with default MuPDF version::
+pymupdf vs pymupdf-lite
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+The default is to build/install pymupdf-lite. To build/install pymupdf instead:
 
-      cd PyMuPDF && pip install .
+* Set PYMUPDF_SETUP_PATH_LAYOUT to the absolute path of a local checkout of pymupdf-layout.
+* Set PYMUPDF_SETUP_PATH_4LLM to the absolute path of a local checkout of pymupdf4llm.
 
-  This will automatically download a specific hard-coded MuPDF source
-  release, and build it into PyMuPDF.
+* For example::
 
-* Or build and install PyMuPDF using a local MuPDF source tree:
+    git clone https://github.com/ArtifexSoftware/pymupdf_layout.git
+    git clone https://github.com/pymupdf/pymupdf4llm.git
+    export PYMUPDF_SETUP_PATH_LAYOUT=`pwd`/pymupdf_layout
+    export PYMUPDF_SETUP_PATH_4LLM=`pwd`/pymupdf4llm
+  
 
-  * Clone the MuPDF git repository::
+Build/install commands
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-      git clone --recursive https://git.ghostscript.com/mupdf.git
+To install::
 
-  *
-    Build PyMuPDF, specifying the location of the local MuPDF tree with the
-    environmental variables `PYMUPDF_SETUP_MUPDF_BUILD`::
+    pip install ./PyMuPDF
 
-      cd PyMuPDF && PYMUPDF_SETUP_MUPDF_BUILD=../mupdf pip install .
+To build a wheel::
 
-Also, one can build for different Python versions in the same PyMuPDF tree:
+    pip wheel ./PyMuPDF
 
-*
-  PyMuPDF will build for the version of Python that is being used to run
-  `pip`. To run `pip` with a specific Python version, use `python -m pip`
-  instead of `pip`.
+**Note that one needs to specify `./PyMuPDF` not `PyMuPDF` - the latter will download/install pre-built wheels from pypi.org.**
 
-  So for example on Windows one can build different versions with::
 
-    cd PyMuPDF && py -3.10 -m pip install .
+Variations
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-  or::
+Using a specific MuPDF.
 
-    cd PyMuPDF && py -3.10-32 -m pip install .
+* By default the build will automatically download a specific hard-coded MuPDF source release,
+  and build it into pymupdf/pymupdf-lite.
+
+* To instead use a local MuPDF checkout,
+  set PYMUPDF_SETUP_MUPDF_BUILD to the absolute path of the MuPDF checkout.
+
+
+Building for a non-default Python version.
+
+* By default the build will be for `pip`'s Python version.
+* To build for a specific Python version, use `python<version> -m pip`.
+* For example on Windows::
+  
+      py -3.14 -m pip install ./PyMuPDF
+  
+  Or::
+  
+      py -3.12-32 -m pip install ./PyMuPDF
 
 
 Running tests
@@ -243,7 +308,7 @@ suite::
 
 
 Notes about using a non-default MuPDF
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Using a non-default build of MuPDF by setting environmental variable
 `PYMUPDF_SETUP_MUPDF_BUILD` can cause various things to go wrong and so is
@@ -303,7 +368,20 @@ See :doc:`pyodide`.
 Enabling Integrated OCR Support
 ---------------------------------------------------------
 
-PyMuPDF will already contain all the logic to support OCR functions. But it additionally does need `Tesseract's language support data <https://github.com/tesseract-ocr/tessdata>`_.
+.. tip::
+
+   Enabling integrated OCR support requires installing at least one OCR engine, such as RapidOCR or Tesseract. See also: :ref:`OCR Engine Comparison <ocr-engine-comparison>`.
+
+RapidOCR
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+See the instructions on the `RapidOCR GitHub repository <https://github.com/RapidAI/RapidOCR>`_.
+
+
+Tesseract
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+PyMuPDF already contains the Tesseract engine to support OCR functions. All it is missing is the `Language Support Data <https://github.com/tesseract-ocr/tessdata>`_ that will be taken from the system installation of Tesseract.
 
 If not specified explicitly, PyMuPDF will attempt to find the installed
 Tesseract's `tessdata`, but this should probably not be relied upon.
@@ -321,11 +399,11 @@ So for a working OCR functionality, make sure to complete this checklist:
    * Unix systems: `/usr/share/tesseract-ocr/4.00/tessdata`
 
 2. Specify the language support folder when calling PyMuPDF OCR functions:
-   
+
    * Set the `tessdata` argument.
    * Or set `os.environ["TESSDATA_PREFIX"]` from within Python.
    * Or set environment variable `TESSDATA_PREFIX` before running Python, for example:
-   
+
      * Windows: `setx TESSDATA_PREFIX "C:/Program Files/Tesseract-OCR/tessdata"`
      * Unix systems: `declare -x TESSDATA_PREFIX=/usr/share/tesseract-ocr/4.00/tessdata`
 
@@ -338,7 +416,7 @@ So for a working OCR functionality, make sure to complete this checklist:
 
 
 .. note::
-    
+
   Find out more on the `official documentation for installing Tesseract website <https://tesseract-ocr.github.io/tessdoc/Installation.html>`_.
 
 .. include:: footer.rst

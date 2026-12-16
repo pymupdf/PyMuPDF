@@ -2,7 +2,187 @@ Change Log
 ==========
 
 
-**Changes in version 1.28.0**
+**Changes in next version**
+
+Fixed issues:
+
+* **Fixed** `4755 <https://github.com/pymupdf/PyMuPDF/issues/4755>`_: Unexpected behavior of annot.set_rect() with carets and strikeouts
+* **Fixed** `5270 <https://github.com/pymupdf/PyMuPDF/issues/5270>`_: delete_page() raises a SWIG TypeError when another page has an invalid UTF-16 GoTo destination
+* **Fixed** `5310 <https://github.com/pymupdf/PyMuPDF/issues/5310>`_: Document.extract_image raises "pixmap may not have alpha to save as JPEG" for a CMYK JPEG with a soft mask
+* **Fixed** `5319 <https://github.com/pymupdf/PyMuPDF/issues/5319>`_: get_text keeps descending-x glyphs in content order, reversing numbers (7,0 → 0,7)
+* **Fixed** `5343 <https://github.com/pymupdf/PyMuPDF/issues/5343>`_: Missing markdown from 4llm
+* **Fixed** `5344 <https://github.com/pymupdf/PyMuPDF/issues/5344>`_: insert_pdf() empties the source's /AcroForm/Fields, so later calls from the same source copy no widgets
+
+Other:
+
+* Use MuPDF-1.28.7.
+* Modified return value from `Annot.rect` attribute.
+* Added `Annot.bounds` attribute.
+* Improved method `Document.recalculate_form() <https://pymupdf.readthedocs.io/en/latest/document.html#Document.recalculate_form>`_: we now generate new appearance streams for the widgets of form fields that are subject to cross-field calculations via JavaScript.
+* Improved method `Page.get_text() <https://pymupdf.readthedocs.io/en/latest/document.html#Document.get_text>`_, version `page.get_text("text", sort=True)` to produce output that reflects the visual appearance on page.
+* Improved creation of new unique PDF ids;
+  this improves the performance of repeated invocations of
+  Page.insert_image() and Page.show_pdf_page(), and creation of annotations.
+* Added `invisible_text` arg to `pymupdf4llm.to_markdown()`, allows fix of #5343.
+
+
+**Changes in version 2.2** (2026-11-26)
+
+New features:
+
+* Add extended FormFields Support.
+* Fuzzy Text Search - PyMuPDF 2.2 adds `Page.search_for_fuzzy() <https://pymupdf.readthedocs.io/en/latest/page.html#Page.search_for_fuzzy>`_, a way to find text on a PDF page even when it doesn't match your search string exactly.
+
+Fixed issues:
+
+* **Fixed** `4484 <https://github.com/pymupdf/PyMuPDF/issues/4484>`_: set_toc does not correctly set y-positions (from Gyanu Mayank)
+* **Fixed** `5175 <https://github.com/pymupdf/PyMuPDF/issues/5175>`_: find_tables(lines_strict): opaque white fill+stroke rectangle creates a phantom row (from Manoj)
+* **Fixed** `5185 <https://github.com/pymupdf/PyMuPDF/issues/5185>`_: pymupdf4llm: table cells drop the second letter of a ligature when quad corrections are unset (from Manoj)
+* **Fixed** `5198 <https://github.com/pymupdf/PyMuPDF/issues/5198>`_: 2.0: Table.extract() moves the decimal point out of numbers ("0.74" comes back as "0 74", newline, ".") \u2014 regression from 1.28.2
+* **Fixed** `5238 <https://github.com/pymupdf/PyMuPDF/issues/5238>`_: JM_new_lineart_device_Device.__init__ omits call parentheses on use_virtual_*_text, disabling SWIG director text callbacks
+* **Fixed** `5239 <https://github.com/pymupdf/PyMuPDF/issues/5239>`_: Document.set_toc_item() crashes on point-like tuple/list coordinates (AttributeError) and inverts dest_dict['to'] via in-place mutation
+* **Fixed** `5240 <https://github.com/pymupdf/PyMuPDF/issues/5240>`_: Document.delete_pages() raises ValueError: bad page number(s) on negative page numbers passed as two positional arguments
+* **Fixed** `5241 <https://github.com/pymupdf/PyMuPDF/issues/5241>`_: Table.to_pandas() permanently mutates Table.header.names in-place, corrupting column names and downstream exports #5241
+* **Fixed** `5280 <https://github.com/pymupdf/PyMuPDF/issues/5280>`_: remove_rotation() stretches Square and Circle annotations #5280
+
+Other:
+
+* Various small correctness fixes (from Abelardo Ramirez):
+
+  - Archive.add(): fix broken assert (missing comma turned the error
+    message into part of the boolean expression, disabling the empty-name
+    check for binary content).
+  - Annot.file_info: avoid UnboundLocalError when a crafted/malformed
+    attachment's /FS dict has neither /UF nor /F.
+  - Page.set_language(): call pdfpage.obj() instead of passing the bound
+    method itself, which broke every call that actually sets a language.
+  - Widget.on_state(): skip None entries from button_states() instead of
+    raising TypeError.
+  - Pixmap.tobytes(): add missing f-string prefix so the alpha error
+    message actually includes the format name.
+  - JM_matrix_from_py(): fix copy-paste bug returning FzRect() instead of
+    FzMatrix() on the float-conversion failure path.
+  - utils.get_text(): remove a bare assert that made the documented
+    "misspelled option falls back to text" behavior unreachable.
+  - utils.get_label_pno(): return "" (as documented) instead of raising
+    IndexError when no label rule applies to the given page number.
+  - utils.get_sorted_text(): guard against ZeroDivisionError for
+    zero-width glyph bboxes.
+  - _apply_pages.py (method='fork'): send the actual page numbers to
+    workers instead of plain list indices, which silently processed the
+    wrong pages for any non-contiguous/non-zero-based `pages` list.
+  - table.chars_in_rect(): compare against c["top"]/c["bottom"] (top-down,
+    matching the rect from page.get_drawings()) instead of c["y0"]/c["y1"]
+    (PDF-native bottom-up space), fixing table detection for frames drawn
+    as filled rectangles.
+* get_text: fail on unrecognized option instead of silently defaulting (from Abelardo Ramirez).
+* apply_pages(): Fix keyword forwarding in single-process page extraction (from JackyHsu-X).
+* Fixed sysinstall of mupdf with PYMUPDF_MUPDF_LIB (from Ben Moss).
+* Fix Document.convert_to_pdf() for page ranges that do not start at page 0 (from Athlex).
+* Some fixes for windows-x32.
+* Preserve line breaks and hyphens in clean table Markdown (from crunz-ai).
+* Fix table header boldness checks to use page coordinates (from crunz-ai).
+* Continue letter page labels with AA, BB, ... after Z, as the PDF spec says (from RavSinghChandan).
+* Added :meth:`Page.search_for_fuzzy` for edit-distance substring searches,
+  returning matched text, distance and quads without additional dependencies.
+
+
+**Changes in version 2.1** (2026-11-02)
+
+Fixed issues:
+
+* **Fixed** `5196 <https://github.com/pymupdf/PyMuPDF/issues/5196>`_: PyMuPDF 2.0 eagerly initializes layout on import, increasing CPU and thread overhead in spawned workers
+* **Fixed** `5214 <https://github.com/pymupdf/PyMuPDF/issues/5214>`_: get_label() and get_page_labels() mangle page-label prefixes that contain '/', string escapes or UTF-16 text
+* **Fixed** `5216 <https://github.com/pymupdf/PyMuPDF/issues/5216>`_: Documentation: Mention PDF rotation in Page.show_pdf() documentation
+* **Fixed** `5220 <https://github.com/pymupdf/PyMuPDF/issues/5220>`_: Page.get_texttrace(): character bbox height follows X scale instead of Y scale
+
+Other:
+
+* Improve upgrade from 1.x to 2.x via pymupdf4llm or pymupdf_layout.
+* Reduced startup time using lazy internal import of large modules.
+* Retrospectively added date of 2.0 release.
+* Retrospectively marked #5115 as fixed in 2.0.
+* Use MuPDF-1.28.6.
+
+
+**Changes in version 2.0** (2026-10-19)
+
+Major update:
+
+* PyMuPDF now includes PyMuPDF Layout and PyMuPDF4LLM by default for
+  advanced document parsing. ``pip install pymupdf`` is all that is needed:
+  layout analysis is enabled by default, and ``Document.to_markdown()``,
+  ``Document.to_json()`` and ``Document.to_text()`` are available without
+  installing ``pymupdf4llm`` or ``pymupdf-layout`` separately.
+
+Fixed issues:
+
+* **Fixed** `4994 <https://github.com/pymupdf/PyMuPDF/issues/4994>`_: Dehyphenate does no longer work since 1.27.1
+* **Fixed** `5054 <https://github.com/pymupdf/PyMuPDF/issues/5054>`_: clean_contents(sanitize=True) drops glyph positioning, duplicating an overprinted leading glyph (regression in 1.28.0 from 1.27.2.3)
+* **Fixed** `5055 <https://github.com/pymupdf/PyMuPDF/issues/5055>`_: insert_file(...) breaks radio button groups
+* **Fixed** `5059 <https://github.com/pymupdf/PyMuPDF/issues/5059>`_: Annotations disappear or move when using Page.remove_rotation() for 90 or 270 rotated pages
+* **Fixed** `5067 <https://github.com/pymupdf/PyMuPDF/issues/5067>`_: Memory leak in extractBLOCKS (_as_blocks): text object reference never released
+* **Fixed** `5077 <https://github.com/pymupdf/PyMuPDF/issues/5077>`_: Page.remove_rotation() takes minutes on pages with thousands of links
+* **Fixed** `5082 <https://github.com/pymupdf/PyMuPDF/issues/5082>`_: Regression in 1.28.x: get_pixmap() and get_text() hang at 100% CPU on a specific PDF; works in 1.27.2.3
+* **Fixed** `5100 <https://github.com/pymupdf/PyMuPDF/issues/5100>`_: Import of fitz prints to console instead of generating a DeprecationWarning
+* **Fixed** `5101 <https://github.com/pymupdf/PyMuPDF/issues/5101>`_: Cyclic Widget /Parent makes page operations fail with FzErrorFormat: code=7: cycle in resources
+* **Fixed** `5108 <https://github.com/pymupdf/PyMuPDF/issues/5108>`_: Page.clip_to_rect() drops 'sh' (shading) operators
+* **Fixed** `5112 <https://github.com/pymupdf/PyMuPDF/issues/5112>`_: Stack-based buffer overflow in JM_set_annot_callout_line
+* **Fixed** `5115 <https://github.com/pymupdf/PyMuPDF/issues/5115>`_: Pixmap export 'unmultiply' option has no effect
+* **Fixed** `5122 <https://github.com/pymupdf/PyMuPDF/issues/5122>`_: get_drawings() reports a wrong start point for a subpath following a re with negative width/height
+* **Fixed** `5125 <https://github.com/pymupdf/PyMuPDF/issues/5125>`_: get_pixmap() never returns on a tagged PDF page with many MCIDs - pdf_lookup_mcid_in_mcids is a linear scan, making rendering O(n**2) per page
+* **Fixed** `5140 <https://github.com/pymupdf/PyMuPDF/issues/5140>`_: Page.get_label() raises IndexError when the page precedes the first label definition
+* **Fixed** `5152 <https://github.com/pymupdf/PyMuPDF/issues/5152>`_: apply_redactions() does not remove text shown with the ' operator after TL + Td (regression in 1.28)
+* **Fixed** `5154 <https://github.com/pymupdf/PyMuPDF/issues/5154>`_: insert_pdf raises ValueError: <xref> is not in list when a widget's /Parent does not list it in /Kids
+* **Fixed** `5165 <https://github.com/pymupdf/PyMuPDF/issues/5165>`_: Page.add_widget fails for radio buttons
+
+Other:
+
+* Added support for form field hierarchies.
+* Added support for radio button groups.
+* Added support for widget aliases.
+* Fixed builds with swig-4.5.
+* Fixed `<https://bugs.ghostscript.com/show_bug.cgi?id=709683>`_ Path Traversal and Arbitrary File Write in PyMuPDF CLI Font Extraction (CVE-2026-82035)
+* Fixed ignoring aspect ratio for square images.
+* Fixed potential SEGV in pymupdf.Page.get_cdrawings() if callback raises exception.
+* Fixed use with python-3.15.
+* Remove the debug timing loop from `Annot.update()`.
+* Retrospectively marked #3478 fixed in 1.25.3.
+* Retrospectively marked #4158 fixed in 1.27.2.2
+* Retrospectively marked #4896 fixed in 1.28.0.
+* Retrospectively marked #4918 fixed in 1.28.0.
+* Supported Python versions are now 3.11-3.15.
+* Use MuPDF-1.28.5.
+* Warning for use of deprecated `fitz` API now uses `warnings.warn()` with `FutureWarning`.
+
+
+**Changes in version 1.28.2** (2026-08-06)
+
+Fixed issues:
+
+* **Fixed** `4670 <https://github.com/pymupdf/PyMuPDF/issues/4670>`_: scrub fails to remove hidden text after clean_contents stopped including line breaks (\u2265 1.24.0)
+* **Fixed** `4943 <https://github.com/pymupdf/PyMuPDF/issues/4943>`_: enh: applying redactions with image cropping for currently unsupported colorspaces
+* **Fixed** `5030 <https://github.com/pymupdf/PyMuPDF/issues/5030>`_: find_tables() with layout enabled can return a zero-cell Table, and Table.bbox then raises "ValueError: min() iterable argument is empty"
+* **Fixed** `5042 <https://github.com/pymupdf/PyMuPDF/issues/5042>`_: Page.get_texttrace() leaks None references \u2014 Fatal Python error (none_dealloc) in long-running processes (1.27.2.3 & 1.28.0)
+* **Fixed** `5044 <https://github.com/pymupdf/PyMuPDF/issues/5044>`_: Outline (TOC) parsing bug
+* **Fixed** `5049 <https://github.com/pymupdf/PyMuPDF/issues/5049>`_: font subsetting segfaults in 1.28.0, regression from 1.27.2.2 #5049
+* **Fixed** `5056 <https://github.com/pymupdf/PyMuPDF/issues/5056>`_: Option for reproducible/deterministic save output (omit MuPDF version banner + Producer)
+
+
+Other:
+
+* Use MuPDF-1.28.2.
+* Output warning when legacy `fitz` module is imported.
+* Cope better with markdown containing illegal utf8 sequences.
+* Fixed building with PYMUPDF_SETUP_MUPDF_VS_UPGRADE.
+* pymupdf.Page.find_tables():
+  * new args `use_layout: bool = True` `union: bool = False` `refine: bool = False`.
+  * Improved speed.
+* Retrospectively added fix for #4936 in release 1.28.0 below.
+* Added windows-arm64 wheel.
+
+
+**Changes in version 1.28.0** (2026-06-29)
 
 Fixed issues:
 
@@ -10,6 +190,8 @@ Fixed issues:
 * **Fixed** `4950 <https://github.com/pymupdf/PyMuPDF/issues/4950>`_: remove_rotation() raises ValueError on widgets with empty/infinite rects
 * **Fixed** `5001 <https://github.com/pymupdf/PyMuPDF/issues/5001>`_: Formulae incorrectly rendered as black boxes
 * **Fixed** `5033 <https://github.com/pymupdf/PyMuPDF/issues/5033>`_: Annot.set_rotation(0) followed by Annot.update() throws AttributeError
+* **Fixed** `4936 <https://github.com/pymupdf/PyMuPDF/issues/4936>`_: bug: incomplete redaction of vector graphics (line art)
+* **Fixed** `4896 <https://github.com/pymupdf/PyMuPDF/issues/4896>`_: write_images() and saving with garbage>1 spoils fonts (xrefs)
 
 Other:
 
@@ -21,6 +203,7 @@ Other:
 * Support Windows builds with free thread python.
 * pymupdf.Document.save() now saves non-PDF documents in PDF format.
 * New method pymupdf.Document.apply_css().
+* Pyodide wheel is available on pypi.org.
 
 
 **Changes in version 1.27.2.3** (2026-04-24)
@@ -45,19 +228,21 @@ Other:
 
   * **Fixed** `4902 <https://github.com/pymupdf/PyMuPDF/issues/4902>`_: Incorrect linewidth in elements returned by Page.get_texttrace()
   * **Fixed** `4932 <https://github.com/pymupdf/PyMuPDF/issues/4932>`_: "Page" has no attribute "find_tables" in PyMuPDF 1.27
+  * **Fixed** `4158 <https://github.com/pymupdf/PyMuPDF/issues/4158>`_: PyMuPDF Pro 1.25.0: Some graphical elements of a .docx file not visible with get_pixmap()
 
 * Other:
 
   * Added `Annot.__bool__()`.
 
 
-**Changes in version 1.27.2.** (2026-03-10)
+**Changes in version 1.27.2** (2026-03-10)
 
 * Use MuPDF-1.27.2.
 
 * Fixed issues:
 
   * **Fixed** `4903 <https://github.com/pymupdf/PyMuPDF/issues/4903>`_: Typing broken because of `*_forward_decl`
+  * **Fixed** `3842 <https://github.com/pymupdf/PyMuPDF/issues/3842>`_: Partial OCR using "get_textpage_ocr" ignores image masks while extracting text
   
 * Other:
 
@@ -304,6 +489,7 @@ Other:
   * **Fixed** `4182 <https://github.com/pymupdf/PyMuPDF/issues/4182>`_: Text coordinate extraction error
   * **Fixed** `4245 <https://github.com/pymupdf/PyMuPDF/issues/4245>`_: Highlighting issue distorted on recent versions
   * **Fixed** `4254 <https://github.com/pymupdf/PyMuPDF/issues/4254>`_: add_freetext_annot is drawing text outside the annotation box
+  * **Fixed** `3478 <https://github.com/pymupdf/PyMuPDF/issues/3478>`_: Page.delete_widget() doesn't fully remove the widget, other programs still detect the widgets
 
 * Other:
 
@@ -313,7 +499,7 @@ Other:
   * Added miter_limit arg to insert_text*() to allow suppression of spikes caused by long miters.
   * Add Widget Support to `Document.insert_pdf()`.
   * Add `bibi` to span dicts.
-  * Add `synthetic' to char dict.
+  * Add `synthetic` to char dict.
   * Fixed Pyodide builds.
 
 
@@ -1692,7 +1878,7 @@ A third feature (unrelated to the new MuPDF version) includes the ability to det
 
 * **Fixed** issue `#1252 <https://github.com/pymupdf/PyMuPDF/issues/1252>`_. Now correctly specifying the ``zoom`` value for PDF link annotations.
 
-* **Fixed** issue `#1244 <https://github.com/pymupdf/PyMuPDF/issues/1244>`_. Now correctly computing the transform matrix in :meth:`Page.get_image__bbox`.
+* **Fixed** issue `#1244 <https://github.com/pymupdf/PyMuPDF/issues/1244>`_. Now correctly computing the transform matrix in :meth:`Page.get_image_bbox`.
 
 * **Fixed** issue `#1241 <https://github.com/pymupdf/PyMuPDF/issues/1241>`_. Prevent returning artifact characters in :meth:`Page.get_textbox`, which happened in certain constellations.
 
@@ -1745,7 +1931,7 @@ Focus of this version are major performance improvements of selected functions.
 
 * **Fixed** issue `#1081 <https://github.com/pymupdf/PyMuPDF/issues/1081>`_. :meth:`Document.subset_fonts`: fixed an error which created wrong character widths for some fonts.
 
-* **Fixed** issue `#1078 <https://github.com/pymupdf/PyMuPDF/issues/1078>`_. :meth:`Page.get_text` and other methods related to text extraction: changed the default value of the :ref:`TextPage` ``flags`` parameter. All whitespace and :data:`ligatures` are now preserved.
+* **Fixed** issue `#1078 <https://github.com/pymupdf/PyMuPDF/issues/1078>`_. :meth:`Page.get_text` and other methods related to text extraction: changed the default value of the :ref:`TextPage` ``flags`` parameter. All whitespace and :data:`ligatures <ligature>` are now preserved.
 
 * **Fixed** issue `#1085 <https://github.com/pymupdf/PyMuPDF/issues/1085>`_. The old *snake_cased* alias of ``fitz.detTextlength`` is now defined correctly.
 

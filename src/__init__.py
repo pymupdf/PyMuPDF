@@ -20,6 +20,7 @@ import io
 import math
 import os
 import pathlib
+import random
 import re
 import string
 import sys
@@ -334,10 +335,32 @@ class _Globals:
         self.small_glyph_heights = 0
         self.subset_fontnames = 0
         self.skip_quad_corrections = 0
+        
+        # We default to making Annot.rect fallback to Annot.bounds if
+        # pdf_annot_rect() raises an exception.
+        #
+        # However this is set to false when running tests, so that we don't
+        # rely on it in our code (see conftest.py).
+        self.annot_rect_fallback = True
 
 _globals = _Globals()
 
 _get_layout: typing.Optional[typing.Callable] = None
+
+# Set by pymupdf.layout.activate(), which runs when pymupdf.layout is imported.
+# Importing is deferred until needed, see __getattr__() and Page.get_layout().
+
+# Switch for using layout, set by pymupdf4llm.use_layout().
+_layout_enabled = True
+
+
+def _layout_available():
+    """Cheap check (no import) whether pymupdf.layout is installed."""
+    try:
+        return importlib.util.find_spec("pymupdf.layout") is not None
+    except Exception:
+        return False
+
 
 # global switch ensuring that the recommendation message is shown at most once
 _recommend_layout = True  # must be referred to as "global" everywhere
@@ -357,8 +380,6 @@ def _warn_layout_once():
     if (
         1
         and _recommend_layout  # still True?
-        and _get_layout is None  # no layout function stored here
-
         # client did not globally disable the recommendation
         and os.getenv("PYMUPDF_SUGGEST_LAYOUT_ANALYZER") != "0"
 
@@ -464,12 +485,7 @@ def _format_g(value, *, fmt='%g'):
         
 format_g = _format_g
 
-# ByteString is gone from typing in 3.14.
-# collections.abc.Buffer available from 3.12 only
-try:
-    ByteString = typing.ByteString
-except AttributeError:
-    ByteString = bytes | bytearray | memoryview
+ByteString = bytes | bytearray | memoryview
 
 # Names required by class method typing annotations.
 OptBytes = typing.Optional[ByteString]
@@ -579,6 +595,27 @@ def _pdf_annot_page(annot):
 
 # Fixme: we don't support JM_MEMORY=1.
 JM_MEMORY = 0
+
+# List of PDF keys that must not exist in a PDF widget dictionary
+NON_WIDGET_KEYS = (
+    "AA",
+    "FT",
+    "Ff",
+    "DA",
+    "Opt",
+    "TU",
+    "I",
+    "TM",  # missing in MuPDF
+    "DV",
+    "MaxLen",
+    "Q",
+    "DS",
+    "DR",
+    "TI",
+    "RV",
+    "T",
+    "V",
+)
 
 # Classes
 #
@@ -871,6 +908,14 @@ class Annot:
         ao = mupdf.pdf_annot_obj(self.this)
         ret = JM_annot_border(ao)
         return ret
+    
+    @property
+    def bounds(self):
+        val = mupdf.pdf_bound_annot(self.this)
+        val = Rect(val)
+        p = self.get_parent()
+        val *= p.derotation_matrix
+        return val
 
     def clean_contents(self, sanitize=1):
         """Clean appearance contents stream."""
@@ -943,6 +988,7 @@ class Annot:
 
         fs = mupdf.pdf_dict_get(annot_obj, PDF_NAME('FS'))
 
+        filename = None
         o = mupdf.pdf_dict_get(fs, PDF_NAME('UF'))
         if o.m_internal:
             filename = mupdf.pdf_to_text_string(o)
@@ -1249,11 +1295,18 @@ class Annot:
     @property
     def rect(self):
         """annotation rectangle"""
-        if g_use_extra:
-            val = extra.Annot_rect3( self.this)
-        else:
-            val = mupdf.pdf_bound_annot(self.this)
-        val = Rect(val)
+        try:
+            if g_use_extra:
+                val = extra.Annot_rect3( self.this)
+            else:
+                val = mupdf.pdf_annot_rect(self.this)
+            val = Rect(val)
+        except Exception as e:
+            if _globals.annot_rect_fallback:
+                warnings.warn(f'Annot.rect: using annot bounds because no rect available: {e}')
+                return self.bounds
+            else:
+                raise
         
         # Caching self.parent_() reduces 1000x from 0.07 to 0.04.
         #
@@ -1625,7 +1678,6 @@ class Annot:
             is_rich_text = mupdf.pdf_dict_get(annot_obj, PDF_NAME("RC"))
             if not is_rich_text:
                 raise ValueError("cannot set border_color if rich_text is False")
-        Annot.update_timing_test()
         CheckParent(self)
         def color_string(cs, code):
             """Return valid PDF color operator for a given color sequence.
@@ -1787,7 +1839,7 @@ class Annot:
                         TOOLS._le_slash)
             le_funcs_range = range(1, len(le_funcs))
             d = 2 * max(1, self.border["width"])
-            rect = self.rect + (-d, -d, d, d)
+            rect = self.bounds + (-d, -d, d, d)
             ap_updated = True
             points = self.vertices
             if line_end_le in le_funcs_range:
@@ -1829,18 +1881,18 @@ class Annot:
         if rot == -1:  # nothing to change
             return
 
-        M = (self.rect.tl + self.rect.br) / 2  # center of annot rect
+        M = (self.bounds.tl + self.bounds.br) / 2  # center of annot rect
 
         if rot == 0:  # undo rotations
             if abs(apnmat - Matrix(1, 1)) < 1e-5:
                 return  # matrix already is a no-op
-            quad = self.rect.morph(M, ~apnmat)  # derotate rect
+            quad = self.bounds.morph(M, ~apnmat)  # derotate rect
             self.set_rect(quad.rect)
             self.set_apn_matrix(Matrix(1, 1))  # appearance matrix = no-op
             return
 
         mat = Matrix(rot)
-        quad = self.rect.morph(M, mat)
+        quad = self.bounds.morph(M, mat)
         self.set_rect(quad.rect)
         self.set_apn_matrix(apnmat * mat)
 
@@ -1887,13 +1939,6 @@ class Annot:
             mupdf.pdf_dict_put_text_string(stream, PDF_NAME('Desc'), desc)
             mupdf.pdf_dict_put_text_string(fs, PDF_NAME('Desc'), desc)
 
-    @staticmethod
-    def update_timing_test():
-        total = 0
-        for i in range( 30*1000):
-            total += i
-        return total
-    
     @property
     def vertices(self):
         """annotation vertex points"""
@@ -2053,7 +2098,7 @@ class Archive:
                 raise ValueError(f'Not a file or directory: {content!r}')
 
         elif is_binary_data(content):
-            assert isinstance(path, str) and path != '' \
+            assert isinstance(path, str) and path != '', \
                     f'Need name for binary content, but {path=}.'
             self._add_treeitem(content, path)
             return make_subarch([path], None, 'tree')
@@ -2859,12 +2904,12 @@ class Document:
         start = i.start if i.start else 0
         stop = i.stop if i.stop else pc
         step = i.step if i.step else 1
-        while start < 0:
-            start += pc
+        if start < 0:
+            start %= pc
         if start >= pc:
             raise ValueError("bad page number(s)")
-        while stop < 0:
-            stop += pc
+        if stop < 0:
+            stop %= pc
         if stop > pc:
             raise ValueError("bad page number(s)")
         return self.delete_pages(range(start, stop, step))
@@ -3423,10 +3468,22 @@ class Document:
         def kids_xrefs(widget):
             """Get the xref of top "Parent" and the list of leaf widgets."""
             kids_list = []
-            parent = mupdf.pdf_dict_get(widget, PDF_NAME("Parent"))
+            parent = widget.pdf_dict_get(PDF_NAME("Parent"))
             parent_xref = parent.pdf_to_num()
             if parent_xref == 0:
                 return parent_xref, kids_list
+
+            kids = parent.pdf_dict_get(PDF_NAME("Kids"))
+            # Fix #5154: ensure the widget is in the parent's /Kids array
+            if not kids.pdf_is_array():
+                kids = parent.pdf_dict_put_array(PDF_NAME("Kids"), 1)
+            in_kids = False
+            for i in range(kids.pdf_array_len()):
+                if kids.pdf_array_get(i).pdf_to_num() == widget.pdf_to_num():
+                    in_kids = True
+                    break
+            if not in_kids:
+                kids.pdf_array_push(widget)
             kids_list = get_kids(parent, kids_list)
             return parent_xref, kids_list
 
@@ -3477,7 +3534,7 @@ class Document:
                 tar_co = acro.pdf_dict_put_array(PDF_NAME("CO"), 5)
         else:
             # target is no Form PDF, so copy over source AcroForm
-            acro = mupdf.pdf_deep_copy_obj(get_acroform(src))  # make a copy
+            acro = mupdf.pdf_deep_copy_obj(mupdf.pdf_resolve_indirect(get_acroform(src)))  # make a copy
 
             # Clear "Fields" and "CO" arrays: will be populated by page fields.
             # This is required to avoid copying unneeded objects.
@@ -3515,7 +3572,7 @@ class Document:
                 for xref, wtype, _ in src_page.annot_xrefs()
                 if wtype == mupdf.PDF_ANNOT_WIDGET  # pylint: disable=no-member
             ]:
-                w_obj = mupdf.pdf_load_object(srcpdf, xref)
+                w_obj = mupdf.pdf_new_indirect(srcpdf, xref, 0)
                 w_obj.pdf_dict_del(PDF_NAME("P"))
 
                 # get the widget's parent structure
@@ -4142,6 +4199,11 @@ class Document:
                     i = i * (-1)
                     mupdf.pdf_dict_put_int( item, PDF_NAME('Count'), i)
 
+    def get_form_fields(self, *, repair=False, verbose=False):
+        """Return a FormFields object."""
+        from .unified_field_model import FormFields
+        return FormFields(self, repair=repair, verbose=verbose)
+
     @property
     def FormFonts(self):
         """Get list of field font resource names."""
@@ -4395,10 +4457,10 @@ class Document:
                 raise ValueError("cannot mix keyword and positional argument")
             f = kw.get("from_page", -1)  # first page to delete
             t = kw.get("to_page", -1)  # last page to delete
-            while f < 0:
-                f += page_count
-            while t < 0:
-                t += page_count
+            if f < 0:
+                f %= page_count
+            if t < 0:
+                t %= page_count
             if not f <= t < page_count:
                 raise ValueError("bad page number(s)")
             numbers = tuple(range(f, t + 1))
@@ -4409,6 +4471,11 @@ class Document:
                 f, t = args
                 if not (type(f) is int and type(t) is int):
                     raise ValueError("both arguments must be int")
+                # Wrap -ve f and t into range 0..page_count-1.
+                if f < 0:
+                    f %= page_count
+                if t < 0:
+                    t %= page_count
                 if f > t:
                     f, t = t, f
                 if not f <= t < page_count:
@@ -4416,8 +4483,8 @@ class Document:
                 numbers = tuple(range(f, t + 1))
             elif isinstance(args[0], int):
                 pno = args[0]
-                while pno < 0:
-                    pno += page_count
+                if pno < 0:
+                    pno %= page_count
                 numbers = (pno,)
             else:
                 numbers = tuple(args[0])
@@ -4670,6 +4737,7 @@ class Document:
             use_objstms=1,
             compression_effort=0,
             raise_on_repair=False,
+            reproducible=False,
             ):
         '''
         Save PDF using some different defaults
@@ -4695,6 +4763,7 @@ class Document:
                 use_objstms=use_objstms,
                 compression_effort=compression_effort,
                 raise_on_repair=raise_on_repair,
+                reproducible=reproducible,
                 )
 
     def find_bookmark(self, bm):
@@ -4967,11 +5036,8 @@ class Document:
                         o = mupdf.pdf_array_get( intent, j)
                         if mupdf.pdf_is_name( o):
                             intents.append( mupdf.pdf_to_name( o))
-            if mupdf_version_tuple >= (1, 26, 11):
-                resource_stack = mupdf.PdfResourceStack()
-                hidden = mupdf.pdf_is_ocg_hidden( pdf, resource_stack, usage, ocg)
-            else:
-                hidden = mupdf.pdf_is_ocg_hidden( pdf, mupdf.PdfObj(), usage, ocg)
+            resource_stack = mupdf.PdfResourceStack()
+            hidden = mupdf.pdf_is_ocg_hidden( pdf, resource_stack, usage, ocg)
             item = {
                     "name": name,
                     "intent": intents,
@@ -5448,6 +5514,9 @@ class Document:
             raise ValueError("document closed or encrypted")
         if self._graft_id == docsrc._graft_id:
             raise ValueError("source and target cannot be same object")
+        if widgets:
+            for page in docsrc:
+                page.repair_flat_rbgs()
         sa = start_at
         if sa < 0:
             sa = self.page_count
@@ -5524,6 +5593,101 @@ class Document:
         if final == 1:
             self.Graftmaps[isrt] = None
         #log( 'insert_pdf(): returning')
+
+    def recalculate_form(self):
+        """Recalculate fields having /AA/C JavaScript actions.
+
+        Locate all widgets belonging to fields in the AcroForm /CO array,
+        remove their existing appearances, execute the calculations, and
+        regenerate the widget appearances from the calculated values.
+        """
+        pdfdoc = _as_pdf_document(self)  # underlying PDF document
+        visited = set()  # keep track of visited objects to avoid cycles
+
+        # for each page xref collect widget xrefs of CO fields
+        pages = collections.defaultdict(set)
+        page_missing = set()  # xrefs of widgets without a /P (page reference)
+
+        def collect_co_widgets(obj, visited, pages, page_missing):
+            """Recursively collect widgets belonging to a /CO field."""
+            xref = obj.pdf_to_num()
+            if xref in visited:  # avoid any cycles
+                return
+            visited.add(xref)
+
+            if obj.pdf_dict_get(PDF_NAME("Subtype")).pdf_to_name() == "Widget":
+                page_xref = obj.pdf_dict_get(PDF_NAME("P")).pdf_to_num()
+                if page_xref:
+                    pages[page_xref].add(obj.pdf_to_num())
+                else:
+                    page_missing.add(obj.pdf_to_num())
+
+            kids = obj.pdf_dict_get(PDF_NAME("Kids"))
+            for i in range(kids.pdf_array_len()):
+                collect_co_widgets(kids.pdf_array_get(i), visited, pages, page_missing)
+
+        def find_missing_pages(page_missing, pages):
+            """Find page xrefs for widgets missing a /P (page reference)."""
+            for i in range(self.page_count):
+                if not page_missing:
+                    break
+                page_obj = mupdf.pdf_lookup_page_obj(pdfdoc, i)
+                page_xref = page_obj.pdf_to_num()
+                annots = mupdf.pdf_dict_get(page_obj, PDF_NAME("Annots"))
+                for j in range(annots.pdf_array_len()):
+                    widget_obj = annots.pdf_array_get(j)
+                    widget_xref = widget_obj.pdf_to_num()
+                    if widget_xref in page_missing:
+                        page_missing.discard(widget_xref)
+                        pages[page_xref].add(widget_xref)
+                        widget_obj.pdf_dict_put_indirect(PDF_NAME("P"), page_xref)
+                        if not page_missing:
+                            break
+
+        # relevant fields are in the following global array
+        CO = mupdf.pdf_dict_getl(
+            mupdf.pdf_trailer(pdfdoc),
+            PDF_NAME("Root"),
+            PDF_NAME("AcroForm"),
+            PDF_NAME("CO"),
+        )
+        CO_len = CO.pdf_array_len()
+        if not CO_len:  # no cross-field calculations found
+            return
+
+        for i in range(CO_len):
+            collect_co_widgets(CO.pdf_array_get(i), visited, pages, page_missing)
+
+        if page_missing:
+            # some widgets had no /P (page reference), so we must scan all
+            # /Annots arrays of all pages
+            find_missing_pages(page_missing, pages)
+            if page_missing:  # still some widgets without a page reference
+                raise RuntimeError(f"Cannot find pages for widgets: {page_missing}")
+
+        for page_xref in pages.keys():
+            for widget_xref in pages[page_xref]:
+                obj = mupdf.pdf_load_object(pdfdoc, widget_xref)
+                obj.pdf_dict_del(PDF_NAME("AP"))
+
+        # enable JavaScript and regenerate all cross-calculated fields
+        try:
+            mupdf.pdf_enable_js(pdfdoc)
+            if not mupdf.pdf_js_supported(pdfdoc):
+                raise RuntimeError("JavaScript engine failure")
+            mupdf.pdf_calculate_form(pdfdoc)
+
+            # regenerate /AP/N for all Widgets of CO fields
+            for page_xref in pages.keys():
+                page_obj = mupdf.pdf_load_object(pdfdoc, page_xref)
+                pno = mupdf.pdf_lookup_page_number(pdfdoc, page_obj)
+                page = self.load_page(pno)
+                for widget_xref in pages[page_xref]:
+                    widget = page.load_widget(widget_xref)
+                    widget.update()
+
+        except Exception as e:
+            raise RuntimeError(f"cannot recalculate the PDF") from e
 
     @property
     def is_dirty(self):
@@ -5798,8 +5962,8 @@ class Document:
             raise ValueError("page not in document")
         if type(page_id) is int and page_id < 0:
             np = self.page_count
-            while page_id < 0:
-                page_id += np
+            if page_id < 0:
+                page_id %= np
         if isinstance(page_id, int):
             page = mupdf.fz_load_page(self.this, page_id)
         else:
@@ -5821,8 +5985,8 @@ class Document:
         this_doc = self.this
         loc = mupdf.fz_make_location(-1, -1)
         page_count = mupdf.fz_count_pages(this_doc)
-        while pno < 0:
-            pno += page_count
+        if pno < 0:
+            pno %= page_count
         if pno >= page_count:
             raise ValueError( MSG_BAD_PAGENO)
         loc = mupdf.fz_location_from_page_number(this_doc, pno)
@@ -5972,8 +6136,8 @@ class Document:
         else:
             page_count = mupdf.fz_count_pages(self.this)
             pdf_document = _as_pdf_document(self)
-        while n < 0:
-            n += page_count
+        if n < 0:
+            n %= page_count
         if n > page_count:
             raise ValueError( MSG_BAD_PAGENO)
         page_obj = mupdf.pdf_lookup_page_obj(pdf_document, n)
@@ -5999,8 +6163,8 @@ class Document:
         this_doc = self.this
         page_count = mupdf.fz_count_pages( this_doc)
         n = pno
-        while n < 0:
-            n += page_count
+        if n < 0:
+            n %= page_count
         pdf = _as_pdf_document(self)
         if n >= page_count:
             raise ValueError( MSG_BAD_PAGENO)
@@ -6016,8 +6180,8 @@ class Document:
         """Convert (chapter, pno) to page number."""
         if type(page_id) is int:
             np = self.page_count
-            while page_id < 0:
-                page_id += np
+            if page_id < 0:
+                page_id %= np
             page_id = (0, page_id)
         if page_id not in self:
             raise ValueError("page id not in document")
@@ -6034,8 +6198,8 @@ class Document:
             raise ValueError("document closed")
         page_count = mupdf.fz_count_pages(self.this)
         n = pno
-        while n < 0:
-            n += page_count
+        if n < 0:
+            n %= page_count
         pdf = _as_pdf_document(self)
         xref = 0
         if n >= page_count:
@@ -6080,8 +6244,8 @@ class Document:
             return
         # set the start value
         start = start or 0
-        while start < 0:
-            start += self.page_count
+        if start < 0:
+            start %= self.page_count
         if start not in range(self.page_count):
             raise ValueError("bad start page number")
 
@@ -6398,8 +6562,8 @@ class Document:
             else:  # if all fails return the empty template
                 return templ_dict
 
-            # replace PDF "null" by zero, omit the square brackets
-            array = array.replace("null", "0")[1:-1]
+            # Omit the square brackets around a destination array.
+            array = array[1:-1]
 
             # find stuff before first "/"
             idx = array.find("/")
@@ -6410,28 +6574,100 @@ class Document:
             subval = array[:idx].strip()  # stuff before "/"
             array = array[idx:]  # stuff from "/" onwards
             templ_dict["dest"] = array
-            # if we start with /XYZ: extract x, y, zoom
-            # 1, 2 or 3 of these values may actually be supplied
-            if array.startswith("/XYZ"):
-                del templ_dict["dest"]  # don't return orig string in this case
-
-                # make a list of the 3 tokens following "/XYZ"
-                array_list = array.split()[1:4]  # omit "/XYZ"
-
-                # fill up missing tokens with "0" strings
-                while len(array_list) < 3:  # fill up if too short
-                    array_list.append("0")  # add missing values
-
-                # make list of 3 floats: x, y and zoom
-                t = list(map(float, array_list))  # the resulting x, y, z values
-                templ_dict["to"] = (t[0], t[1])
-                templ_dict["zoom"] = t[2]
 
             # extract page number
             if subval.endswith("0 R"):  # page xref given?
-                templ_dict["page"] = page_xrefs.get(int(subval.split()[0]),-1)
+                try:
+                    templ_dict["page"] = page_xrefs.get(int(subval.split()[0]), -1)
+                except Exception:
+                    templ_dict["page"] = -1
             else:  # naked page number given
-                templ_dict["page"] = int(subval)
+                try:
+                    templ_dict["page"] = int(subval)
+                except Exception:
+                    templ_dict["page"] = -1
+
+            # destination details are only meaningful with a valid page
+            pno = templ_dict["page"]
+            if pno < 0:
+                return templ_dict
+
+            try:
+                page_rect = self[pno].rect
+            except Exception:
+                return templ_dict
+
+            def as_float(token):
+                if token is None:
+                    return None
+                token = token.strip('[]')
+                if token.lower() == "null":
+                    return None
+                return float(token)
+
+            def to_fitz_x(pdf_x):
+                if pdf_x is None:
+                    return None
+                return pdf_x - page_rect.x0
+
+            def to_fitz_y(pdf_y):
+                if pdf_y is None:
+                    return None
+                return pdf_y - page_rect.y0
+
+            parts = [p.strip('[]') for p in array.split()]
+            if not parts:
+                return templ_dict
+
+            mode = parts[0]
+            mode = ''.join(ch for ch in mode if ch.isalpha() or ch == '/')
+            args = parts[1:]
+
+            if mode == "/XYZ":
+                del templ_dict["dest"]
+                left = as_float(args[0]) if len(args) > 0 else None
+                top = as_float(args[1]) if len(args) > 1 else None
+                zoom = as_float(args[2]) if len(args) > 2 else None
+
+                x = to_fitz_x(left)
+                y = to_fitz_y(top)
+                templ_dict["to"] = (
+                    x if x is not None else 0.0,
+                    y if y is not None else 0.0,
+                )
+                templ_dict["zoom"] = zoom if zoom is not None else 0.0
+
+            elif mode in ("/Fit", "/FitB"):
+                del templ_dict["dest"]
+                templ_dict["to"] = (0.0, 0.0)
+                templ_dict["zoom"] = 0.0
+
+            elif mode in ("/FitH", "/FitBH"):   # codespell:ignore
+                del templ_dict["dest"]
+                top = as_float(args[0]) if len(args) > 0 else None
+                y = to_fitz_y(top)
+                templ_dict["to"] = (0.0, y if y is not None else 0.0)
+                templ_dict["zoom"] = 0.0
+
+            elif mode in ("/FitV", "/FitBV"):
+                del templ_dict["dest"]
+                left = as_float(args[0]) if len(args) > 0 else None
+                x = to_fitz_x(left)
+                templ_dict["to"] = (x if x is not None else 0.0, 0.0)
+                templ_dict["zoom"] = 0.0
+
+            elif mode == "/FitR" and len(args) >= 4:
+                del templ_dict["dest"]
+                left = as_float(args[0])
+                top = as_float(args[3])
+                x = to_fitz_x(left)
+                y = to_fitz_y(top)
+                templ_dict["to"] = (
+                    x if x is not None else 0.0,
+                    y if y is not None else 0.0,
+                )
+                templ_dict["zoom"] = 0.0
+
             return templ_dict
 
         def fill_dict(dest_dict, pdf_dict):
@@ -6502,6 +6738,7 @@ class Document:
             use_objstms=0,
             compression_effort=0,
             raise_on_repair=False,
+            reproducible=False,
             ):
         # From %pythonprepend save
         #
@@ -6551,6 +6788,7 @@ class Document:
         opts.do_appearance = appearance
         opts.do_encrypt = encryption
         opts.permissions = permissions
+        opts.reproducible = reproducible
         if owner_pw is not None:
             opts.opwd_utf8_set_value(owner_pw)
         elif user_pw is not None:
@@ -6604,70 +6842,71 @@ class Document:
     # Acrobat 'sanitize' function
     # ------------------------------------------------------------------------------
     def scrub(
-            doc: 'Document',
-            attached_files: bool = True,
-            clean_pages: bool = True,
-            embedded_files: bool = True,
-            hidden_text: bool = True,
-            javascript: bool = True,
-            metadata: bool = True,
-            redactions: bool = True,
-            redact_images: int = 0,
-            remove_links: bool = True,
-            reset_fields: bool = True,
-            reset_responses: bool = True,
-            thumbnails: bool = True,
-            xml_metadata: bool = True,
-            ) -> None:
-        
-        def remove_hidden(cont_lines):
-            """Remove hidden text from a PDF page.
+        doc: "Document",
+        attached_files: bool = True,
+        clean_pages: bool = True,
+        embedded_files: bool = True,
+        hidden_text: bool = True,
+        javascript: bool = True,
+        metadata: bool = True,
+        redactions: bool = True,
+        redact_images: int = 0,
+        remove_links: bool = True,
+        reset_fields: bool = True,
+        reset_responses: bool = True,
+        thumbnails: bool = True,
+        xml_metadata: bool = True,
+    ) -> None:
 
-            Args:
-                cont_lines: list of lines with /Contents content. Should have status
-                    from after page.cleanContents().
+        def add_hidden_text_redactions(page):
+            """Add redaction annots for hidden text spans and return their count."""
+            filled_flag = getattr(mupdf, "FZ_STEXT_FILLED", None)
+            stroked_flag = getattr(mupdf, "FZ_STEXT_STROKED", None)
 
-            Returns:
-                List of /Contents lines from which hidden text has been removed.
+            def is_hidden_span(span):
+                font = span.get(dictkey_font) or span.get("font")
+                if isinstance(font, str):
+                    # Account for subset prefixes like "ABCDEE+GlyphLessFont".
+                    if font.split("+")[-1] == "GlyphLessFont":
+                        return True
 
-            Notes:
-                The input must have been created after the page's /Contents object(s)
-                have been cleaned with page.cleanContents(). This ensures a standard
-                formatting: one command per line, single spaces between operators.
-                This allows for drastic simplification of this code.
-            """
-            out_lines = []  # will return this
-            in_text = False  # indicate if within BT/ET object
-            suppress = False  # indicate text suppression active
-            make_return = False
-            for line in cont_lines:
-                if line == b"BT":  # start of text object
-                    in_text = True  # switch on
-                    out_lines.append(line)  # output it
+                alpha = span.get("alpha")
+                if alpha == 0:
+                    return True
+
+                char_flags = span.get(dictkey_char_flags)
+                if (
+                    isinstance(char_flags, int)
+                    and isinstance(filled_flag, int)
+                    and isinstance(stroked_flag, int)
+                ):
+                    filled = bool(char_flags & filled_flag)
+                    stroked = bool(char_flags & stroked_flag)
+                    if not filled and not stroked:
+                        return True
+
+                return False
+
+            count = 0
+            textpage = page.get_text(
+                "dict", flags=TEXT_PRESERVE_SPANS | TEXT_COLLECT_STYLES
+            )
+            for block in textpage.get("blocks", ()):
+                if block.get("type") != 0:
                     continue
-                if line == b"ET":  # end of text object
-                    in_text = False  # switch off
-                    out_lines.append(line)  # output it
-                    continue
-                if line == b"3 Tr":  # text suppression operator
-                    suppress = True  # switch on
-                    make_return = True
-                    continue
-                if line[-2:] == b"Tr" and line[0] != b"3":
-                    suppress = False  # text rendering changed
-                    out_lines.append(line)
-                    continue
-                if line == b"Q":  # unstack command also switches off
-                    suppress = False
-                    out_lines.append(line)
-                    continue
-                if suppress and in_text:  # suppress hidden lines
-                    continue
-                out_lines.append(line)
-            if make_return:
-                return out_lines
-            else:
-                return None
+                for line in block.get("lines", ()):
+                    for span in line.get(dictkey_spans, ()):
+                        if not is_hidden_span(span):
+                            continue
+                        bbox = span.get(dictkey_bbox) or span.get("bbox")
+                        if not bbox:
+                            continue
+                        rect = Rect(bbox)
+                        if rect.is_empty or rect.is_infinite:
+                            continue
+                        page.add_redact_annot(rect, cross_out=False)
+                        count += 1
+            return count
 
         if not doc.is_pdf:  # only works for PDF
             raise ValueError("is no PDF")
@@ -6675,7 +6914,6 @@ class Document:
             raise ValueError("closed or encrypted doc")
 
         if not clean_pages:
-            hidden_text = False
             redactions = False
 
         if metadata:
@@ -6692,7 +6930,11 @@ class Document:
                 for link in links:  # remove all links
                     page.delete_link(link)
 
-            found_redacts = False
+            hidden_redacts = 0
+            if hidden_text:
+                hidden_redacts = add_hidden_text_redactions(page)
+
+            found_redacts = bool(hidden_redacts)
             for annot in page.annots():
                 if annot.type[0] == mupdf.PDF_ANNOT_FILE_ATTACHMENT and attached_files:
                     annot.update_file(buffer_=b" ")  # set file content to empty
@@ -6701,24 +6943,11 @@ class Document:
                 if annot.type[0] == mupdf.PDF_ANNOT_REDACT:  # pylint: disable=no-member
                     found_redacts = True
 
-            if redactions and found_redacts:
+            if hidden_redacts or (redactions and found_redacts):
                 page.apply_redactions(images=redact_images)
 
-            if not (clean_pages or hidden_text):
-                continue  # done with the page
-
-            page.clean_contents()
-            if not page.get_contents():
-                continue
-            if hidden_text:
-                xrefs = page.get_contents()
-                assert len(xrefs) == 1  # only one because of cleaning.
-                xref = xrefs[0]
-                cont = doc.xref_stream(xref)
-                cont_lines = remove_hidden(cont.splitlines())  # remove hidden text
-                if cont_lines:  # something was actually removed
-                    cont = b"\n".join(cont_lines)
-                    doc.update_stream(xref, cont)  # rewrite the page /Contents
+            if clean_pages:
+                page.clean_contents()
 
             if thumbnails:  # remove page thumbnails?
                 if doc.xref_get_key(page.xref, "Thumb")[0] != "null":
@@ -6757,7 +6986,7 @@ class Document:
 
             if doc.xref_get_key(xref, "Metadata")[0] != "null":
                 doc.xref_set_key(xref, "Metadata", "null")
-    
+
     def search_page_for(
             doc: 'Document',
             pno: int,
@@ -7144,7 +7373,8 @@ class Document:
             """
             s = f"{label['startpage']}<<"
             if label.get("prefix", "") != "":
-                s += f"/P({label['prefix']})"
+                # Convert to a valid PDF string even when outside ASCII range
+                s += f"/P {get_pdf_str(label['prefix'])}"
             if label.get("style", "") != "":
                 s += f"/S/{label['style']}"
             if label.get("firstpagenum", 1) > 1:
@@ -7240,14 +7470,14 @@ class Document:
             title = get_pdf_str(o[1])  # title
             pno = min(doc.page_count - 1, max(0, o[2] - 1))  # page number
             page_xref = doc.page_xref(pno)
-            page_height = doc.page_cropbox(pno).height
-            top = Point(72, page_height - 36)
+            cropbox = doc.page_cropbox(pno)
+            top = Point(72, cropbox.y1 - 36)
             dest_dict = {"to": top, "kind": LINK_GOTO}  # fall back target
             if o[2] < 0:
                 dest_dict["kind"] = LINK_NONE
             if len(o) > 3:  # some target is specified
                 if type(o[3]) in (int, float):  # convert a number to a point
-                    dest_dict["to"] = Point(72, page_height - o[3])
+                    dest_dict["to"] = Point(72, cropbox.y1 - o[3])
                 else:  # if something else, make sure we have a dict
                     # We make a copy of o[3] to avoid modifying our caller's data.
                     dest_dict = o[3].copy() if type(o[3]) is dict else dest_dict
@@ -7256,7 +7486,7 @@ class Document:
                     else:  # transform target to PDF coordinates
                         page = doc[pno]
                         point = Point(dest_dict["to"])
-                        point.y = page.cropbox.height - point.y
+                        point.y = page.cropbox.y1 - point.y
                         point = point * page.rotation_matrix
                         dest_dict["to"] = (point.x, point.y)
             d = {}
@@ -7409,9 +7639,10 @@ class Document:
             if dest_dict["kind"] == LINK_GOTO:
                 pno = dest_dict["page"]
                 page_xref = doc.page_xref(pno)
-                page_height = doc.page_cropbox(pno).height
-                to = dest_dict.get('to', Point(72, 36))
-                to.y = page_height - to.y
+                cropbox = doc.page_cropbox(pno)
+                to = Point(dest_dict.get('to', (72, 36)))
+                to.y = cropbox.y1 - to.y
+                dest_dict = dest_dict.copy()
                 dest_dict["to"] = to
             action = utils.getDestStr(page_xref, dest_dict)
             if not action.startswith("/A"):
@@ -7445,12 +7676,12 @@ class Document:
             if pno is None or pno not in range(1, doc.page_count + 1):
                 raise ValueError("bad page number")
             page_xref = doc.page_xref(pno - 1)
-            page_height = doc.page_cropbox(pno - 1).height
+            cropbox = doc.page_cropbox(pno - 1)
             if to is None:
-                to = Point(72, page_height - 36)
+                to = Point(72, cropbox.y1 - 36)
             else:
                 to = Point(to)
-                to.y = page_height - to.y
+                to.y = cropbox.y1 - to.y
 
         ddict = {
             "kind": kind,
@@ -7881,6 +8112,7 @@ class Document:
             use_objstms=0,
             compression_effort=0,
             raise_on_repair=False,
+            reproducible=False,
     ):
         from io import BytesIO
         bio = BytesIO()
@@ -7906,6 +8138,7 @@ class Document:
                 use_objstms=use_objstms,
                 compression_effort=compression_effort,
                 raise_on_repair=raise_on_repair,
+                reproducible=reproducible,
         )
         return bio.getvalue()
     
@@ -8110,6 +8343,7 @@ class Document:
         if xref != -1:
             mupdf.pdf_update_object(pdf, xref, new_obj)
         else:
+            obj = mupdf.pdf_trailer(pdf)
             n = mupdf.pdf_dict_len(new_obj)
             for i in range(n):
                 mupdf.pdf_dict_put(
@@ -8958,7 +9192,9 @@ class linkDest:
         self.uri = obj.uri
         
         def uri_to_dict(uri):
-            items = self.uri[1:].split('&')
+            if uri.startswith('#'):
+                uri = uri[1:]
+            items = uri.split('&')
             ret = dict()
             for item in items:
                 eq = item.find('=')
@@ -8978,7 +9214,76 @@ class linkDest:
                 newname += chr(int(piece, base=16))
                 newname += item[2:]
             return newname
-        
+
+        def as_float(text):
+            if text is None:
+                return None
+            text = text.strip()
+            if not text:
+                return None
+            if text.lower() in ("null", "nan"):
+                return None
+            try:
+                return float(text)
+            except Exception:
+                if g_exceptions_verbose:
+                    exception_info()
+                return None
+
+        def apply_view(view):
+            if not view:
+                return False
+            items = [i.strip() for i in view.split(",")]
+            if not items:
+                return False
+            mode = items[0]
+            if not mode:
+                return False
+            if mode[0] != "/":
+                mode = f"/{mode}"
+            args = items[1:]
+
+            if mode in ("/Fit", "/FitB"):
+                self.lt = Point(0, 0)
+                return True
+
+            if mode in ("/FitH", "/FitBH"): # codespell:ignore
+                top = as_float(args[0]) if len(args) >= 1 else None
+                if top is not None:
+                    self.lt = Point(0, top)
+                    self.flags = self.flags | LINK_FLAG_T_VALID
+                return True
+
+            if mode in ("/FitV", "/FitBV"):
+                left = as_float(args[0]) if len(args) >= 1 else None
+                if left is not None:
+                    self.lt = Point(left, 0)
+                    self.flags = self.flags | LINK_FLAG_L_VALID
+                return True
+
+            if mode == "/FitR":
+                if len(args) >= 4:
+                    left = as_float(args[0])
+                    top = as_float(args[3])
+                    if left is not None and top is not None:
+                        self.lt = Point(left, top)
+                        self.flags = self.flags | LINK_FLAG_L_VALID | LINK_FLAG_T_VALID
+                        return True
+                return False
+
+            if mode == "/XYZ":
+                left = as_float(args[0]) if len(args) >= 1 else None
+                top = as_float(args[1]) if len(args) >= 2 else None
+                if left is not None:
+                    self.lt.x = left
+                    self.flags = self.flags | LINK_FLAG_L_VALID
+                if top is not None:
+                    self.lt.y = top
+                    self.flags = self.flags | LINK_FLAG_T_VALID
+                return True
+
+            return False
+
         if rlink and not self.uri.startswith("#"):
             self.uri = f"#page={rlink[0] + 1}&zoom=0,{_format_g(rlink[1])},{_format_g(rlink[2])}"
         if obj.is_external:
@@ -8991,29 +9296,38 @@ class linkDest:
             self.uri = self.uri.replace("&zoom=nan", "&zoom=0")
             if self.uri.startswith("#"):
                 self.kind = LINK_GOTO
-                m = re.match('^#page=([0-9]+)&zoom=([0-9.]+),(-?[0-9.]+),(-?[0-9.]+)$', self.uri)
-                if m:
-                    self.page = int(m.group(1)) - 1
-                    self.lt = Point(float((m.group(3))), float(m.group(4)))
-                    self.flags = self.flags | LINK_FLAG_L_VALID | LINK_FLAG_T_VALID
+                params = uri_to_dict(self.uri)
+                page_arg = params.get('page')
+                if page_arg is not None and page_arg.isdigit():
+                    self.page = int(page_arg) - 1
+                    have_location = False
+                    zoom = params.get('zoom')
+                    if zoom:
+                        zoom_items = zoom.split(',')
+                        if len(zoom_items) >= 3:
+                            try:
+                                self.lt = Point(float(zoom_items[1]), float(zoom_items[2]))
+                                self.flags = self.flags | LINK_FLAG_L_VALID | LINK_FLAG_T_VALID
+                                have_location = True
+                            except Exception:
+                                if g_exceptions_verbose:
+                                    exception_info()
+                    if not have_location:
+                        apply_view(params.get('view'))
                 else:
-                    m = re.match('^#page=([0-9]+)$', self.uri)
-                    if m:
-                        self.page = int(m.group(1)) - 1
+                    self.kind = LINK_NAMED
+                    m = re.match('^#nameddest=(.*)', self.uri)
+                    assert document
+                    if document and m:
+                        named = unescape(m.group(1))
+                        self.named = document.resolve_names().get(named)
+                        if self.named is None:
+                            # document.resolve_names() does not contain an
+                            # entry for `named` so use an empty dict.
+                            self.named = dict()
+                        self.named['nameddest'] = named
                     else:
-                        self.kind = LINK_NAMED
-                        m = re.match('^#nameddest=(.*)', self.uri)
-                        assert document
-                        if document and m:
-                            named = unescape(m.group(1))
-                            self.named = document.resolve_names().get(named)
-                            if self.named is None:
-                                # document.resolve_names() does not contain an
-                                # entry for `named` so use an empty dict.
-                                self.named = dict()
-                            self.named['nameddest'] = named
-                        else:
-                            self.named = uri_to_dict(self.uri[1:])
+                        self.named = uri_to_dict(self.uri)
             else:
                 self.kind = LINK_NAMED
                 self.named = uri_to_dict(self.uri)
@@ -9336,6 +9650,8 @@ class Widget:
         if bstate is None:
             bstate = dict()
         for k in bstate.keys():
+            if bstate[k] is None:
+                continue
             for v in bstate[k]:
                 if v != "Off":
                     return v
@@ -9363,13 +9679,6 @@ class Widget:
             fmt = "{:g} {:g} {:g} {:g} k /{f:s} {s:g} Tf" + self._text_da
         self._text_da = fmt.format(*self.text_color, f=self.text_font,
                                     s=self.text_fontsize)
-        # finally update the widget
-
-        # if widget has a '/AA/C' script, make sure it is in the '/CO'
-        # array of the '/AcroForm' dictionary.
-        if self.script_calc:  # there is a "calculation" script:
-            # make sure we are in the /CO array
-            util_ensure_widget_calc(self._annot)
 
         # finally update the widget
         TOOLS._save_widget(self._annot, self)
@@ -9925,6 +10234,311 @@ class Page:
             raise RuntimeError( "cannot create widget")
         JM_add_annot_id(annot, "W")
         return Annot(annot)
+
+    def repair_flat_rbgs(self):
+        """Identify / convert "flat" Radio Button Groups in a PDF page.
+
+        "Flat" RBGs do not have a parent field object with a /Kids array
+        pointing to the single RB widgets.
+        Instead, the parent field is implicitly defined by widgets with equal
+        names, which have no /Parent key, and exactly one of them being present
+        in the /AcroForm/Fields array.
+
+        This method finds and converts flat RBGs to standard RBGs.
+        """
+        doc = self.parent
+        if not doc.is_pdf:
+            return
+        pdoc = _as_pdf_document(doc)
+        fields = mupdf.pdf_dict_getl(
+            mupdf.pdf_trailer(pdoc),
+            PDF_NAME("Root"),
+            PDF_NAME("AcroForm"),
+            PDF_NAME("Fields")
+        )
+
+        # Return if this is not a Form PDF
+        if not fields.pdf_array_len():
+            return
+
+        def repair_flat_rbg(name, widgets):
+            """Convert one flat RadioButtonGroup.
+
+            Args:
+                name: Name of the RBG field (string)
+                widgets: List of (widget, idx) tuples, where `widget` is a mupdf
+                        pdf object representing a RB widget and `idx` is its index
+                        in the /AcroForm/Fields array (or -1 if not present).
+            """
+
+            # Create a new parent field for the flat RBG
+            nxref = doc.get_new_xref()
+            doc.update_object(nxref, "<<>>")
+            parent = mupdf.pdf_new_indirect(pdoc, nxref, 0)
+            kids = parent.pdf_dict_put_array(PDF_NAME("Kids"), len(widgets))
+            field_idx = -1  # index of the widget that exists in /AcroForm/Fields
+            for widget, i in widgets:
+                wxref = widget.pdf_to_num()
+                if i >= 0:
+                    field_idx = i  # replace this item with the new parent field
+                for key in NON_WIDGET_KEYS:
+                    # move each non-widget key from the widget to the parent field
+                    try:
+                        pdf_name = PDF_NAME(key)
+                    except Exception:
+                        pdf_name = mupdf.pdf_new_name(key)
+                    w_obj = widget.pdf_dict_get(pdf_name)  # value in the widget
+                    p_obj = parent.pdf_dict_get(pdf_name)  # value in the parent
+                    if w_obj.pdf_is_null():  # not present in widget
+                        continue
+                    if p_obj.pdf_is_null():  # not yet present in parent
+                        parent.pdf_dict_put(pdf_name, w_obj)  # put in parent
+                    widget.pdf_dict_del(pdf_name)  # delete from widget
+
+                    # give widget a /Parent
+                    widget.pdf_dict_put(PDF_NAME("Parent"), parent)
+
+                # extend the parent /Kids array
+                kids.pdf_array_push(mupdf.pdf_new_indirect(pdoc, wxref, 0))
+
+            # finally replace old item in /AcroForm/Fields array with parent field
+            fields.pdf_array_put(field_idx, parent)
+            return
+
+        def is_in_fields(widget):
+            """Check if a widget is in the /AcroForm/Fields array."""
+            wxref = widget.pdf_to_num()
+            for i in range(fields.pdf_array_len()):
+                f = fields.pdf_array_get(i)
+                if f.pdf_to_num() == wxref:
+                    return i  # position inside /AcroForm/Fields array
+            return -1  # not in /AcroForm/Fields array
+
+        ppage = self._pdf_page()
+        page_obj = ppage.obj()  # PDF object representing the page
+        flat_widgets = collections.defaultdict(list)  # store flat RBGs here
+        annots = page_obj.pdf_dict_get(PDF_NAME("Annots"))  # /Annots array
+
+        for i in range(annots.pdf_array_len()):
+            w = annots.pdf_array_get(i)
+            # skip if not a RadioButton widget
+            if mupdf.pdf_field_type(w) != mupdf.PDF_WIDGET_TYPE_RADIOBUTTON:
+                continue
+            # skip if RB has a /Parent
+            parent = w.pdf_dict_get(PDF_NAME("Parent"))
+            if not parent.pdf_is_null():
+                continue
+            # get the field name of the widget
+            name = w.pdf_dict_get(PDF_NAME("T")).pdf_to_text_string()
+            if not name:
+                continue
+            # this is a RadioButton with a field name but without parent
+            j = is_in_fields(w)  # index of widget in /AcroForm/Fields
+            flat_widgets[name].append((w, j))
+
+        for name, widgets in flat_widgets.items():
+            count = sum(1 for w, j in widgets if j >= 0)  # must be 1!
+            if count != 1:  # not a flat RBG
+                print(f"Skipping flat RBG '{name}' with count {count}")
+                continue
+            repair_flat_rbg(name, widgets)
+
+        mupdf.pdf_sync_annots(ppage)
+        return
+
+    def _ensure_field_hierarchy(self, field_name):
+        """Ensures that the complete Form field hierarchy exists.
+
+        If the field_name shows a hierarchy like "A.B.C" establish a chain of
+        bidirectional links between the fields A, B, and C. The last field
+        ("C") in the hierarchy will point to the actual Widget on the page
+        (via /Kids). "A" is a root field and thus lives in the AcroForm/Fields
+        array. All fields in the chain will be created when missing.
+
+        Args:
+            field_name: (raw) field name of the Widget() object.
+
+        Returns:
+            The xref of the last field_name segment ("C"). To be used for the
+            /Parent value of the widget.
+            None if field_name has no segments, and hence is a root field.
+        """
+        parts = field_name.split(".")
+        if any(x == "" for x in parts):
+            raise ValueError(f"Invalid field name '{field_name}'.")
+
+        # Helper: Find name in /Kids of parent_xref
+        def name_in_array(array, name):
+            """Check if a name exists in an array of XREFs.
+
+            Returns the xref of the item if found, else False.
+            """
+            for i in range(array.pdf_array_len()):
+                item = array.pdf_array_get(i)
+                T = item.pdf_dict_get(PDF_NAME("T"))
+                T_name = T.pdf_to_string()
+                if T_name == (name, len(name)):
+                    return item.pdf_to_num(), item
+            return False, None
+
+        doc = self.parent
+
+        # Access or create /AcroForm/Fields array
+        pdfdoc = _as_pdf_document(doc)
+        root = mupdf.pdf_dict_get(mupdf.pdf_trailer(pdfdoc), PDF_NAME("Root"))
+        acro = root.pdf_dict_get(PDF_NAME("AcroForm"))
+        if not acro.pdf_is_dict():
+            acro = root.pdf_dict_put_dict(PDF_NAME("AcroForm"), 5)
+        root_array = acro.pdf_dict_get(PDF_NAME("Fields"))
+        if not root_array.pdf_is_array():
+            root_array = acro.pdf_dict_put_array(PDF_NAME("Fields"), 1)
+
+        # Create missing fields in hierarchy
+        parent_xref = None
+
+        for i, part in enumerate(parts):
+            if i == 0:
+                kids_array = acro.pdf_dict_get(PDF_NAME("Fields"))
+                parent = None
+            else:
+                parent = mupdf.pdf_load_object(pdfdoc, parent_xref)
+                kids_array = parent.pdf_dict_get(PDF_NAME("Kids"))
+                if kids_array.pdf_array_len() == 0:
+                    kids_array = parent.pdf_dict_put_array(PDF_NAME("Kids"), 1)
+
+            item_xref, item_obj = name_in_array(kids_array, part)
+            if (
+                parent is None
+                and item_obj
+                and not item_obj.pdf_dict_get(PDF_NAME("Kids")).pdf_is_array()
+            ):
+                new_xref = doc.get_new_xref()
+                doc.update_object(new_xref, f"<</T ({part})>>")
+                new_obj = mupdf.pdf_new_indirect(pdfdoc, new_xref, 0)
+                kids_array.pdf_array_push(new_obj)
+                item_xref = new_xref
+            if item_xref:
+                parent_xref = item_xref
+                continue  # Field in parent Kids, move to next 'part'
+
+            # need to create a new field for this part
+            part_xref = doc.get_new_xref()
+            if parent_xref is not None:
+                doc.update_object(
+                    part_xref, f"<</Parent {parent_xref} 0 R /T ({part})>>"
+                )
+            else:
+                doc.update_object(part_xref, f"<</T ({part})>>")
+
+            part_obj = mupdf.pdf_new_indirect(pdfdoc, part_xref, 0)
+            kids_array.pdf_array_push(part_obj)
+            parent_xref = part_xref
+
+        return parent_xref
+
+    def _adjust_widget(self, widget):
+        """Adjust a widget whose field_name exhibits a field hierarchy."""
+        doc = self.parent
+        parent_xref = self._ensure_field_hierarchy(widget.field_name)
+        annot = widget._annot
+        if parent_xref is None:  # just a safeguard
+            return annot
+
+        annot_xref = widget.xref
+        pdfdoc = _as_pdf_document(doc)
+        acroform = mupdf.pdf_dict_getl(
+            mupdf.pdf_trailer(pdfdoc), PDF_NAME("Root"), PDF_NAME("AcroForm")
+        )
+        fields = acroform.pdf_dict_get(PDF_NAME("Fields"))
+        # remove the widget from the root Fields array
+        found = False
+        for i in range(fields.pdf_array_len()):
+            if fields.pdf_array_get(i).pdf_to_num() == annot_xref:
+                fields.pdf_array_delete(i)
+                found = True
+                break
+
+        if not found:
+            raise ValueError(
+                f"Unexpected: Widget {annot_xref} not found in root Fields array."
+            )
+
+        # ----------------------------------------------------------------
+        # Our widget will now be given a /Parent. This requires moving
+        # multiple values of its object over to the parent object.
+        # Note: the field name '/T' is in the parent already.
+        # ----------------------------------------------------------------
+        parent_obj = mupdf.pdf_new_indirect(pdfdoc, parent_xref, 0)
+        annot_obj = mupdf.pdf_new_indirect(pdfdoc, annot_xref, 0)
+        if widget.field_type == PDF_WIDGET_TYPE_RADIOBUTTON:  # noqa: F821
+            doc.xref_set_key(annot_xref, "AS", f"/{widget.field_value}")
+            apn = doc.xref_get_key(annot_xref, "AP/N")[1]
+            apn = apn.replace("/Yes", f"/{widget.field_value}")
+            doc.xref_set_key(annot_xref, "AP/N", apn)
+            annot_obj.pdf_dict_del(PDF_NAME("V"))
+
+        kids_array = parent_obj.pdf_dict_get(PDF_NAME("Kids"))
+        if not kids_array.pdf_is_array():
+            kids_array = mupdf.pdf_dict_put_array(parent_obj, PDF_NAME("Kids"), 1)
+        kids_array.pdf_array_push(annot_obj)
+
+        # store parent in /Parent key
+        annot_obj.pdf_dict_put(PDF_NAME("Parent"), parent_obj)
+        # store page reference
+        annot_obj.pdf_dict_put(
+            PDF_NAME("P"), mupdf.pdf_new_indirect(pdfdoc, self.xref, 0)
+        )
+
+        # move non-widget keys to the parent field
+        for key in NON_WIDGET_KEYS:
+            try:
+                key_name = PDF_NAME(key)
+            except Exception:
+                key_name = mupdf.pdf_new_name(key)
+
+            widget_itm = annot_obj.pdf_dict_get(key_name)
+            parent_itm = parent_obj.pdf_dict_get(key_name)
+            # if present in widget but not in parent, move to parent
+            if not widget_itm.pdf_is_null() and parent_itm.pdf_is_null():
+                parent_obj.pdf_dict_put(key_name, widget_itm)
+            annot_obj.pdf_dict_del(key_name)
+
+        # If a cross calculation script exists, put field in the
+        # the AcroForm/CO array.
+        if widget.script_calc:  # calculation JavaScript exists
+            found = False
+            CO = acroform.pdf_dict_get(PDF_NAME("CO"))
+            if not CO.pdf_is_array():
+                CO = acroform.pdf_dict_put_array(PDF_NAME("CO"), 1)
+            for i in range(CO.pdf_array_len()):
+                if CO.pdf_array_get(i).pdf_to_num() == parent_xref:
+                    found = True
+                    break
+            if not found:
+                CO.pdf_array_push(parent_obj)
+
+        if widget.field_type == PDF_WIDGET_TYPE_CHECKBOX:  # noqa: F821
+            if widget.field_value in ("Off", False, None):
+                doc.xref_set_key(parent_xref, "V", "/Off")
+                doc.xref_set_key(annot_xref, "AS", "/Off")
+            else:
+                doc.xref_set_key(parent_xref, "V", "/Yes")
+                doc.xref_set_key(annot_xref, "AS", "/Yes")
+            parent_obj.pdf_dict_del(PDF_NAME("AS"))
+
+        # Specials for RadioButtons
+        if widget.field_type == PDF_WIDGET_TYPE_RADIOBUTTON:  # noqa: F821
+            annot_obj.pdf_dict_del(PDF_NAME("V"))
+            parent_v = parent_obj.pdf_dict_get(PDF_NAME("V")).pdf_to_name()
+            if parent_v not in ("", "Off"):
+                annot_obj.pdf_dict_put(PDF_NAME("AS"), PDF_NAME("Off"))
+            else:
+                on_value = mupdf.pdf_new_name(f"{widget.field_value}")
+                annot_obj.pdf_dict_put(PDF_NAME("AS"), on_value)
+                parent_obj.pdf_dict_put(PDF_NAME("V"), on_value)
+
+        self.parent.need_appearances(False)
+        return annot
 
     def _apply_redactions(self, text, images, graphics):
         page = self._pdf_page()
@@ -10661,8 +11275,11 @@ class Page:
         self._annot_refs[id(annot)] = annot
         widget.parent = annot.parent
         widget._annot = annot
+        widget.xref = annot.xref
         widget.update()
-        return annot
+        # if "." not in widget.field_name:  # done if no field hierarchy
+        #     return annot
+        return self._adjust_widget(widget)
 
     def annot_names(self):
         '''
@@ -10830,7 +11447,8 @@ class Page:
         clip = Rect(rect)
         if clip.is_infinite or (clip & self.rect).is_empty:
             raise ValueError("rect must not be infinite or empty")
-        clip *= self.transformation_matrix
+        if mupdf_version_tuple < (1, 28, 1):
+            clip *= self.transformation_matrix
         pdfpage = _as_pdf_page(self)
         pclip = JM_rect_from_py(clip)
         mupdf.pdf_clip_page(pdfpage, pclip)
@@ -10838,7 +11456,7 @@ class Page:
 
     def get_layout(self, **kwargs):
         """Try to access layout information."""
-        if _get_layout:
+        if _layout_enabled and _optional_import('layout') and _get_layout:
             self.layout_information = _get_layout(self, **kwargs)
 
     @property
@@ -10903,6 +11521,13 @@ class Page:
     def cropbox_position(self):
         return self.cropbox.tl
 
+    def _delete_empty_annots(self):
+        """Delete the /Annots key if empty."""
+        page_obj = self._pdf_page().obj()
+        annots = page_obj.pdf_dict_get(PDF_NAME("Annots"))
+        if annots.pdf_array_len() == 0:
+            page_obj.pdf_dict_del(PDF_NAME("Annots"))
+
     def delete_annot(self, annot):
         """Delete annot and return next one."""
         CheckParent(self)
@@ -10924,6 +11549,11 @@ class Page:
             val.parent = weakref.proxy(self) # owning page object
             val.parent._annot_refs[id(val)] = val
         annot._erase()
+
+        # remove /Annots if now empty
+        self._delete_empty_annots()
+        mupdf.pdf_sync_annots(page)
+
         return val
 
     def delete_image(page: 'Page', xref: int):
@@ -10983,18 +11613,98 @@ class Page:
 
         return finished()
 
-    def delete_widget(page: 'Page', widget: Widget) -> Widget:
-        """Delete widget from page and return the next one."""
+    def delete_widget(self, widget: Widget) -> Widget:
+        """Delete widget from page and return the next one.
+
+        Completely delete a widget annotation:
+        - remove it from the page's /Annots array
+        - remove it from its parent field's /Kids
+        - remove empty parent fields up to /AcroForm/Fields
+        """
+        def remove_object_from_array(array, xref):
+            """Remove all occurrences of xref from the given PDF array.
+
+            E.g. /AcroFor4m/Fields, a field's /Kids or a page's /Annots array.
+            """
+            count = array.pdf_array_len()
+            for i in reversed(range(count)):
+                item = array.pdf_array_get(i)
+                if item.pdf_to_num() == xref:
+                    array.pdf_array_delete(i)
+
+        page = self
         CheckParent(page)
+        doc = page.parent
+        pdf = _as_pdf_document(doc)
+        ppage = _as_pdf_page(page)
+        page_obj = ppage.obj()
+        wxref = widget.xref
         annot = getattr(widget, "_annot", None)
         if annot is None:
             raise ValueError("bad type: widget")
         nextwidget = widget.next
-        page.delete_annot(annot)
+
+        # --- 1) Remove widget from page /Annots array ---
+        annots = page_obj.pdf_dict_get(PDF_NAME("Annots"))
+        remove_object_from_array(annots, wxref)
+
+        # --- 2) Load widget object and its Parent (if any) ---
+        widget_obj = mupdf.pdf_load_object(pdf, wxref)
+        parent = widget_obj.pdf_dict_get(PDF_NAME("Parent"))
+
+        fields = mupdf.pdf_dict_getl(
+            mupdf.pdf_trailer(pdf),
+            PDF_NAME("Root"),
+            PDF_NAME("AcroForm"),
+            PDF_NAME("Fields")
+        )
+
+        # --- CASE A: combined field-widget (no Parent) ---
+        if parent.pdf_is_null():  # remove from /Fields array
+            remove_object_from_array(fields, wxref)
+            mupdf.pdf_sync_annots(ppage)
+            return nextwidget
+
+        # --- CASE B: normal widget with Parent ---
+        current = parent
+        child_xref = wxref
+
+        while not current.pdf_is_null():
+            current_xref = current.pdf_to_num()
+            kids = current.pdf_dict_get(PDF_NAME("Kids"))
+            remove_object_from_array(kids, child_xref)
+
+            # If Kids still has entries → stop propagation
+            if kids.pdf_array_len() > 0:
+                break
+
+            # Kids is empty → remove this field from its parent or from /Fields
+            grand_parent = current.pdf_dict_get(PDF_NAME("Parent"))
+
+            if grand_parent.pdf_is_null():
+                # top-level field → remove from /Fields
+                remove_object_from_array(fields, current_xref)
+                break
+
+            else:
+                # remove current from grand_parent's Kids
+                gp_kids = grand_parent.pdf_dict_get(PDF_NAME("Kids"))
+                remove_object_from_array(gp_kids, current_xref)
+
+                if gp_kids.pdf_array_len() > 0:
+                    break
+
+                # continue upwards
+                child_xref = current_xref
+                current = grand_parent
+
         widget._annot.parent = None
         keylist = list(widget.__dict__.keys())
         for key in keylist:
             del widget.__dict__[key]
+
+        self._delete_empty_annots()
+        mupdf.pdf_sync_annots(ppage)
         return nextwidget
 
     @property
@@ -11495,7 +12205,7 @@ class Page:
         assert isinstance(page, mupdf.FzPage), f'{self.this=}'
         clips = True if extended else False
         prect = mupdf.fz_bound_page(page)
-        if 1 or g_use_extra:
+        if g_use_extra:
             rc = extra.get_cdrawings(page, extended, callback, method)
         else:
             rc = list()
@@ -11898,17 +12608,70 @@ class Page:
 
     def remove_rotation(self):
         """Set page rotation to 0 while maintaining visual appearance."""
-        rot = self.rotation  # normalized rotation value
-        if rot == 0:
-            return  Identity # nothing to do
+        rotation = self.rotation  # normalized rotation value
+        if rotation == 0:
+            return Identity # nothing to do
+
+        quad_annots = {
+            mupdf.PDF_ANNOT_HIGHLIGHT,
+            mupdf.PDF_ANNOT_UNDERLINE,
+            mupdf.PDF_ANNOT_SQUIGGLY,
+            mupdf.PDF_ANNOT_STRIKE_OUT,
+        }
+        line_annots = {
+            mupdf.PDF_ANNOT_LINE,
+            mupdf.PDF_ANNOT_POLY_LINE,
+            mupdf.PDF_ANNOT_POLYGON,
+        }
+
+        doc = self.parent
+        annot_states = []
+        for annot in self.annots():
+            annot_type = annot.type[0]
+            annot_rotation = annot.rotation
+            state = {
+                "annot": annot,
+                "type": annot_type,
+                "rect": Rect(annot.bounds),
+                "apn_matrix": Matrix(annot.apn_matrix),
+            }
+            if annot_type == mupdf.PDF_ANNOT_FREE_TEXT:
+                if annot_rotation != -1:
+                    state["new_annot_rotation"] = (annot_rotation - rotation) % 360
+                else:
+                    state["new_annot_rotation"] = -1
+            if annot_type in quad_annots or annot_type in line_annots:
+                state["vertices"] = [Point(p) for p in annot.vertices]
+            elif annot_type == mupdf.PDF_ANNOT_INK:
+                state["ink"] = [[Point(p) for p in subpoints] for subpoints in annot.vertices]
+            elif annot_type == mupdf.PDF_ANNOT_FREE_TEXT:
+                key_type, _ = doc.xref_get_key(annot.xref, "CL")
+                if key_type == "array":
+                    state["cl"] = [Point(p) for p in annot.vertices]
+            annot_states.append(state)
+
+        link_rects = []
+        link = mupdf.fz_load_links(self.this)
+        while link.m_internal:
+            link_rects.append(Rect(JM_py_from_rect(link.rect())))
+            link = link.next()
+
+        link_xrefs = [
+            xref
+            for xref, annot_type, _ in self.annot_xrefs()
+            if annot_type == mupdf.PDF_ANNOT_LINK
+        ]
+        link_states = list(zip(link_xrefs, link_rects))
+        widgets = [(widget, Rect(widget.rect)) for widget in self.widgets()]
+        coord_transform = +self.rotation_matrix
 
         # need to derotate the page's content
         mb = self.mediabox  # current mediabox
 
-        if rot == 90:
+        if rotation == 90:
             # before derotation, shift content horizontally
             mat0 = Matrix(1, 0, 0, 1, mb.y1 - mb.x1 - mb.x0 - mb.y0, 0)
-        elif rot == 270:
+        elif rotation == 270:
             # before derotation, shift content vertically
             mat0 = Matrix(1, 0, 0, 1, 0, mb.x1 - mb.y1 - mb.y0 - mb.x0)
         else:  # rot = 180
@@ -11921,7 +12684,7 @@ class Page:
         _ = TOOLS._insert_contents(self, cmd, False)  # prepend to page contents
 
         # swap x- and y-coordinates
-        if rot in (90, 270):
+        if rotation in (90, 270):
             x0, y0, x1, y1 = mb
             mb.x0 = y0
             mb.y0 = x0
@@ -11929,28 +12692,96 @@ class Page:
             mb.y1 = x1
             self.set_mediabox(mb)
 
+        transform = coord_transform
         self.set_rotation(0)
-        rot = ~mat  # inverse of the derotation matrix
 
-        for annot in self.annots():  # modify rectangles of annotations
-            r = annot.rect * rot
-            # TODO: only try to set rectangle for applicable annot types
-            annot.set_rect(r)
-        for link in self.get_links():  # modify 'from' rectangles of links
-            r = link["from"] * rot
-            self.delete_link(link)
-            link["from"] = r
-            try:  # invalid links remain deleted
-                self.insert_link(link)
+        pdf_mb = Rect(self.mediabox)
+
+        def to_pdf_point(point):
+            point = Point(point)
+            return Point(point.x + pdf_mb.x0, pdf_mb.y1 - point.y)
+
+        def points_string(points):
+            return "[" + " ".join(_format_g(tuple(to_pdf_point(p))) for p in points) + "]"
+
+        def nested_points_string(points):
+            return "[" + " ".join(points_string(subpoints) for subpoints in points) + "]"
+
+        for state in annot_states:
+            annot = state["annot"]
+            annot_type = state["type"]
+            r = state["rect"] * transform
+            p0 = to_pdf_point(Point(r.x0, r.y1))
+            p1 = to_pdf_point(Point(r.x1, r.y0))
+            doc.xref_set_key(annot.xref, "Rect", f"[{_format_g((p0.x, p0.y, p1.x, p1.y))}]")
+
+            if annot_type in quad_annots or annot_type in line_annots:
+                points = [p * transform for p in state["vertices"]]
+                key = "QuadPoints" if annot_type in quad_annots else ("L" if annot_type == mupdf.PDF_ANNOT_LINE else "Vertices")
+                doc.xref_set_key(annot.xref, key, points_string(points))
+
+            if annot_type == mupdf.PDF_ANNOT_INK:
+                points = [[p * transform for p in subpoints] for subpoints in state["ink"]]
+                doc.xref_set_key(annot.xref, "InkList", nested_points_string(points))
+
+            if "cl" in state:
+                cl_points = [p * transform for p in state["cl"]]
+                doc.xref_set_key(annot.xref, "CL", points_string(cl_points))
+
+            if "new_annot_rotation" in state and state["new_annot_rotation"] != -1:
+                doc.xref_set_key(annot.xref, "Rotate", str(int(state["new_annot_rotation"])))
+
+            try:
+                if annot_type == mupdf.PDF_ANNOT_FREE_TEXT:
+                    if rotation == 180:
+                        annot.set_apn_matrix(state["apn_matrix"] * transform)
+                    else:
+                        cx = (r.x0 + r.x1) / 2
+                        cy = (r.y0 + r.y1) / 2
+                        flip180 = Matrix(-1, 0, 0, -1, 2 * cx, 2 * cy)
+                        annot.set_apn_matrix(state["apn_matrix"] * transform * flip180)
+                elif annot_type in (
+                    mupdf.PDF_ANNOT_HIGHLIGHT,
+                    mupdf.PDF_ANNOT_UNDERLINE,
+                    mupdf.PDF_ANNOT_SQUIGGLY,
+                    mupdf.PDF_ANNOT_STRIKE_OUT,
+                    mupdf.PDF_ANNOT_LINE,
+                    mupdf.PDF_ANNOT_POLY_LINE,
+                    mupdf.PDF_ANNOT_POLYGON,
+                    mupdf.PDF_ANNOT_SQUARE,
+                    mupdf.PDF_ANNOT_CIRCLE,
+                    mupdf.PDF_ANNOT_TEXT,
+                    mupdf.PDF_ANNOT_INK,
+                ):
+                    annot._update_appearance(rotate=0 if annot_type in (mupdf.PDF_ANNOT_STAMP, mupdf.PDF_ANNOT_TEXT) else -1)
+                elif annot_type == mupdf.PDF_ANNOT_STAMP:
+                    if rotation == 180:
+                        annot.set_apn_matrix(state["apn_matrix"] * transform)
+                    else:
+                        # For quarter turns, invert page rotation for AP so
+                        # stamp orientation and scale stay unchanged.
+                        annot.set_apn_matrix(state["apn_matrix"] * ~transform)
+                else:
+                    ap_map = state["rect"].torect(r)
+                    annot.set_apn_matrix(state["apn_matrix"] * ap_map)
             except Exception:
+                # Annotation has no AP/N matrix to adjust.
                 pass
-        for widget in self.widgets():  # modify field rectangles
-            r = widget.rect * rot
+
+        for xref, r in link_states:  # modify 'from' rectangles of links
+            # Keep link hot areas in the same visual page position.
+            p0 = to_pdf_point(Point(r.x0, r.y1))
+            p1 = to_pdf_point(Point(r.x1, r.y0))
+            doc.xref_set_key(xref, "Rect", f"[{_format_g((p0.x, p0.y, p1.x, p1.y))}]")
+        JM_refresh_links(self._pdf_page())
+
+        for widget, r in widgets:  # modify field rectangles
+            r = r * transform
             if r.is_empty or r.is_infinite:
                 continue
             widget.rect = r
             widget.update()
-        return rot  # the inverse of the generated derotation matrix
+        return ~mat  # the inverse of the generated derotation matrix
 
     def cluster_drawings(
         self, clip=None, drawings=None, x_tolerance: float = 3, y_tolerance: float = 3,
@@ -11982,7 +12813,7 @@ class Page:
             parea = Rect(clip)
         delta_x = x_tolerance  # shorter local name
         delta_y = y_tolerance  # shorter local name
-        if drawings is None:  # if we cannot re-use a previous output
+        if drawings is None:  # if we cannot reuse a previous output
             drawings = self.get_drawings()
 
         def are_neighbors(r1, r2):
@@ -12516,7 +13347,7 @@ class Page:
         conjunction with a 'mask' image of alpha values.
 
         Returns:
-            xref (int) of inserted image. Re-use as argument for multiple insertions.
+            xref (int) of inserted image. Reuse as argument for multiple insertions.
         """
         CheckParent(page)
         doc = page.parent
@@ -12559,15 +13390,7 @@ class Page:
         clip = r * ~page.transformation_matrix
 
         # Create a unique image reference name.
-        ilst = [i[7] for i in doc.get_page_images(page.number)]
-        ilst += [i[1] for i in doc.get_page_xobjects(page.number)]
-        ilst += [i[4] for i in doc.get_page_fonts(page.number)]
-        n = "fzImg"  # 'pymupdf image'
-        i = 0
-        _imgname = n + "0"  # first name candidate
-        while _imgname in ilst:
-            i += 1
-            _imgname = n + str(i)  # try new name
+        _imgname = f'fzImg-{_make_unique_id()}'
 
         if overlay:
             page.wrap_contents()  # ensure a balanced graphics state
@@ -12957,6 +13780,19 @@ class Page:
             del tp
         return rlist
 
+    def search_for_fuzzy(self, needle, *, max_edits, clip=None, textpage=None) -> list:
+        """Find approximate text occurrences with their edit distance and quads.
+
+        `max_edits` bounds insertions, deletions and substitutions after Unicode
+        case-folding, whitespace folding and line-end dehyphenation. Each result
+        is a dict with `text`, `distance` and `quads`. See the API documentation
+        for overlap selection and text extraction limitations.
+        """
+        from ._textsearch import search_for_fuzzy
+        return search_for_fuzzy(
+            self, needle, max_edits=max_edits, clip=clip, textpage=textpage
+        )
+
     def set_artbox(self, rect):
         """Set the ArtBox."""
         return self._set_pagebox("ArtBox", rect)
@@ -12993,7 +13829,7 @@ class Page:
             lang = mupdf.fz_text_language_from_string(language)
             assert hasattr(mupdf, 'fz_string_from_text_language2')
             mupdf.pdf_dict_put_text_string(
-                    pdfpage.obj,
+                    pdfpage.obj(),
                     PDF_NAME('Lang'),
                     mupdf.fz_string_from_text_language2(lang)
                     )
@@ -13049,40 +13885,6 @@ class Page:
         Returns:
             xref of inserted object (for reuse)
         """
-        def calc_matrix(sr, tr, keep=True, rotate=0):
-            """Calculate transformation matrix from source to target rect.
-
-            Notes:
-                The product of four matrices in this sequence: (1) translate correct
-                source corner to origin, (2) rotate, (3) scale, (4) translate to
-                target's top-left corner.
-            Args:
-                sr: source rect in PDF (!) coordinate system
-                tr: target rect in PDF coordinate system
-                keep: whether to keep source ratio of width to height
-                rotate: rotation angle in degrees
-            Returns:
-                Transformation matrix.
-            """
-            # calc center point of source rect
-            smp = (sr.tl + sr.br) / 2.0
-            # calc center point of target rect
-            tmp = (tr.tl + tr.br) / 2.0
-
-            # m moves to (0, 0), then rotates
-            m = Matrix(1, 0, 0, 1, -smp.x, -smp.y) * Matrix(rotate)
-
-            sr1 = sr * m  # resulting source rect to calculate scale factors
-
-            fw = tr.width / sr1.width  # scale the width
-            fh = tr.height / sr1.height  # scale the height
-            if keep:
-                fw = fh = min(fw, fh)  # take min if keeping aspect ratio
-
-            m *= Matrix(fw, fh)  # concat scale matrix
-            m *= Matrix(1, 0, 0, 1, tmp.x, tmp.y)  # concat move to target center
-            return JM_TUPLE(m)
-
         CheckParent(page)
         doc = page.parent
 
@@ -13092,8 +13894,8 @@ class Page:
         if rect.is_empty or rect.is_infinite:
             raise ValueError("rect must be finite and not empty")
 
-        while pno < 0:  # support negative page numbers
-            pno += docsrc.page_count
+        if pno < 0:  # support negative page numbers
+            pno %= docsrc.page_count
         src_page = docsrc[pno]  # load source page
 
         tar_rect = rect * ~page.transformation_matrix  # target rect in PDF coordinates
@@ -13105,18 +13907,8 @@ class Page:
 
         matrix = calc_matrix(src_rect, tar_rect, keep=keep_proportion, rotate=rotate)
 
-        # list of existing /Form /XObjects
-        ilst = [i[1] for i in doc.get_page_xobjects(page.number)]
-        ilst += [i[7] for i in doc.get_page_images(page.number)]
-        ilst += [i[4] for i in doc.get_page_fonts(page.number)]
-
-        # create a name not in that list
-        n = "fzFrm"
-        i = 0
-        _imgname = n + "0"
-        while _imgname in ilst:
-            i += 1
-            _imgname = n + str(i)
+        # Make a unique name.
+        _imgname = f'fzFrm-{_make_unique_id()}'
 
         isrc = docsrc._graft_id  # used as key for graftmaps
         if doc._graft_id == isrc:
@@ -13557,6 +14349,12 @@ class Pixmap:
                 text += f'    {type(arg)}: {arg}\n'
             raise Exception( text)
 
+    ROTATE_90 = 1
+    ROTATE_270 = 2
+    ROTATE_180 = 3
+    FLIP_LEFT_RIGHT = 4
+    FLIP_TOP_BOTTOM = 5
+
     def __len__(self):
         return self.size
 
@@ -13647,6 +14445,100 @@ class Pixmap:
             mupdf.fz_clear_pixmap_with_value(self.this, value)
         else:
             JM_clear_pixmap_rect_with_value(self.this, value, JM_irect_from_py(bbox))
+
+    def flip_rotate(self, mode: int) -> Pixmap:
+        """
+        Rotate or flip a Pixmap. Supported are
+        angle: 90, 180, 270
+        flip: "left-right" or "top-bottom"
+        """
+        if mode < 1 or mode > 5:
+            message_warning(f"Invalid flip/rotate mode: {mode}.")
+            return self
+
+        w, h, n, alpha = self.width, self.height, self.n, self.alpha
+        stride = w * n
+        src_mv = memoryview(self.samples)
+
+        # FLIP LEFT-RIGHT  (horizontal mirror)
+        if mode == self.FLIP_LEFT_RIGHT:
+            buf = bytearray(src_mv)
+            for y in range(h):
+                row_start = y * stride
+                for x in range(w // 2):
+                    left = row_start + x * n
+                    right = row_start + (w - 1 - x) * n
+                    buf[left : left + n], buf[right : right + n] = (
+                        buf[right : right + n],
+                        buf[left : left + n],
+                    )
+            return Pixmap(self.colorspace, w, h, bytes(buf), alpha)
+
+        # FLIP TOP-BOTTOM  (vertical mirror)
+        if mode == self.FLIP_TOP_BOTTOM:
+            buf = bytearray(src_mv)
+            for y in range(h // 2):
+                top = y * stride
+                bottom = (h - 1 - y) * stride
+                buf[top : top + stride], buf[bottom : bottom + stride] = (
+                    buf[bottom : bottom + stride],
+                    buf[top : top + stride],
+                )
+            return Pixmap(self.colorspace, w, h, bytes(buf), alpha)
+
+        # ROTATION
+        # 180° ROTATION
+        if mode == self.ROTATE_180:
+            buf = bytearray(src_mv)
+
+            # vertical flip
+            for y in range(h // 2):
+                top = y * stride
+                bottom = (h - 1 - y) * stride
+                buf[top : top + stride], buf[bottom : bottom + stride] = (
+                    buf[bottom : bottom + stride],
+                    buf[top : top + stride],
+                )
+
+            # horizontal flip (pixelwise)
+            for y in range(h):
+                row_start = y * stride
+                for x in range(w // 2):
+                    left = row_start + x * n
+                    right = row_start + (w - 1 - x) * n
+                    buf[left : left + n], buf[right : right + n] = (
+                        buf[right : right + n],
+                        buf[left : left + n],
+                    )
+
+            return Pixmap(self.colorspace, w, h, bytes(buf), alpha)
+
+        # 90° / 270° ROTATION
+        new_w, new_h = h, w
+        dst = bytearray(new_w * new_h * n)
+        dst_mv = memoryview(dst)
+
+        if mode == self.ROTATE_90:
+            for y in range(h):
+                row = src_mv[y * stride : y * stride + stride]
+                for x in range(w):
+                    dst_x = h - 1 - y
+                    dst_y = x
+                    dst_pos = (dst_y * new_w + dst_x) * n
+                    src_pos = x * n
+                    dst_mv[dst_pos : dst_pos + n] = row[src_pos : src_pos + n]
+
+        else:  # self.ROTATE_270
+            for y in range(h):
+                row = src_mv[y * stride : y * stride + stride]
+                for x in range(w):
+                    dst_x = y
+                    dst_y = w - 1 - x
+                    dst_pos = (dst_y * new_w + dst_x) * n
+                    src_pos = x * n
+                    dst_mv[dst_pos : dst_pos + n] = row[src_pos : src_pos + n]
+
+        return Pixmap(self.colorspace, new_w, new_h, dst, alpha)
 
     def color_count(self, colors=0, clip=None):
         '''
@@ -14080,7 +14972,7 @@ class Pixmap:
         if idx is None:
             raise ValueError(f"Image format {output} not in {tuple(valid_formats.keys())}")
         if self.alpha and idx in (2, 6, 7):
-            raise ValueError("'{output}' cannot have alpha")
+            raise ValueError(f"'{output}' cannot have alpha")
         if self.colorspace and self.colorspace.n > 3 and idx in (1, 2, 4):
             raise ValueError(f"unsupported colorspace for '{output}'")
         if idx == 7:
@@ -15906,7 +16798,7 @@ class Shape:
         self.rect = None  #
         self.draw_cont = ""  # for potential ...
         self.text_cont = ""  # ...
-        self.totalcont = ""  # re-use
+        self.totalcont = ""  # reuse
 
 
 class Story:
@@ -16502,6 +17394,7 @@ class TextPage:
         JM_make_textpage_dict(self.this, page_dict, raw)
 
     def _textpage_dict(self, raw=False):
+        # raw: 0 for span text, 1 for characters, 2 for characters with quads.
         page_dict = {"width": self.rect.width, "height": self.rect.height}
         self._getNewBlockList(page_dict, raw)
         return page_dict
@@ -18443,8 +19336,15 @@ def _remove_dest_range(pdf, numbers):
                 target = mupdf.pdf_array_get( dest, 0)
                 pno = mupdf.pdf_lookup_page_number( pdf, target)
             elif mupdf.pdf_is_string( dest):
-                location, _, _ = mupdf.fz_resolve_link( pdf.super(), mupdf.pdf_to_text_string( dest))
-                pno = location.page
+                try:
+                    location, _, _ = mupdf.fz_resolve_link( pdf.super(), mupdf.pdf_to_text_string( dest))
+                except Exception:
+                    # We're only looking for links that are definitely to
+                    # one of the deleted pages, so we don't care if we can't
+                    # resolve the link.
+                    pass
+                else:
+                    pno = location.page
             if pno < 0: # page number lookup did not work
                 continue
             n1 = pno
@@ -18657,13 +19557,7 @@ def JM_add_annot_id(annot, stem):
     assert isinstance(annot, mupdf.PdfAnnot)
     page = _pdf_annot_page(annot)
     annot_obj = mupdf.pdf_annot_obj( annot)
-    names = JM_get_annot_id_list(page)
-    i = 0
-    while 1:
-        stem_id = f'{JM_annot_id_stem}-{stem}{i}'
-        if stem_id not in names:
-            break
-        i += 1
+    stem_id = f'{JM_annot_id_stem}-{stem}-{_make_unique_id()}'
     response = JM_StrAsChar(stem_id)
     name = mupdf.pdf_new_string( response, len(response))
     mupdf.pdf_dict_puts(annot_obj, "NM", name)
@@ -19180,6 +20074,7 @@ def JM_convert_to_pdf(doc, fp, tp, rotate) -> bytes:
         e = fp      # ... range
     rot = JM_norm_rotation(rotate)
     i = fp
+    page_map = {}  # source page number -> output page number
     internal_links = []  # collect PDF-wide internal links here
     while 1:  # interpret & write document pages as PDF pages
         if not _INRANGE(i, s, e):
@@ -19192,10 +20087,12 @@ def JM_convert_to_pdf(doc, fp, tp, rotate) -> bytes:
         dev = None
         page_obj = mupdf.pdf_add_page(pdfout, mediabox, rot, resources, contents)
         mupdf.pdf_insert_page(pdfout, -1, page_obj)
+        out_pno = mupdf.pdf_count_pages(pdfout) - 1
+        page_map[i] = out_pno
 
         # also copy links to the output PDF page
         # get the PDF page we've just created
-        pdf_page = mupdf.pdf_load_page(pdfout, i)
+        pdf_page = mupdf.pdf_load_page(pdfout, out_pno)
 
         # loop through source page links
         link = mupdf.fz_load_links(page)  # load first link
@@ -19209,7 +20106,7 @@ def JM_convert_to_pdf(doc, fp, tp, rotate) -> bytes:
             else:  # internal links done when PDF is complete
                 # find target of internal link
                 ret, xp, yp = mupdf.fz_resolve_link(doc, uri)
-                ilink={"page": i, "ret": ret, "from": rect, "h": rect.y1-rect.y0, "w": rect.x1-rect.x0, "xp": xp, "yp": yp}
+                ilink={"page": out_pno, "ret": ret, "from": rect, "h": rect.y1-rect.y0, "w": rect.x1-rect.x0, "xp": xp, "yp": yp}
                 internal_links.append(ilink)
             link = link.next()
         
@@ -19218,12 +20115,19 @@ def JM_convert_to_pdf(doc, fp, tp, rotate) -> bytes:
     # PDF created - now write it to Python bytearray
     # insert any internal links collected before:
     for ilink in internal_links:
-        pdf_page = mupdf.pdf_load_page(pdfout, ilink["page"])
         ret = ilink["ret"]
+        source_pno = mupdf.fz_page_number_from_location(doc, ret)
+        if source_pno >= 0 and source_pno not in page_map:
+            continue  # target page was not converted
+        pdf_page = mupdf.pdf_load_page(pdfout, ilink["page"])
         dest = mupdf.fz_link_dest()
         dest.type = 7  # XYZ destination format
-        dest.loc.chapter = ret.chapter
-        dest.loc.page = ret.page
+        if source_pno >= 0:  # point to the target's output page
+            dest.loc.chapter = 0
+            dest.loc.page = page_map[source_pno]
+        else:
+            dest.loc.chapter = ret.chapter
+            dest.loc.page = ret.page
         dest.h = ilink["h"]
         dest.w = ilink["w"]
         dest.x = ilink["xp"]
@@ -19882,7 +20786,10 @@ def JM_get_font(
     
     # Check for NOTO font
     #have_noto:;
-    data, size, index = mupdf.fz_lookup_noto_font( script, lang)
+    if mupdf_version_tuple >= (1, 29):
+        data, size, index, attr, noto_index = mupdf.fz_lookup_noto_font(script, lang)
+    else:
+        data, size, index = mupdf.fz_lookup_noto_font(script, lang)
     font = None
     if data:
         font = mupdf.fz_new_font_from_memory( None, data, size, index, 0)
@@ -20246,11 +21153,7 @@ def JM_get_page_labels(liste, nums):
         key = mupdf.pdf_resolve_indirect( mupdf.pdf_array_get(nums, i))
         pno = mupdf.pdf_to_int(key)
         val = mupdf.pdf_resolve_indirect( mupdf.pdf_array_get(nums, i + 1))
-        res = JM_object_to_buffer(val, 1, 0)
-        c = mupdf.fz_buffer_extract(res)
-        assert isinstance(c, bytes)
-        c = c.decode('utf-8')
-        liste.append( (pno, c))
+        liste.append((pno, val))
 
 
 def JM_get_script(key):
@@ -20745,6 +21648,8 @@ def JM_make_spanlist(line_dict, line, raw, buff, tp_rect):
             char_dict = dict()
             char_dict[dictkey_origin] = JM_py_from_point( ch.m_internal.origin)
             char_dict[dictkey_bbox] = JM_py_from_rect(r)
+            if raw == 2:
+                char_dict["quad"] = JM_py_from_quad(JM_char_quad(line, ch))
             char_dict[dictkey_c] = chr(ch.m_internal.c)
             char_dict['synthetic'] = bool(ch.m_internal.flags & mupdf.FZ_STEXT_SYNTHETIC)
 
@@ -20798,10 +21703,14 @@ def _make_image_dict(img, img_dict):
                     mupdf.FzColorParams(mupdf.fz_default_color_params),
               )
         ext = "png"
-    elif ext == "jpeg" and img.n() == 4:
-        # JPEG with CMYK: invert colors
+    elif ext == "jpeg" and img.n() == 4 and not img.mask().fz_image_size():
+        # JPEG with CMYK, no mask: invert colors
         res = mupdf.fz_new_buffer_from_image_as_jpeg(
-                    img, mupdf.FzColorParams(mupdf.fz_default_color_params), 95, 1)
+                    img,
+                    mupdf.FzColorParams(mupdf.fz_default_color_params),
+                    95,
+                    mupdf.FZ_CMYK_JPEG_INVERTED if mupdf_version_tuple >= (1, 29) else 1,
+                    )
     else:
         # copy the compressed buffer
         res = mupdf.FzBuffer(mupdf.ll_fz_keep_buffer(ll_cbuf.buffer))
@@ -20897,7 +21806,7 @@ def JM_matrix_from_py(m):
     for i in range(6):
         a[i] = JM_FLOAT_ITEM(m, i)
         if a[i] is None:
-            return mupdf.FzRect()
+            return mupdf.FzMatrix()
     return mupdf.FzMatrix(a[0], a[1], a[2], a[3], a[4], a[5])
 
 
@@ -21080,13 +21989,18 @@ def JM_new_buffer_from_stext_page(page):
     for block in page:
         if block.m_internal.type == mupdf.FZ_STEXT_BLOCK_TEXT:
             for line in block:
+                break_line = True
                 for ch in line:
                     if (not JM_rects_overlap(rect, JM_char_bbox(line, ch))
                             and not mupdf.fz_is_infinite_rect(rect)
                             ):
                         continue
-                    mupdf.fz_append_rune(buf, ch.m_internal.c)
-                mupdf.fz_append_byte(buf, ord('\n'))
+                    if not ch.m_internal.next and (line.m_internal.flags & mupdf.FZ_STEXT_LINE_FLAGS_JOINED):
+                        break_line = 0
+                    else:
+                        mupdf.fz_append_rune(buf, ch.m_internal.c)
+                if break_line:
+                    mupdf.fz_append_byte(buf, ord('\n'))
             mupdf.fz_append_byte(buf, ord('\n'))
     return buf
 
@@ -21567,9 +22481,8 @@ def JM_search_stext_page(page, needle):
                     break
                 haystack += 1
                 #next_char:;
-            assert haystack_string[haystack] == '\n', \
-                    f'{haystack=} {haystack_string[haystack]=}'
-            haystack += 1
+            if haystack_string[haystack] == '\n':
+                haystack += 1
         assert haystack_string[haystack] == '\n', \
                 f'{haystack=} {haystack_string[haystack]=}'
         haystack += 1
@@ -21795,22 +22708,81 @@ def JM_set_resource_property(ref, name, xref):
 
 
 def JM_set_widget_properties(annot, Widget):
-    '''
+    """
     Update the PDF form field with the properties from a Python Widget object.
     Called by "Page.add_widget" and "Annot.update_widget".
-    '''
-    if isinstance( annot, Annot):
+    """
+
+    def set_rb_off(annot_obj, onstate, parent):
+        """Set a radio button to off.
+
+        If the button was currently selected, set it Off in the /Parent.
+        """
+        mupdf.pdf_dict_put(annot_obj, PDF_NAME("AS"), PDF_NAME("Off"))
+        parent_v = parent.pdf_dict_get(PDF_NAME("V")).pdf_to_name()
+        if parent_v == onstate.pdf_to_name():
+            parent.pdf_dict_put(PDF_NAME("V"), PDF_NAME("Off"))
+
+    def set_rb_on(annot_obj, onstate, parent, parent_kids):
+        """Set a radio button to on.
+
+        Set button to on in /Parent and all its other kids to Off.
+        """
+        # set all other kids to off first
+        for i in range(parent_kids.pdf_array_len()):
+            kid = parent_kids.pdf_array_get(i)
+            this_onstate = mupdf.pdf_button_field_on_state(kid)
+            if this_onstate.pdf_to_name() == onstate.pdf_to_name():
+                kid.pdf_dict_put(PDF_NAME("AS"), onstate)
+            else:
+                kid.pdf_dict_put(PDF_NAME("AS"), PDF_NAME("Off"))
+
+        # set this button to on
+        if not parent.pdf_is_null():
+            parent.pdf_dict_put(PDF_NAME("V"), onstate)
+
+    if isinstance(annot, Annot):
         annot = annot.this
-    assert isinstance( annot, mupdf.PdfAnnot), f'{type(annot)=} {type=}'
+    if not isinstance(annot, mupdf.PdfAnnot):
+        raise TypeError(f"{type(annot)=} {type=}")
+
     page = _pdf_annot_page(annot)
-    assert page.m_internal, 'Annot is not bound to a page'
-    annot_obj = mupdf.pdf_annot_obj(annot)
+    if not page.m_internal:
+        raise ValueError("Annot is not bound to a page")
+
     pdf = page.doc()
+    annot_obj = mupdf.pdf_annot_obj(annot)
+    annot_xref = annot_obj.pdf_to_num()  # xref of this widget
+
+    # Widget properties must be handled differently for the widget versus
+    # its owning field.
+    # If this widget belongs to an existing field (/Parent), some properties
+    # must not be updated, but continue to be inherited.
+    # We therefore access the widget's parent and its /Kids array.
+    parent = annot_obj.pdf_dict_get(PDF_NAME("Parent"))
+    parent_kids = parent.pdf_dict_get(PDF_NAME("Kids"))
+    parent_kid_count = parent_kids.pdf_array_len()  # number of kids
+
+    if parent_kid_count > 0 and not any(
+        parent_kids.pdf_array_get(i).pdf_to_num() == annot_xref
+        for i in range(parent_kid_count)
+    ):
+        raise ValueError("Widget is not listed in its /Parent/Kids array.")
+
+    # If a widget is at the same time a field, it is called "field-widget".
+    # Some properties can only be set for field-widgets
+    field_widget = parent.pdf_is_null()
+
     def GETATTR(name):
         return getattr(Widget, name, None)
 
     value = GETATTR("field_type")
     field_type = value
+
+    if field_type in (mupdf.PDF_WIDGET_TYPE_RADIOBUTTON, mupdf.PDF_WIDGET_TYPE_CHECKBOX):
+        onstate = mupdf.pdf_button_field_on_state(annot_obj)
+        if not onstate.pdf_is_name():
+            raise ValueError("Button field on-state is not a name")
 
     # rectangle --------------------------------------------------------------
     value = GETATTR("rect")
@@ -21837,7 +22809,7 @@ def JM_set_widget_properties(annot, Widget):
         dashes = mupdf.pdf_new_array(pdf, n)
         for i in range(n):
             mupdf.pdf_array_push_int(dashes, value[i])
-        mupdf.pdf_dict_putl(annot_obj, dashes, PDF_NAME('BS'), PDF_NAME('D'))
+        mupdf.pdf_dict_putl(annot_obj, dashes, PDF_NAME("BS"), PDF_NAME("D"))
 
     # border color -----------------------------------------------------------
     value = GETATTR("border_color")
@@ -21848,74 +22820,77 @@ def JM_set_widget_properties(annot, Widget):
         for i in range(n):
             col = value[i]
             mupdf.pdf_array_push_real(border_col, col)
-        mupdf.pdf_dict_putl(annot_obj, border_col, PDF_NAME('MK'), PDF_NAME('BC'))
+        mupdf.pdf_dict_putl(annot_obj, border_col, PDF_NAME("MK"), PDF_NAME("BC"))
 
     # entry ignored - may be used later
-    #
-    #int text_format = (int) PyInt_AsLong(GETATTR("text_format"));
-    #
+    # int text_format = (int) PyInt_AsLong(GETATTR("text_format"));
 
     # field label -----------------------------------------------------------
     value = GETATTR("field_label")
-    if value is not None:
+    if field_widget and value is not None:
         label = JM_StrAsChar(value)
-        mupdf.pdf_dict_put_text_string(annot_obj, PDF_NAME('TU'), label)
+        mupdf.pdf_dict_put_text_string(annot_obj, PDF_NAME("TU"), label)
 
-    # field name -------------------------------------------------------------
+    # field name, restricted to field-widgets
     value = GETATTR("field_name")
-    if value is not None:
+    if field_widget and value is not None:
         name = JM_StrAsChar(value)
         old_name = mupdf.pdf_load_field_name(annot_obj)
         if name != old_name:
-            mupdf.pdf_dict_put_text_string(annot_obj, PDF_NAME('T'), name)
+            mupdf.pdf_dict_put_text_string(annot_obj, PDF_NAME("T"), name)
 
-    # max text len -----------------------------------------------------------
-    if field_type == mupdf.PDF_WIDGET_TYPE_TEXT:
+    # max text len, restricted to field-widgets
+    if field_widget and field_type == mupdf.PDF_WIDGET_TYPE_TEXT:
         value = GETATTR("text_maxlen")
         text_maxlen = value
         if text_maxlen:
-            mupdf.pdf_dict_put_int(annot_obj, PDF_NAME('MaxLen'), text_maxlen)
+            mupdf.pdf_dict_put_int(annot_obj, PDF_NAME("MaxLen"), text_maxlen)
     value = GETATTR("field_display")
     d = value
     mupdf.pdf_field_set_display(annot_obj, d)
 
-    # choice values ----------------------------------------------------------
-    if field_type in (mupdf.PDF_WIDGET_TYPE_LISTBOX, mupdf.PDF_WIDGET_TYPE_COMBOBOX):
+    # choice values, restricted to field-widgets
+    if field_widget and field_type in (
+        mupdf.PDF_WIDGET_TYPE_LISTBOX,
+        mupdf.PDF_WIDGET_TYPE_COMBOBOX,
+    ):
         value = GETATTR("choice_values")
         JM_set_choice_options(annot, value)
 
     # border style -----------------------------------------------------------
     value = GETATTR("border_style")
     val = JM_get_border_style(value)
-    mupdf.pdf_dict_putl(annot_obj, val, PDF_NAME('BS'), PDF_NAME('S'))
+    mupdf.pdf_dict_putl(annot_obj, val, PDF_NAME("BS"), PDF_NAME("S"))
 
     # border width -----------------------------------------------------------
     value = GETATTR("border_width")
     border_width = value
     mupdf.pdf_dict_putl(
-            annot_obj,
-            mupdf.pdf_new_real(border_width),
-            PDF_NAME('BS'),
-            PDF_NAME('W'),
-            )
+        annot_obj,
+        mupdf.pdf_new_real(border_width),
+        PDF_NAME("BS"),
+        PDF_NAME("W"),
+    )
 
-    # /DA string -------------------------------------------------------------
-    value = GETATTR("_text_da")
-    da = JM_StrAsChar(value)
-    mupdf.pdf_dict_put_text_string(annot_obj, PDF_NAME('DA'), da)
-    mupdf.pdf_dict_del(annot_obj, PDF_NAME('DS'))  # not supported by MuPDF
-    mupdf.pdf_dict_del(annot_obj, PDF_NAME('RC'))  # not supported by MuPDF
+    # /DA string, restricted to field-widgets
+    if field_widget:
+        value = GETATTR("_text_da")
+        da = JM_StrAsChar(value)
+        mupdf.pdf_dict_put_text_string(annot_obj, PDF_NAME("DA"), da)
 
-    # field flags ------------------------------------------------------------
+    mupdf.pdf_dict_del(annot_obj, PDF_NAME("DS"))  # not supported by MuPDF
+    mupdf.pdf_dict_del(annot_obj, PDF_NAME("RC"))  # not supported by MuPDF
+
+    # field flags, restricted to field-widgets
     field_flags = GETATTR("field_flags")
-    if field_flags is not None:
+    if field_widget and field_flags is not None:
         if field_type == mupdf.PDF_WIDGET_TYPE_COMBOBOX:
             field_flags |= mupdf.PDF_CH_FIELD_IS_COMBO
         elif field_type == mupdf.PDF_WIDGET_TYPE_RADIOBUTTON:
             field_flags |= mupdf.PDF_BTN_FIELD_IS_RADIO
         elif field_type == mupdf.PDF_WIDGET_TYPE_BUTTON:
             field_flags |= mupdf.PDF_BTN_FIELD_IS_PUSHBUTTON
-        mupdf.pdf_dict_put_int( annot_obj, PDF_NAME('Ff'), field_flags)
+        mupdf.pdf_dict_put_int(annot_obj, PDF_NAME("Ff"), field_flags)
 
     # button caption ---------------------------------------------------------
     value = GETATTR("button_caption")
@@ -21923,65 +22898,62 @@ def JM_set_widget_properties(annot, Widget):
     if ca:
         mupdf.pdf_field_set_button_caption(annot_obj, ca)
 
-    # script (/A) -------------------------------------------------------
+    # script (/A) (is widget-only)
     value = GETATTR("script")
-    JM_put_script(annot_obj, PDF_NAME('A'), mupdf.PdfObj(), value)
+    JM_put_script(annot_obj, PDF_NAME("A"), mupdf.PdfObj(), value)
 
-    # script (/AA/K) -------------------------------------------------------
-    value = GETATTR("script_stroke")
-    JM_put_script(annot_obj, PDF_NAME('AA'), PDF_NAME('K'), value)
+    if field_widget:  # /AA actions are restricted to field-widgets
+        # script (/AA/K)
+        value = GETATTR("script_stroke")
+        JM_put_script(annot_obj, PDF_NAME("AA"), PDF_NAME("K"), value)
 
-    # script (/AA/F) -------------------------------------------------------
-    value = GETATTR("script_format")
-    JM_put_script(annot_obj, PDF_NAME('AA'), PDF_NAME('F'), value)
+        # script (/AA/F)
+        value = GETATTR("script_format")
+        JM_put_script(annot_obj, PDF_NAME("AA"), PDF_NAME("F"), value)
 
-    # script (/AA/V) -------------------------------------------------------
-    value = GETATTR("script_change")
-    JM_put_script(annot_obj, PDF_NAME('AA'), PDF_NAME('V'), value)
+        # script (/AA/V)
+        value = GETATTR("script_change")
+        JM_put_script(annot_obj, PDF_NAME("AA"), PDF_NAME("V"), value)
 
-    # script (/AA/C) -------------------------------------------------------
-    value = GETATTR("script_calc")
-    JM_put_script(annot_obj, PDF_NAME('AA'), PDF_NAME('C'), value)
+        # script (/AA/C)
+        value = GETATTR("script_calc")
+        JM_put_script(annot_obj, PDF_NAME("AA"), PDF_NAME("C"), value)
 
-    # script (/AA/Bl) -------------------------------------------------------
-    value = GETATTR("script_blur")
-    JM_put_script(annot_obj, PDF_NAME('AA'), mupdf.pdf_new_name('Bl'), value)
+        # script (/AA/Bl)
+        value = GETATTR("script_blur")
+        JM_put_script(annot_obj, PDF_NAME("AA"), mupdf.pdf_new_name("Bl"), value)
 
-    # script (/AA/Fo) codespell:ignore --------------------------------------
-    value = GETATTR("script_focus")
-    JM_put_script(annot_obj, PDF_NAME('AA'), mupdf.pdf_new_name('Fo'), value)
+        # script (/AA/Fo)   # codespell:ignore
+        value = GETATTR("script_focus")
+        JM_put_script(annot_obj, PDF_NAME("AA"), mupdf.pdf_new_name("Fo"), value)   # codespell:ignore
 
     # field value ------------------------------------------------------------
     value = GETATTR("field_value")  # field value
     text = JM_StrAsChar(value)  # convert to text (may fail!)
+
     if field_type == mupdf.PDF_WIDGET_TYPE_RADIOBUTTON:
         if not value:
-            mupdf.pdf_set_field_value(pdf, annot_obj, "Off", 1)
-            mupdf.pdf_dict_put_name(annot_obj, PDF_NAME('AS'), "Off")
+            set_rb_off(annot_obj, onstate, parent)
         else:
-            # TODO check if another button in the group is ON and if so set it Off
-            onstate = mupdf.pdf_button_field_on_state(annot_obj)
-            if onstate.m_internal:
-                on = mupdf.pdf_to_name(onstate)
-                mupdf.pdf_set_field_value(pdf, annot_obj, on, 1)
-                mupdf.pdf_dict_put_name(annot_obj, PDF_NAME('AS'), on)
-            elif text:
-                mupdf.pdf_dict_put_name(annot_obj, PDF_NAME('AS'), text)
+            set_rb_on(annot_obj, onstate, parent, parent_kids)
+
     elif field_type == mupdf.PDF_WIDGET_TYPE_CHECKBOX:
-        onstate = mupdf.pdf_button_field_on_state(annot_obj)
         on = onstate.pdf_to_name()
-        if value in (True, on) or text == 'Yes':
+        if value in (True, on) or text == "Yes":
             mupdf.pdf_set_field_value(pdf, annot_obj, on, 1)
-            mupdf.pdf_dict_put_name(annot_obj, PDF_NAME('AS'), on)
-            mupdf.pdf_dict_put_name(annot_obj, PDF_NAME('V'), on)
+            mupdf.pdf_dict_put_name(annot_obj, PDF_NAME("AS"), on)
+            mupdf.pdf_dict_put_name(annot_obj, PDF_NAME("V"), on)
         else:
-            mupdf.pdf_dict_put_name( annot_obj, PDF_NAME('AS'), 'Off')
-            mupdf.pdf_dict_put_name( annot_obj, PDF_NAME('V'), 'Off')
+            mupdf.pdf_dict_put_name(annot_obj, PDF_NAME("AS"), "Off")
+            mupdf.pdf_dict_put_name(annot_obj, PDF_NAME("V"), "Off")
     else:
         if text:
             mupdf.pdf_set_field_value(pdf, annot_obj, text, 1)
-            if field_type in (mupdf.PDF_WIDGET_TYPE_COMBOBOX, mupdf.PDF_WIDGET_TYPE_LISTBOX):
-                mupdf.pdf_dict_del(annot_obj, PDF_NAME('I'))
+            if field_type in (
+                mupdf.PDF_WIDGET_TYPE_COMBOBOX,
+                mupdf.PDF_WIDGET_TYPE_LISTBOX,
+            ):
+                mupdf.pdf_dict_del(annot_obj, PDF_NAME("I"))
     mupdf.pdf_dirty_annot(annot)
     mupdf.pdf_set_annot_hot(annot, 1)
     mupdf.pdf_set_annot_active(annot, 1)
@@ -22327,54 +23299,57 @@ def args_match(args, *types):
     return True
 
 
+def calc_matrix(sr, tr, keep=True, rotate=0):
+    """Calculate transformation matrix from source to target rect.
+
+    Notes:
+        The product of four matrices in this sequence: (1) translate correct
+        source corner to origin, (2) rotate, (3) scale, (4) translate to
+        target's top-left corner.
+    Args:
+        sr: source rect in PDF (!) coordinate system
+        tr: target rect in PDF coordinate system
+        keep: whether to keep source ratio of width to height
+        rotate: rotation angle in degrees
+    Returns:
+        Transformation matrix.
+    """
+    # calc center point of source rect
+    smp = (sr.tl + sr.br) / 2.0
+    # calc center point of target rect
+    tmp = (tr.tl + tr.br) / 2.0
+
+    # m moves to (0, 0), then rotates
+    m = Matrix(1, 0, 0, 1, -smp.x, -smp.y) * Matrix(rotate)
+    
+    sr1 = sr * m  # resulting source rect to calculate scale factors
+
+    fw = tr.width / sr1.width  # scale the width
+    fh = tr.height / sr1.height  # scale the height
+    if keep:
+        fw = fh = min(fw, fh)  # take min if keeping aspect ratio
+
+    m *= Matrix(fw, fh)  # concat scale matrix
+    m *= Matrix(1, 0, 0, 1, tmp.x, tmp.y)  # concat move to target center
+    return JM_TUPLE(m)
+
+
 def calc_image_matrix(width, height, tr, rotate, keep):
     '''
-    # compute image insertion matrix
+    Like calc_matrix() but returned matrix scales a 1x1 input image.
     '''
-    trect = JM_rect_from_py(tr)
-    rot = mupdf.fz_rotate(rotate)
-    trw = trect.x1 - trect.x0
-    trh = trect.y1 - trect.y0
-    w = trw
-    h = trh
-    if keep:
-        large = max(width, height)
-        fw = width / large
-        fh = height / large
-    else:
-        fw = fh = 1
-    small = min(fw, fh)
-    if rotate != 0 and rotate != 180:
-        f = fw
-        fw = fh
-        fh = f
-    if fw < 1:
-        if trw / fw > trh / fh:
-            w = trh * small
-            h = trh
-        else:
-            w = trw
-            h = trw / small
-    elif fw != fh:
-        if trw / fw > trh / fh:
-            w = trh / small
-            h = trh
-        else:
-            w = trw
-            h = trw * small
-    else:
-        w = trw
-        h = trh
-    tmp = mupdf.fz_make_point(
-            (trect.x0 + trect.x1) / 2,
-            (trect.y0 + trect.y1) / 2,
+    ret = calc_matrix(
+            Rect(0, 0, width, height),
+            tr,
+            keep,
+            rotate,
             )
-    mat = mupdf.fz_make_matrix(1, 0, 0, 1, -0.5, -0.5)
-    mat = mupdf.fz_concat(mat, rot)
-    mat = mupdf.fz_concat(mat, mupdf.fz_scale(w, h))
-    mat = mupdf.fz_concat(mat, mupdf.fz_translate(tmp.x, tmp.y))
-    return mat
-
+    # Pre-concat scaling from 1x1 to widthxheight, to match what PDF image
+    # operations expect.
+    prescale = Matrix(width, height)
+    ret = prescale * ret
+    return ret
+    
 
 def detect_super_script(line, ch):
     if line.m_internal.wmode == 0 and line.m_internal.dir.x == 1 and line.m_internal.dir.y == 0:
@@ -22893,7 +23868,10 @@ def jm_checkrect(dev):
             ):
         return 0 # not a rectangle
     
-    # we have a rect, replace last 3 "l" items by one "re" item.
+    # we have a rect
+    dev.lastpoint = ll  # last point is the start of the first line
+
+    # replace last 3 "l" items by one "re" item.
     if ul.y < lr.y:
         r = mupdf.fz_make_rect(ul.x, ul.y, lr.x, lr.y)
         orientation = 1
@@ -23610,9 +24588,9 @@ class JM_new_lineart_device_Device(mupdf.FzDevice2):
         self.use_virtual_clip_stroke_text()
         self.use_virtual_clip_text()
         
-        self.use_virtual_fill_text
-        self.use_virtual_stroke_text
-        self.use_virtual_ignore_text
+        self.use_virtual_fill_text()
+        self.use_virtual_stroke_text()
+        self.use_virtual_ignore_text()
         
         self.use_virtual_fill_shade()
         self.use_virtual_fill_image()
@@ -24058,34 +25036,6 @@ def make_table(rect: rect_like =(0, 0, 1, 1), cols: int =1, rows: int =1) -> lis
         rects.append(nrow)  # append new row to result
 
     return rects
-
-
-def util_ensure_widget_calc(annot):
-    '''
-    Ensure that widgets with /AA/C JavaScript are in array AcroForm/CO
-    '''
-    annot_obj = mupdf.pdf_annot_obj(annot.this)
-    pdf = mupdf.pdf_get_bound_document(annot_obj)
-    PDFNAME_CO = mupdf.pdf_new_name("CO")    # = PDF_NAME(CO)
-    acro = mupdf.pdf_dict_getl(  # get AcroForm dict
-            mupdf.pdf_trailer(pdf),
-            PDF_NAME('Root'),
-            PDF_NAME('AcroForm'),
-            )
-
-    CO = mupdf.pdf_dict_get(acro, PDFNAME_CO)  # = AcroForm/CO
-    if not mupdf.pdf_is_array(CO):
-        CO = mupdf.pdf_dict_put_array(acro, PDFNAME_CO, 2)
-    n = mupdf.pdf_array_len(CO)
-    found = 0
-    xref = mupdf.pdf_to_num(annot_obj)
-    for i in range(n):
-        nxref = mupdf.pdf_to_num(mupdf.pdf_array_get(CO, i))
-        if xref == nxref:
-            found = 1
-            break
-    if not found:
-        mupdf.pdf_array_push(CO, mupdf.pdf_new_indirect(pdf, xref, 0))
 
 
 def util_make_rect( *args, p0=None, p1=None, x0=None, y0=None, x1=None, y1=None):
@@ -24592,7 +25542,7 @@ def pdfobj_string(o, prefix=''):
         ret += f'jpx_image:\n'
     elif mupdf.pdf_is_name(o):
         ret += f'name: {mupdf.pdf_to_name(o)}\n'
-    elif o.pdf_is_null:
+    elif o.pdf_is_null():
         ret += f'null\n'
     #elif o.pdf_is_number:
     #    ret += f'number\n'
@@ -24839,7 +25789,7 @@ def apply_pages(
             pages = range(len(document))
         for pno in pages:
             page = document[pno]
-            r = pagefn(page, *pagefn_args, **initfn_kwargs)
+            r = pagefn(page, *pagefn_args, **pagefn_kwargs)
             ret.append(r)
     
     else:
@@ -25539,6 +26489,36 @@ class TOOLS:
     fitz_config = JM_fitz_config()
 
 
+def _make_unique_id_base():
+    '''
+    Returns a short string representation of current time in seconds with three
+    decimal places, and a random int.
+    
+    For example `FNogB3y-Tcj`.
+    '''
+    chars = string.ascii_letters + string.digits
+    def to_str(n):
+        ret = ''
+        while n:
+            n, r = divmod(n, len(chars))
+            ret = chars[r] + ret
+        return ret
+    t = int(time.time() * 1000)
+    ret_t = to_str(t)
+    ret_r = to_str(random.randrange(len(chars)**3))
+    ret = f'{ret_t}-{ret_r}'
+    return ret
+
+g_unique_id_base = _make_unique_id_base()
+
+def _make_unique_id():
+    '''
+    Generates a short unique string id.
+    '''
+    i = TOOLS.gen_id()
+    return f'{g_unique_id_base}-{i}'
+
+
 # Callbacks not yet supported with cppyy.
 if not mupdf_cppyy:
     mupdf.fz_set_warning_callback(JM_mupdf_warning)
@@ -25697,7 +26677,6 @@ recover_quad                = utils.recover_quad
 recover_span_quad           = utils.recover_span_quad
 
 from . import table
-
 
 class FitzDeprecation(DeprecationWarning):
     pass
@@ -25989,3 +26968,44 @@ __doc__ = (
         f'PyMuPDF {VersionBind}: Python bindings for the MuPDF {VersionFitz} library.\n'
         f'Python {sys.version_info[0]}.{sys.version_info[1]} running on {sys.platform} ({64 if sys.maxsize > 2**32 else 32}-bit).\n'
         )
+
+_optional_modules = {'layout': 'pymupdf.layout', 'pymupdf4llm': 'pymupdf4llm'}
+_optional_cache = dict()
+
+def _optional_import(name):
+    """Import an optional module on first use; return None if not installed."""
+    if name not in _optional_cache:
+        fullname = _optional_modules[name]
+        old_skip = _globals.skip_quad_corrections
+        module = None
+        try:
+            module = importlib.import_module(fullname)
+        except ModuleNotFoundError as e:
+            if e.name != fullname:
+                raise   # missing dependency inside the module: don't hide it
+        finally:
+            _globals.skip_quad_corrections = old_skip
+        _optional_cache[name] = module
+    return _optional_cache[name]
+
+def __getattr__(name):
+    # Keep `pymupdf.pymupdf4llm` / `from pymupdf import pymupdf4llm` working.
+    if name in _optional_modules:
+        return _optional_import(name)
+    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
+
+def _pymupdf4llm_function(name):
+    def function(*args, **kwargs):
+        pymupdf4llm = _optional_import('pymupdf4llm')
+        if pymupdf4llm is None:
+            raise NotImplementedError('pymupdf4llm functions are not available.')
+        return getattr(pymupdf4llm, name)(*args, **kwargs)
+    function.__name__ = name
+    return function
+
+Document.to_markdown = _pymupdf4llm_function('to_markdown')
+Document.to_text = _pymupdf4llm_function('to_text')
+Document.to_json = _pymupdf4llm_function('to_json')
+Document.to_chunks = _pymupdf4llm_function('to_chunks')
+convert_batch = _pymupdf4llm_function('convert_batch')
+use_layout = _pymupdf4llm_function('use_layout')

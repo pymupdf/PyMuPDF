@@ -5,14 +5,15 @@
 Resources
 =============
 
-**PyMuPDF Pro**
+**PyMuPDF Office**
 --------------------
 
 
-For **Office** file support `try PyMuPDF Pro <pymupdf-pro>`.
+For **Office** file support :doc:`try PyMuPDF Office <pymupdf-office/index>`.
 
 
 |
+
 ----
 
 
@@ -22,6 +23,7 @@ Find out about **PyMuPDF Utilities**
 The :title:`GitHub` repository `PyMuPDF-Utilities <https://github.com/pymupdf/PyMuPDF-Utilities>`_ contains a full range of examples, demonstrations and use cases.
 
 |
+
 ----
 
 

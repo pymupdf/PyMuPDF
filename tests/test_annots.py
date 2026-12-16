@@ -6,6 +6,7 @@ Test PDF annotation insertions.
 import copy
 import os
 import platform
+import time
 
 import pymupdf
 import gentle_compare
@@ -492,7 +493,6 @@ def test_4047():
 def test_4079():
     path = os.path.normpath(f'{__file__}/../../tests/resources/test_4079.pdf')
     path_after = os.path.normpath(f'{__file__}/../../tests/resources/test_4079_after.pdf')
-        
     path_out = os.path.normpath(f'{__file__}/../../tests/test_4079_out')
     with pymupdf.open(path_after) as document_after:
         page = document_after[0]
@@ -683,6 +683,8 @@ def test_4755():
     path = os.path.normpath(f'{__file__}/../../tests/resources/test_4755.pdf')
     path_out = os.path.normpath(f'{__file__}/../../tests/test_4755_out.pdf')
     
+    errors = list()
+    bounds = list()
     with pymupdf.open(path) as document:
         for page_i, page in enumerate(document):
             print(f'{page_i=}')
@@ -695,9 +697,30 @@ def test_4755():
                     ]
             for annot_i, annot in enumerate(page.annots()):
                 print(f'{annot_i=}')
-                #if annot_i != 2:
-                #    continue
-                before_rect = copy.deepcopy(annot.rect)
+                bounds.append(annot.bounds)
+                e = None
+                
+                try:
+                    before_rect = copy.deepcopy(annot.rect)
+                except Exception as ee:
+                    e = ee
+                print(f'{annot_i=} {e=}')
+                if annot_i == 0:
+                    assert e and 'StrikeOut annotations have no Rect property' in str(e), (
+                            f'Did not receive expected exception with {annot_i=}.'
+                            )
+                    
+                    # Check that setting pymupdf._globals.annot_rect_fallback to true allows
+                    # annot.rect to succeed.
+                    #
+                    assert not pymupdf._globals.annot_rect_fallback
+                    pymupdf._globals.annot_rect_fallback = True
+                    before_rect = copy.deepcopy(annot.rect)
+                    pymupdf._globals.annot_rect_fallback = False
+                    
+                    continue
+                else:
+                    assert not e, f'Received unexpected exception with {annot_i=}: {e}'
 
                 def draw_rectangle(rect, c, w):
                     drect = page.add_freetext_annot(rect, str(annot_i), text_color=c)
@@ -708,22 +731,45 @@ def test_4755():
                 print(f'{colour=}')
                 draw_rectangle(annot.rect, colour, .3)
 
-                print(f'before: {annot.rect}=')
+                print(f'before: {annot.rect=}')
                 annot.set_rect(annot.rect)
-                print(f' after: {annot.rect}=')
+                print(f' after: {annot.rect=}')
 
                 print(f'difference: {annot.rect-before_rect=}')
+                errors.append(annot.rect != before_rect)
 
                 draw_rectangle(annot.rect, (0, 1, 0), .3)
                 print()
         document.save(path_out)
         print(f'    {path=}.')
         print(f'{path_out=}.')
+    
+    print(f'Bounds:')
+    for i, r in enumerate(bounds):
+        print(f'    {i}: {r}')
+    
+    bounds_expected = [
+            pymupdf.Rect(177.4219970703125, 119.0980224609375, 187.93299865722656, 127.93499755859375),
+            pymupdf.Rect(185.28199768066406, 123.5159912109375, 190.58399963378906, 132.35302734375),
+            pymupdf.Rect(49.0, 50.5, 69.0, 64.5),
+            ]
+    print(f'Bounds rms:')
+    assert len(bounds) == len(bounds_expected)
+    for i, (bounds_rect_expected, bounds_rect) in enumerate(zip(bounds_expected, bounds, strict=True)):
+        rms = gentle_compare.rms(bounds_rect_expected, bounds_rect)
+        print(f'    {i}: {rms=}')
+        assert rms < 0.1
+    assert bounds == bounds_expected
+    
+    print(f'{errors=}')
+    # Expect the current broken behaviour.
+    assert errors == [False, False]
 
 
 def test_4944():
     path = os.path.normpath(f'{__file__}/../../tests/resources/test_4944.pdf')
-    path_out = os.path.normpath(f'{__file__}/../../tests/test_4944_out.pdf')
+    path_out1 = os.path.normpath(f'{__file__}/../../tests/test_4944_out1.pdf')
+    path_out2 = os.path.normpath(f'{__file__}/../../tests/test_4944_out2.pdf')
     print()
     with pymupdf.open(path) as document:
         page = document[0]
@@ -732,16 +778,29 @@ def test_4944():
         print(f'{page.rotation=}')
         print(f'{page.rotation_matrix=}')
         print(f'{page.transformation_matrix=}')
-        text_json = page.get_text('rawjson')
-        #print(text_json)
+        
+        text1 = page.get_text()
+        text1_json = page.get_text('rawjson')
+        print(f'{text1=}')
+        #print(text1_json)
         
         page.add_redact_annot(page.rect)
-        page.apply_redactions(text=pymupdf.PDF_REDACT_TEXT_REMOVE)
-        document.save(path_out)
-        print(repr(page.get_text()))
+        document.save(path_out1)
         
-        text_json = page.get_text('rawjson')
-        #print(text_json)
+        page.apply_redactions(text=pymupdf.PDF_REDACT_TEXT_REMOVE)
+        page.draw_rect(page.rect, color=(1, 0, 0))
+        document.save(path_out2)
+        
+        text2 = page.get_text()
+        text2_json = page.get_text('rawjson')
+        print(f'{text2=}')
+        #print(text2_json)
+        
+        if pymupdf.mupdf_version_tuple >= (1, 29):
+            assert text2 == ''        
+        else:
+            # Bug #4944.
+            assert text2 == 'p\np\n'
 
 
 def test_5033():
@@ -753,3 +812,244 @@ def test_5033():
         annot.update()
         annot.set_rotation(0)
         annot.update()
+
+
+def test_4943():
+    if pymupdf.pymupdf_version_tuple == (1, 28, 0) and pymupdf.mupdf_version_tuple == (1, 29, 0):
+        print(f'test_4943():not running because pymupdf-1.28.0 has ambiguous mupdf version.')
+        return
+    path = os.path.normpath(f'{__file__}/../../tests/resources/test_4943.pdf')
+    with pymupdf.open(path) as document:
+        page = document[0]
+        page.add_redact_annot(page.rect)
+        expect_fail = pymupdf.mupdf_version_tuple <= (1, 28, 0)
+        print(f'{pymupdf.pymupdf_version_tuple=} {pymupdf.mupdf_version_tuple=} {expect_fail=}.')
+        try:
+            page.apply_redactions(images=pymupdf.PDF_REDACT_IMAGE_PIXELS)
+        except pymupdf.mupdf.FzErrorArgument as e:
+            print(f'Exception: {e}')
+            assert expect_fail, f'{pymupdf.mupdf_version_tuple=} {pymupdf.pymupdf_version_tuple=}'
+            wt = pymupdf.TOOLS.mupdf_warnings()
+            print(f'{wt=}')
+            assert wt
+        else:
+            print(f'No exception.')
+            assert not expect_fail, f'{pymupdf.mupdf_version_tuple=} {pymupdf.pymupdf_version_tuple=}'
+
+
+def test_4936():
+    path = os.path.normpath(f'{__file__}/../../tests/resources/test_4936.pdf')
+    with pymupdf.open(path) as document:
+        page = document[0]
+        rect = pymupdf.Rect(
+                pymupdf.FZ_MIN_INF_RECT,
+                pymupdf.FZ_MIN_INF_RECT,
+                pymupdf.FZ_MAX_INF_RECT,
+                pymupdf.FZ_MAX_INF_RECT,
+                )
+        page.add_redact_annot(rect, fill=False)
+        page.apply_redactions(graphics=2)
+        drawings = page.get_drawings()
+    print(f'{len(drawings)=}')
+    assert len(drawings) == 0
+
+
+def test_5112():
+    print()
+    with pymupdf.open() as document:
+        page = document.new_page()
+        rect = pymupdf.Rect(50, 50, 200, 150)
+        callout = [(10, 10)] * 100
+        try:
+            print(f'test_5112(): calling page.add_freetext_annot().', flush=1)
+            e = page.add_freetext_annot(rect, "test", callout=callout)
+        except Exception as e:
+            print(f'Received exception: {e}')
+            assert isinstance(e, RuntimeError)
+            assert str(e) == 'bad seq of points'
+        else:
+            assert 0, f'Expected exception from page.add_freetext_annot().'
+
+
+def test_annots_removal():
+    """Check that removal of the last annotation removes the entire key."""
+    doc = pymupdf.open()
+    page = doc.new_page()
+    a = page.add_circle_annot((100, 100, 200, 200))
+    _ = page.delete_annot(a)
+    assert "Annots" not in doc.xref_get_keys(page.xref)
+
+
+def test_5152():
+    def make_page(ops):
+        doc = pymupdf.open()
+        page = doc.new_page(width=300, height=200)
+        page.insert_text((0, 0), "x", fontname="helv")          # adds a Helvetica resource
+        font = page.get_fonts()[0][4]
+        doc.update_stream(page.get_contents()[0], ops.replace("/F1", "/" + font).encode())
+        return doc, page
+
+    def words(page):
+        return [(w[4], round(w[1], 1)) for w in page.get_text("words")]
+
+    OPS = "BT /F1 12 Tf 20 150 Td 20 TL (Line1) Tj 0 -40 Td (SECRET) ' ET"
+    print("PyMuPDF", pymupdf.VersionBind, "MuPDF", pymupdf.mupdf_version)
+
+    results = list()
+    
+    doc, page = make_page(OPS)
+    print("original:          ", words(page))
+    assert words(page) == [('Line1', 37.1), ('SECRET', 97.1)]
+    results.append(words(page))
+    
+    page.add_redact_annot(page.search_for("SECRET")[0])
+    page.apply_redactions()
+    print("after redaction:   ", words(page), "  <- SECRET should be gone")
+    results.append(words(page))
+    #assert words(page) == [('Line1', 37.1)]
+
+    doc, page = make_page(OPS)
+    page.clean_contents()
+    print("after clean:       ", words(page), "  <- positions should be unchanged")
+    results.append(words(page))
+    #assert words(page) == [('Line1', 37.1), ('SECRET', 117.1)]
+
+    doc, page = make_page(OPS.replace("(SECRET) '", "T* (SECRET) Tj"))
+    page.add_redact_annot(page.search_for("SECRET")[0])
+    page.apply_redactions()
+    print("T* Tj equivalent:  ", words(page), "  <- works")
+    results.append(words(page))
+    
+    expected = [
+            [('Line1', 37.1), ('SECRET', 97.1)],
+            [('Line1', 37.1)],
+            [('Line1', 37.1), ('SECRET', 97.1)],
+            [('Line1', 37.1)],
+            ]
+
+    print(f'expected')
+    for i in expected:
+        print(i)
+    
+    print(f'results')
+    for i in results:
+        print(i)
+    
+    assert results == expected
+
+
+def test_5201():
+    print()
+    path1 = os.path.normpath(f'{__file__}/../../tests/test_5201_out1.pdf')
+    path2 = os.path.normpath(f'{__file__}/../../tests/test_5201_out2.pdf')
+    with pymupdf.open() as document:
+        page = document.new_page()
+        
+        def show_text(prefix):
+            '''
+            Returns rawdict and also print out blocks, lines, spans and chars.
+            '''
+            text = page.get_text('rawdict')
+            for i_b, block in enumerate(text['blocks']):
+                print(f'block {i_b}')
+                for i_l, line in enumerate(block['lines']):
+                    print(f'    line {i_l}')
+                    for i_s, span in enumerate(line['spans']):
+                        print(f'        span {i_s}')
+                        for i_c, char in enumerate(span['chars']):
+                            print(f'        char {i_c}')
+                            print(f'            {prefix}{char["origin"]=} {char["bbox"]=} {char["c"]=}')
+            return text
+        
+        def chars_g(text):
+            '''
+            Generator for each char in rawdict.
+            '''
+            for block in text['blocks']:
+                for line in block['lines']:
+                    for span in line['spans']:
+                        for char in span['chars']:
+                            yield char
+                            
+        def chars(text):
+            '''
+            Returns list of each char in rawdict.
+            '''
+            return list(chars_g(text))
+        
+        def show_chars(chars, prefix):
+            '''
+            Show chars.
+            '''
+            for char in chars:
+                print(f'{prefix}origin={str(char["origin"]):<32} bbox={str(char["bbox"]):<80} {char["c"]=}')
+        
+        page.insert_text((20, 40), 'This is the example text')
+        page.insert_text((20, 60), 'This is the example text')
+        page.insert_text((20, 80), 'This is the example text')
+        text1 = show_text('1: ')
+        document.save(path1)
+        print(f'Have saved to {path1=}')
+        
+        page.add_redact_annot((50, 70, 120, 80))
+        page.apply_redactions()
+        text2 = show_text('2: ')
+        document.save(path2)
+        print(f'Have saved to {path2=}')
+        
+        # Detect/show differences in origin and bbox of last three characters.
+        chars1 = chars(text1)[-3:]
+        chars2 = chars(text2)[-3:]
+        show_chars(chars1, '1: ')
+        show_chars(chars2, '2: ')
+        num_errors = 0
+        for i in range(3):
+            char1 = chars1[-3+i]
+            char2 = chars2[-3+i]
+            x1 = list(char1['origin']) + list(char1['bbox'])
+            x2 = list(char2['origin']) + list(char2['bbox'])
+            d = [i2 - i1 for (i1, i2) in zip(x1, x2)]
+            for dd in d:
+                print(f'{dd=}')
+                if abs(dd) >= 0.1:
+                    num_errors += 1
+
+        print(f'{num_errors=}')
+        if pymupdf.mupdf_version_tuple >= (1, 29):
+            assert num_errors == 0
+        elif pymupdf.mupdf_version_tuple >= (1, 28, 5):
+            # Bug introduced in mupdf-1.28.5.
+            assert num_errors
+        else:
+            assert num_errors == 0
+
+
+def test_5338():
+    '''
+    Doesn't actually test anything, but shows speed of adding annots, from PR
+    #5338.
+    
+    The results are significantly improved by use of
+    pymupdf._make_unique_id(). For example:
+    
+    pymupdf-2.2:
+        100: 0.038363000000000036
+        200: 0.14290999999999998
+        400: 0.5932719999999999
+        800: 2.72115
+    
+    pymupdf with _make_unique_id(), 2026-12-09:
+        100: 0.006170000000000009
+        200: 0.015171999999999963
+        400: 0.052525000000000044
+        800: 0.18134300000000003
+    '''
+    print()
+    for n in (100, 200, 400, 800):
+        with pymupdf.open() as document:
+            page = document.new_page()
+            t = time.process_time()
+            for i in range(n):
+                page.add_highlight_annot(pymupdf.Rect(50, 50 + i % 700, 150, 60 + i % 700))
+            t = time.process_time() - t
+            print(f'test_5338(): {n}: {t}')

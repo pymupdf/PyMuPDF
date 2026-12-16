@@ -56,7 +56,7 @@ Glossary
 .. data:: trailer
 
         More precisely, the **PDF trailer** contains information in :data:`dictionary` format. It is usually located at the file's end. In this dictionary, you will find things like the xrefs of the catalog and the metadata, the number of :data:`xref` numbers, etc. Here is the definition of the PDF spec:
-        
+
         *"The trailer of a PDF file enables an application reading the file to quickly find the cross-reference table and certain special objects. Applications should read a PDF file from its end."*
 
         To access the trailer in PyMuPDF, use the usual methods :meth:`Document.xref_object`, :meth:`Document.xref_get_key` and :meth:`Document.xref_get_keys` with `-1` instead of a positive xref number.
@@ -166,11 +166,41 @@ Glossary
         Optional content group -- a :data:`dictionary` object used to control the visibility of other PDF objects like images or annotations. Independently on which page they are defined, objects with the same OCG can simultaneously be shown or hidden by setting their OCG to ON or OFF. This can be achieved via the user interface provided by many PDF viewers (Adobe Acrobat), or programmatically.
 
 .. data:: OCMD
-        
+
         Optional content membership dictionary -- a :data:`dictionary` object which can be used like an :data:`OCG`: it has a visibility state. The visibility of an OCMD is **computed:** it is a logical expression, which uses the state of one or more OCGs to produce a boolean value. The expression's result is interpreted as ON (true) or OFF (false).
 
+.. _Glossary_radio-button-group:
+
+.. data:: radio_button_group
+
+        The form field type "Radio Button Group" (Abbreviation: |RBG|) is a set of Radio Button widgets where only one button can be selected at a time. The typical use case is that the user makes a choice from a set of mutually exclusive options by clicking the respective button. The recommended way of defining a |RBG| is to create a field dictionary with a ``/Kids`` array whose elements point to the individual Radio Button widgets. Each widget then points back to this field via its ``/Parent`` key.
+
+.. _Glossary_flat-radio-button-group:
+
+.. data:: flat_radio_button_group
+
+        A |flat RBG| consists of a set of Radio Button widgets only -- without a parent field (hence the attribute **flat** |RBG|). The only property that unites the widgets is the identical field name. Detecting flat |RBGs| therefore requires parsing the entire document. Supporting PDF viewers do exactly this and create a temporary, "virtual" field. Flat |RBGs| are fairly often encountered in real-world PDF forms, even though explicitly discouraged by the PDF specification.
+
+.. _Glossary_radio-button-groups:
+
+.. data:: radio_button_groups
+
+        The plural form of :ref:`radio_button_group <Glossary_radio-button-group>`. (Abbreviation: |RBGs|)
+
+.. _Glossary_flat-field:
+
+.. data:: flat_field
+
+        Similar to a |flat RBG|, a |flat field| is a set of multiple (more than one) widgets with the same field name but without a parent field that enumerates them via its ``/Kids`` array. Detecting a flat field thus requires parsing the entire document. Supporting PDF viewers can detect this and create a temporary, "virtual" field.
+
+.. _Glossary_field-widget:
+
+.. data:: field_widget 
+
+        A frequently used, simplified way of defining a form field **and** a widget annotation within one single PDF object. Although explicitly discouraged by the PDF specification, it is still encountered in many real-world PDF forms. It is prone to lead to structural issues and complicates form field management, for instance we don't know whether a |field widget| belongs to a |flat field| until we parse the entire document.
+
 .. data:: ligature
-        
+
         Some frequent character combinations are represented by their own special glyphs in more advanced fonts. Typical examples are "fi", "fl", "ffi" and "ffl". These compounds are called *ligatures*. In PyMuPDF text extractions, there is the option to either return the corresponding unicode unchanged, or split ligatures up into their constituent parts: "fi" ==> "f" + "i", etc.
 
 .. include:: footer.rst

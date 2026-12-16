@@ -447,10 +447,10 @@ This example takes some JSON data input which it uses to populate a :ref:`Story`
 
 .. _RecipesStories_L:
 
-Using the Alternative :meth:`Story.write*()` functions
+Using the Alternative ``Story.write*()`` functions
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-The :meth:`Story.write*()` functions provide a different way to use the
+The ``Story.write*()`` functions provide a different way to use the
 :ref:`Story` functionality, removing the need for calling code to implement
 a loop that calls :meth:`Story.place()` and :meth:`Story.draw()` etc, at the
 expense of having to provide at least a `rectfn()` callback.
@@ -510,14 +510,14 @@ out until things are stable.
 
 .. _RecipesStories_L_c:
 
-How to do Iterative Layout and Create PDF Links with :meth:`Story.write_stabilized_links()`
--------------------------------------------------------------------------------------------
+How to do Iterative Layout and Create PDF Links with :meth:`Story.write_stabilized_with_links()`
+------------------------------------------------------------------------------------------------
 
 This script is similar to the one described in "How to use
 :meth:`Story.write_stabilized()`" above, except that the generated PDF also
 contains links that correspond to the internal links in the original html.
 
-This is done by using :meth:`Story.write_stabilized_links()`; this is slightly
+This is done by using :meth:`Story.write_stabilized_with_links()`; this is slightly
 different from :meth:`Story.write_stabilized()`:
 
 * It does not take a :ref:`DocumentWriter` `writer` arg.

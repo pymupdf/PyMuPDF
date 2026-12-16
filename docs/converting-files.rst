@@ -11,9 +11,9 @@ Converting Files
 Files to PDF
 ~~~~~~~~~~~~~~~~~~
 
-:ref:`Document types supported by PyMuPDF <HowToOpenAFile>` can easily be converted to |PDF| by using the :meth:`Document.convert_to_pdf` method. This method returns a buffer of data which can then be utilized by |PyMuPDF| to create a new |PDF|.
+:ref:`Document types supported by PyMuPDF <HowToOpenAFile>` can easily be converted to |PDF| by using the :meth:`Document.save` or :meth:`Document.ez_save` method after they have been opened.
 
-
+If you require a byte representation of the PDF, you can use :meth:`Document.convert_to_pdf`. This method returns a buffer of data which can then be utilized by |PyMuPDF| to create a new |PDF|.
 
 **Example**
 
@@ -23,30 +23,27 @@ Files to PDF
     
     # Convert Markdown to PDF
     md_doc = pymupdf.open("example.md")
-    pdfdata = md_doc.convert_to_pdf()
-    pdf_doc = pymupdf.open(stream=pdfdata)
-    pdf_doc.save("example.pdf")
+    md_doc.ez_save("example.pdf")
+
+    # Convert to PDF and get byte representation
+    pdf_bytes = md_doc.convert_to_pdf()
 
     # Convert XPS to PDF
-    xps = pymupdf.open("input.xps")
-    pdfdata = xps.convert_to_pdf()
-    pdf = pymupdf.open(stream=pdfdata)
-    pdf.save("output.pdf")
+    xps_doc = pymupdf.open("input.xps")
+    xps_doc.ez_save("output.pdf")
+
 
 .. _Markdown_to_PDF:
 
 Markdown to PDF
 ~~~~~~~~~~~~~~~~~
 
-As Markdown files are supported input files they can be easily converted to PDF using the :meth:`Document.convert_to_pdf` method.
-
-In the simplest case you can just open the Markdown file and call the method to get a PDF representation of the content. 
-
+To turn a Markdown document into a PDF without running Python, `convert it with PDF.co <https://developer.pdf.co/api/pdf-from-markdown?utm_source=pymupdf_docs&utm_medium=referral&utm_campaign=rtd_cloud_recipes&utm_content=markdown-to-pdf>`_.
 
 Defining paper size
 """""""""""""""""""
 
-The default paper size is 400 x 600 :doc:`rect` but you can specify a custom paper size if you wish, to do this just send through the `rect` parameter as required, for example:
+The default paper size is 400 x 600 :doc:`classes/rect` but you can specify a custom paper size if you wish, to do this just send through the `rect` parameter as required, for example:
 
 .. code-block:: python
 
@@ -70,8 +67,7 @@ For example, to make all ``h1`` headers red (The single ``#`` symbol in Markdown
     css = "h1 {color:red;}"
     md_doc.apply_css(css)
 
-    pdf_doc = pymupdf.open(stream=md_doc.convert_to_pdf())
-    pdf_doc.ez_save("red-colored-header.pdf")
+    md_doc.ez_save("red-colored-header.pdf")
 
 .. note::
 
@@ -156,6 +152,7 @@ For example, assuming you have access to the source files for the "Comic Sans" f
 
     md_doc.apply_css(css) 
 
+    md_doc.ez_save("sample.pdf")
 
 
 
@@ -163,19 +160,24 @@ For example, assuming you have access to the source files for the "Comic Sans" f
 PDF to Markdown
 ~~~~~~~~~~~~~~~~~
 
-By utlilizing the :doc:`PyMuPDF4LLM API <pymupdf4llm/api>` we are able to convert PDF to a Markdown representation.
+By utlilizing the :meth:`Document.to_markdown` method we are able to convert any of the following document types to a Markdown representation:
+
+- PDFs
+- Image documents (because they are internally converted to 1-page PDFs)
+- Office documents opened using PyMuPDF Office (because they are converted to PDFs via :ref:`to_pdf() <pymupdf_office_api_to_pdf>` before processing them)
 
 **Example**
 
 .. code-block:: python
 
-    import pymupdf4llm
+    import pymupdf
     import pathlib
 
-    md_text = pymupdf4llm.to_markdown("test.pdf")
+    doc = pymupdf.open("test.pdf")
+    md_text = doc.to_markdown()
     print(md_text)
 
-    pathlib.Path("4llm-output.md").write_bytes(md_text.encode())
+    pathlib.Path("output.md").write_bytes(md_text.encode())
 
 
 PDF to SVG
@@ -202,6 +204,23 @@ To get an SVG representation of a page use the :meth:`Page.get_svg_image` method
         f.write(svg_content)
 
     doc.close()
+
+
+PDF to Images
+~~~~~~~~~~~~~~~~~~
+
+In order to convert a document to images, you should iterate the document pages, convert to :doc:`classes/pixmap` and save, e.g.:
+
+.. code-block:: python
+
+    doc = pymupdf.open("input.pdf")
+
+    for i, page in enumerate(doc):
+        pix = page.get_pixmap(dpi=200)
+        pix.save(f"page-{i+1}.png")
+
+    doc.close()
+
 
 PDF to DOCX
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

@@ -46,8 +46,8 @@ def test_2742():
     dest.save(os.path.abspath(f'{__file__}/../../tests/test_2742-out.pdf'))
     print("The end!")
     
-    wt = pymupdf.TOOLS.mupdf_warnings()
-    assert wt == (
-            'Circular dependencies! Consider page cleaning.\n'
-            '... repeated 3 times...'
-            ), f'{wt=}'
+    # 2026-12-09: we used to expect a warning here about circular dependencies,
+    # but the change to use pymupdf._make_unique_id() means that Pymupdf
+    # doesn't examine the document in the same detail as before, so the warning
+    # is no longer generated.
+    #

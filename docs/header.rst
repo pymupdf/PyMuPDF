@@ -17,6 +17,25 @@
 
     <div style="width:100%; text-align:right"><b>This class is for PDF only.</b></div>
 
+.. "New in" badges for APIs added in PyMuPDF 2.x. Put one on the first line
+   of the method / attribute / class body.
+
+.. |new_in_v2_0| raw:: html
+
+    <span class="new-in-badge" style="display:inline-block;padding:1px 10px;border-radius:999px;background-image:linear-gradient(to right,#ea5842,#f0804a);color:#fff;font-size:12px;font-weight:600;line-height:1.7;letter-spacing:0.02em;">New in v2.0</span>
+
+.. |new_in_v2_1| raw:: html
+
+    <span class="new-in-badge" style="display:inline-block;padding:1px 10px;border-radius:999px;background-image:linear-gradient(to right,#ea5842,#f0804a);color:#fff;font-size:12px;font-weight:600;line-height:1.7;letter-spacing:0.02em;">New in v2.1</span>
+
+.. |new_in_v2_2| raw:: html
+
+    <span class="new-in-badge" style="display:inline-block;padding:1px 10px;border-radius:999px;background-image:linear-gradient(to right,#ea5842,#f0804a);color:#fff;font-size:12px;font-weight:600;line-height:1.7;letter-spacing:0.02em;">New in v2.2</span>
+
+.. |new_in_v2_3| raw:: html
+
+    <span class="new-in-badge" style="display:inline-block;padding:1px 10px;border-radius:999px;background-image:linear-gradient(to right,#ea5842,#f0804a);color:#fff;font-size:12px;font-weight:600;line-height:1.7;letter-spacing:0.02em;">New in v2.3</span>
+
 
 .. names of common things
 
@@ -24,9 +43,9 @@
 
     <cite>PyMuPDF</cite>
 
-.. |PyMuPDF Pro| raw:: html
+.. |PyMuPDF Office| raw:: html
 
-    <cite>PyMuPDF Pro</cite>
+    <cite>PyMuPDF Office</cite>
 
 .. |PyMuPDF4LLM| raw:: html
 
@@ -64,6 +83,24 @@
 
     <cite>PyPI</cite>
 
+.. names of glossary terms
+
+.. |Radio Button Group| replace:: :ref:`Radio Button Group <Glossary_radio-button-group>`
+
+.. |RBG| replace:: :ref:`RBG <Glossary_radio-button-group>`
+
+.. |flat Radio Button Group| replace:: :ref:`flat Radio Button Group <Glossary_flat-radio-button-group>`
+
+.. |flat RBG| replace:: :ref:`flat RBG <Glossary_flat-radio-button-group>`
+
+.. |flat field| replace:: :ref:`flat field <Glossary_flat-field>`
+
+.. |Radio Button Groups| replace:: :ref:`Radio Button Groups <Glossary_radio-button-groups>`
+
+.. |RBGs| replace:: :ref:`RBGs <Glossary_radio-button-groups>`
+
+.. |field widget| replace:: :ref:`field widget <Glossary_field-widget>`
+
 .. raw:: html
 
     <style>
@@ -97,7 +134,7 @@
         #visit-pymupdf-io {
             width:23%;
             min-width:130px;
-            margin:8px 2% 0 0; 
+            margin:8px 2% 0 0;
         }
 
         .sidebar-search-container.top {
@@ -171,7 +208,7 @@
     </style>
 
     <div id="searchAndLangugeHolder">
-        <button id="visit-pymupdf-io" class="cta orange" onclick="window.location='https://pymupdf.io?utm_source=rtd-pymupdf&utm_medium=rtd&utm_content=cta-button'">pymupdf.io</button>
+        <button id="visit-pymupdf-io" class="cta orange" onclick="window.location='https://pymupdf.io?utm_source=rtd-pymupdf&utm_medium=rtd&utm_content=cta-button-header'">pymupdf.io</button>
         <form id="headerSearchWidget" class="sidebar-search-container top" method="get" action="search.html" role="search">
           <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
           <input type="hidden" name="check_keywords" value="yes">
@@ -186,8 +223,8 @@
 
     <div id="discordAndForumHolder">
         <div class="discordLink" style="display:flex;align-items:center;margin-top: 5px;">
-            <a href="https://discord.gg/TSpYGBW4eq" id="findOnDiscord" target=_blank>Find <b>#pymupdf</b> on <b>Discord</b></a>
-            <a href="https://discord.gg/TSpYGBW4eq" target=_blank>
+            <a href="https://artifex.com/discord/artifex/?utm_source=rtd-pymupdf&utm_medium=rtd&utm_content=cta-button-header id="findOnDiscord" target=_blank>Find <b>#pymupdf</b> on <b>Discord</b></a>
+            <a href="https://artifex.com/discord/artifex/?utm_source=rtd-pymupdf&utm_medium=rtd&utm_content=cta-button-header" target=_blank>
                 <div style="width:30px;height:30px;margin-left:5px;">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 127.14 96.36">
                         <defs>
@@ -201,7 +238,7 @@
             </a>
         </div>
         <div class="forumLink">
-            <div id="forumCTAText"></div><a id="winking-cow-link" style="font-weight: bold;" href="https://forum.mupdf.com">Try our forum! <img alt="MuPDF Forum link logo" id="winking-cow-image" src="https://pymupdf.readthedocs.io/en/latest/_static/forum-logo.gif" width=38px height=auto /></a>
+            <div id="forumCTAText"></div><a id="winking-cow-link" style="font-weight: bold;" href="https://forum.mupdf.com?utm_source=rtd-pymupdf&utm_medium=rtd&utm_content=cta-button-header">Try our forum! <img alt="MuPDF Forum link logo" id="winking-cow-image" src="https://pymupdf.readthedocs.io/en/latest/_static/forum-logo.gif" width=38px height=auto /></a>
         </div>
     </div>
 
