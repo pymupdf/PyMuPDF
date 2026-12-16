@@ -55,6 +55,8 @@ def _make_output(
         pylogging_logger=None,
         pylogging_level=None,
         pylogging_name=None,
+        fn_write=None,
+        fn_flush=None,
         default=None,
         ):
     '''
@@ -94,6 +96,10 @@ def _make_output(
                 Only used if <pylogging_logger> is None:
                     If <pylogging_name> is None, we set it to 'pymupdf'.
                     Then we do: pylogging_logger = logging.getLogger(pylogging_name)
+        fn_write:
+            .
+        fn_flush:
+            .
     '''
     if text is not None:
         # Textual specification, for example from from environment variable.
@@ -157,6 +163,16 @@ def _make_output(
             def flush(self):
                 pass
         ret = Out()
+    elif fn_write:
+        class Out:
+            def write(self, text):
+                fn_write(text)
+            def flush(self):
+                if fn_flush:
+                    fn_flush()
+        ret = Out()
+    elif fn_flush:
+        assert 0, f'fn_flush specified without fn_write'
     else:
         ret = default
     return ret
@@ -193,6 +209,8 @@ def set_messages(
         pylogging_logger=None,
         pylogging_level=None,
         pylogging_name=None,
+        fn_write=None,
+        fn_flush=None,
         ):
     '''
     Sets destination of PyMuPDF messages. See _make_output() for details.
@@ -208,6 +226,8 @@ def set_messages(
             pylogging_logger=pylogging_logger,
             pylogging_level=pylogging_level,
             pylogging_name=pylogging_name,
+            fn_write=fn_write,
+            fn_flush=fn_flush,
             default=_g_out_message,
             )
 
