@@ -105,6 +105,7 @@ This documentation covers all versions up to |version|.
    app4.rst
    changes.rst
    znames.rst
+   third-party/index.rst
 
 |
 
