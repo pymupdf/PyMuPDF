@@ -6192,10 +6192,12 @@ class Document:
 
     def page_xref(self, pno):
         """Get xref of page number."""
-        if g_use_extra:
-            return extra.page_xref( self.this, pno)
         if self.is_closed:
             raise ValueError("document closed")
+        if not self.is_pdf:
+            raise ValueError("is no PDF")
+        if g_use_extra:
+            return extra.page_xref( self.this, pno)
         page_count = mupdf.fz_count_pages(self.this)
         n = pno
         if n < 0:
