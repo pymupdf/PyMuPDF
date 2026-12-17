@@ -6,6 +6,7 @@
 import os
 
 import pymupdf
+import pytest
 
 scriptdir = os.path.abspath(os.path.dirname(__file__))
 filename = os.path.join(scriptdir, "resources", "Bezier.epub")
@@ -33,3 +34,11 @@ def test_layout():
     loc = doc.make_bookmark((5, 11))
     doc.layout(pymupdf.Rect(pymupdf.paper_rect("a4")))
     assert doc.find_bookmark(loc) == (5, 6)
+
+
+def test_page_xref():
+    """A page of a non-PDF document has no xref, asking for it must raise."""
+    with pytest.raises(ValueError, match="is no PDF"):
+        doc[0].xref
+    with pytest.raises(ValueError, match="is no PDF"):
+        doc.page_xref(0)
