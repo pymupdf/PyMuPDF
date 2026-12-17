@@ -434,7 +434,7 @@ else:
     #
     try:
         from . import mupdf
-    except Exception:
+    except ImportError:
         import mupdf
     if hasattr(mupdf, 'internal_check_ndebug'):
         mupdf.internal_check_ndebug()
