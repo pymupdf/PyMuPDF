@@ -14367,6 +14367,42 @@ class Pixmap:
 
         return f"Pixmap({colorspace}, {self.irect}, {self.alpha})"
 
+    def _fast_png(self):
+        """Return a lossless PNG, or None to use the native encoder."""
+        import struct
+        import zlib
+
+        w, h, n = self.width, self.height, self.n
+        # Bound both the number of row views and the temporary pixel buffer.
+        stride = self.stride
+        if self.alpha or n not in (1, 3) or w <= 0 or not 0 < h <= 32768:
+            return None
+        if stride != w * n or h * stride > 32 * 1024 * 1024:
+            return None
+        cs = self.colorspace
+        if cs is None or cs.name != ('DeviceGray' if n == 1 else 'DeviceRGB'):
+            return None
+        xppm, yppm = round(self.xres / 0.0254), round(self.yres / 0.0254)
+        if not (0 < xppm <= 0xffffffff and 0 < yppm <= 0xffffffff):
+            return None
+
+        def chunk(kind, data):
+            crc = zlib.crc32(data, zlib.crc32(kind))
+            return struct.pack('>I4s', len(data), kind), data, struct.pack('>I', crc)
+
+        # Prefix every row with filter 0. Join views directly so the source
+        # pixels are copied only once, without materializing Pixmap.samples.
+        pixels = self.samples_mv
+        rows = [b'']
+        rows.extend(pixels[i:i + stride] for i in range(0, h * stride, stride))
+        compressed = zlib.compress(b'\0'.join(rows), 1)
+        header = struct.pack('>IIBBBBB', w, h, 8, 0 if n == 1 else 2, 0, 0, 0)
+        phys = struct.pack('>IIB', xppm, yppm, 1)
+        return b''.join((
+            b'\x89PNG\r\n\x1a\n', *chunk(b'IHDR', header), *chunk(b'pHYs', phys),
+            *chunk(b'IDAT', compressed), *chunk(b'IEND', b''),
+        ))
+
     def _tobytes(self, format_, jpg_quality):
         '''
         Pixmap._tobytes
@@ -14772,6 +14808,7 @@ class Pixmap:
         Args:
             output: (str) only use to overrule filename extension. Default is PNG.
                     Others are JPEG, JPG, PNM, PGM, PPM, PBM, PAM, PSD, PS.
+                    Use "png-fast" for faster lossless PNG export at potentially larger size.
         """
         valid_formats = {
                 "png": 1,
@@ -14796,6 +14833,13 @@ class Pixmap:
             _, ext = os.path.splitext(filename)
             output = ext[1:]
 
+        if output.lower() == "png-fast":
+            data = self._fast_png()
+            if data is not None:
+                with io.open(filename, "wb") as stream:
+                    stream.write(data)
+                return
+            output = "png"
         idx = valid_formats.get(output.lower(), None)
         if idx is None:
             raise ValueError(f"Image format {output} not in {tuple(valid_formats.keys())}")
@@ -14905,6 +14949,7 @@ class Pixmap:
     def tobytes(self, output="png", jpg_quality=95):
         '''
         Convert to binary image stream of desired type.
+        Use "png-fast" to trade compression ratio for faster lossless PNG export.
         '''
         valid_formats = {
                 "png": 1,
@@ -14920,6 +14965,11 @@ class Pixmap:
                 'jpg': 7,
                 'jpeg': 7,
                 }
+        if output.lower() == "png-fast":
+            data = self._fast_png()
+            if data is not None:
+                return data
+            output = "png"
         idx = valid_formats.get(output.lower(), None)
         if idx is None:
             raise ValueError(f"Image format {output} not in {tuple(valid_formats.keys())}")
