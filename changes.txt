@@ -32,6 +32,8 @@ Other:
   this improves the performance of repeated invocations of
   Page.insert_image() and Page.show_pdf_page(), and creation of annotations.
 * Added `invisible_text` arg to `pymupdf4llm.to_markdown()`, allows fix of #5343.
+* Added `__len__` and `__iter__` to `TableFinder`. A `TableFinder` with no tables is now falsy.
+* `TableFinder` indexing now follows list semantics: out-of-range negative indices raise `IndexError` and slices work.
 
 
 **Changes in version 2.2** (2026-11-26)

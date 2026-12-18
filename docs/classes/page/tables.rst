@@ -77,7 +77,7 @@ Finding tables
       :returns: a `TableFinder` object that has the following significant attributes:
 
          * `cells`: a list of **all bboxes** on the page, that have been identified as table cells (across all tables). Each cell is a :data:`rect_like` tuple `(x0, y0, x1, y1)` of coordinates or `None`.
-         * `tables`: a list of `Table` objects. This is `[]` if the page has no tables. Single tables can be found as items of this list. But the `TableFinder` object itself is also a sequence of its tables. This means that if `tabs` is a `TableFinder` object, then table "n" is delivered by `tabs.tables[n]` as well as by the shorter `tabs[n]`.
+         * `tables`: a list of `Table` objects. This is `[]` if the page has no tables. The `TableFinder` object itself can also be used like this list: if `tabs` is a `TableFinder` object, then `tabs[n]` is table "n", `len(tabs)` is the number of tables, `for tab in tabs` iterates over them, and `tabs` is false if there are none.
 
 
          * The `Table` object has the following attributes:
@@ -144,6 +144,14 @@ The `TableFinder` class is returned by :meth:`Page.find_tables` and has related 
       A reference to the :ref:`Page` object.
 
       :type: :ref:`Page`
+
+   .. method:: __len__()
+
+      The number of tables found. Same as ``len(tables)``.
+
+   .. method:: __iter__()
+
+      Iterate over the :class:`Table` objects, same as iterating over :attr:`tables`.
 
 
 .. class:: Table
