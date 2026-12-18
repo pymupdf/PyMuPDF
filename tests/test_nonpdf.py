@@ -37,8 +37,24 @@ def test_layout():
 
 
 def test_page_xref():
-    """A page of a non-PDF document has no xref, asking for it must raise."""
-    with pytest.raises(ValueError, match="is no PDF"):
-        doc[0].xref
-    with pytest.raises(ValueError, match="is no PDF"):
-        doc.page_xref(0)
+    """A non-PDF document has no page xrefs: 0, as for other PDF-only queries."""
+    assert doc[0].xref == 0
+    assert doc.page_xref(0) == 0
+
+
+def test_page_xref_pdf():
+    """PDF documents: page numbers are normalised and range checked."""
+    pdf = pymupdf.open()
+    for _ in range(3):
+        pdf.new_page()
+    xrefs = [pdf.page_xref(i) for i in range(3)]
+    assert all(xref > 0 for xref in xrefs)
+    assert len(set(xrefs)) == 3
+    assert [page.xref for page in pdf] == xrefs
+    assert pdf.page_xref(-1) == xrefs[2]
+    assert pdf.page_xref(-3) == xrefs[0]
+    with pytest.raises(ValueError, match="bad page number"):
+        pdf.page_xref(3)
+    pdf.close()
+    with pytest.raises(ValueError, match="document closed"):
+        pdf.page_xref(0)
