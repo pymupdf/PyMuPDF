@@ -99,6 +99,7 @@ This documentation covers all versions up to |version|.
    :caption: Other
    :maxdepth: 2
 
+   pymupdf-and-pypdf-comparison.rst
    app1.rst
    app2.rst
    app3.rst
