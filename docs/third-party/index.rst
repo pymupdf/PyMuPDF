@@ -61,21 +61,11 @@ Required Python packages
      - MIT
      - Required
      - --
-   * - `psutil <https://pypi.org/project/psutil/>`__
-     - Choosing the number of worker processes for batch conversion
-     - BSD-3-Clause
-     - Required
-     - --
    * - `PyYAML <https://pypi.org/project/PyYAML/>`__
      - Reading model configuration
      - MIT
      - Required
      - --
-   * - `Requests <https://pypi.org/project/requests/>`__
-     - HTTP requests
-     - Apache-2.0
-     - --
-     - Required
    * - `tabulate <https://pypi.org/project/tabulate/>`__
      - Plain text table output
      - MIT
