@@ -64,6 +64,7 @@ Convert the whole document to an output format.
         image_format: str = "png", \
         image_path: str = "", \
         image_size_limit: float = 0.05, \
+        invisible_text: str = None, \
         margins: float | list = 0, \
         ocr_dpi: int = 150, \
         ocr_function: callable = None, \
@@ -76,6 +77,7 @@ Convert the whole document to an output format.
         show_progress: bool = False, \
         table_output: str | None = None, \
         table_strategy: str = "lines_strict", \
+        use_chart: bool = False, \
         use_glyphs: bool = False, \
         use_ocr: bool = True, \
         write_images: bool = False) -> str | list[dict]
@@ -127,6 +129,14 @@ Convert the whole document to an output format.
         :arg str image_path: store images in this folder. Relevant if `write_images=True`. Default is the path of the script directory.
 
         :arg float image_size_limit: |PyMuPDFLayoutMode_Ignored| this must be a ``0 <= value < 1``. Images are ignored if `width / page.rect.width <= image_size_limit` or `height / page.rect.height <= image_size_limit`. For instance, the default value 0.05 means that to be considered for inclusion, an image's width and height must be larger than 5% of the page's width and height, respectively.
+
+        :arg str invisible_text: |PyMuPDFLayoutMode_Valid| how to handle invisible text, for example the hidden text layer of a scanned page. One of:
+
+          - ``"KEEP_UNLESS_VISIBLE_TEXT_EXISTS"`` -- include invisible text only if the page has no visible text. This is what happens if you omit the argument (``None``).
+          - ``"KEEP"`` -- always include invisible text.
+          - ``"IGNORE"`` -- exclude invisible text.
+
+          This is applied after any OCR. To keep a page's original text layer without running OCR again, also pass ``use_ocr=False``. Requires :ref:`PyMuPDF Layout <pymupdf_and_layout>`: a value other than ``None`` or ``"KEEP_UNLESS_VISIBLE_TEXT_EXISTS"`` raises ``ValueError`` without it. |new_in_v2_3|
 
         :arg float,list margins: |PyMuPDFLayoutMode_Ignored| a float or a sequence of 2 or 4 floats specifying page borders. Only objects inside the margins will be considered for output.
 
@@ -185,13 +195,15 @@ Convert the whole document to an output format.
 
         :arg str table_strategy: |PyMuPDFLayoutMode_Ignored| see: :meth:`table detection strategy <Page.find_tables>`. Default is `"lines_strict"` which ignores background colors. In some occasions, other strategies may be more successful, for example `"lines"` which uses all vector graphics objects for detection.
 
+        :arg bool use_chart: |PyMuPDFLayoutMode_Valid| extract the data of charts as tables. Default is ``False``. Requires :ref:`PyMuPDF Layout <pymupdf_and_layout>` and the separately installed `pymupdf-chart <https://pypi.org/project/pymupdf-chart/>`_ package (``python -m pip install pymupdf-chart``). If ``True`` and the package is not installed, ``ValueError`` is raised. |new_in_v2_3|
+
         :arg bool use_glyphs: |PyMuPDFLayoutMode_Ignored| (New in v.0.0.19) Default is `False`. A value of `True` will use the glyph number of the characters instead of the character itself if the font does not store the Unicode value.
 
         :arg bool use_ocr: |PyMuPDFLayoutMode_Valid| use :ref:`OCR capability <ocr-index>` to help analyse the page. This will OCR pages as determined by the default criteria.
 
         :arg bool write_images: when encountering images or vector graphics, images will be created from the respective page area and stored in the specified folder. |Markdown| references will be generated pointing to these images. Any text contained in these areas will not be included in the text output (but appear as part of the images). Therefore, if for instance your document has text written on full page images, make sure to set this parameter to `False`.
 
-            If using :ref:`PyMuPDF Layout <pymupdf-layout>`, boundary boxes that are classified as "picture" by the layout module will be treated as images - independent from the mixture of text, images or vector graphics they may be covering. If `force_text=True` is used, text will still be extracted from these areas and included in the output  after the respective image reference.
+            If using :ref:`PyMuPDF Layout <pymupdf_and_layout>`, boundary boxes that are classified as "picture" by the layout module will be treated as images - independent from the mixture of text, images or vector graphics they may be covering. If `force_text=True` is used, text will still be extracted from these areas and included in the output after the respective image reference.
 
         :returns: str | list[dict] - Either a string of the combined text of all selected document pages, or a list of dictionaries if `page_chunks=True`.
 
@@ -273,6 +285,16 @@ Convert the whole document to an output format.
 
         :arg str table_output: specify how HTML tables should be rendered. Options are `"html"` or `None`. Default is `None` which defaults to Markdown output.
 
+        :arg str invisible_text: |PyMuPDFLayoutMode_Valid| how to handle invisible text, for example the hidden text layer of a scanned page. One of:
+
+          - ``"KEEP_UNLESS_VISIBLE_TEXT_EXISTS"`` -- include invisible text only if the page has no visible text. This is what happens if you omit the argument (``None``).
+          - ``"KEEP"`` -- always include invisible text.
+          - ``"IGNORE"`` -- exclude invisible text.
+
+          This is applied after any OCR. To keep a page's original text layer without running OCR again, also pass ``use_ocr=False``. |new_in_v2_3|
+
+        :arg bool use_chart: |PyMuPDFLayoutMode_Valid| extract the data of charts as tables. Default is ``False``. Requires :ref:`PyMuPDF Layout <pymupdf_and_layout>` and the separately installed `pymupdf-chart <https://pypi.org/project/pymupdf-chart/>`_ package (``python -m pip install pymupdf-chart``). If ``True`` and the package is not installed, ``ValueError`` is raised. |new_in_v2_3|
+
         .. _json_output_structure:
 
         :rtype: str - A JSON string representing the structured output of the document. See :doc:`../../json-schema` for the full JSON output structure and further details on each field.
@@ -307,6 +329,14 @@ Convert the whole document to an output format.
         :arg bool force_text: generate text output also when overlapping images / graphics. This text then appears after the respective image reference. Images (i.e. "picture" areas) however will not be written to the text output but appear as a text line in the output like `==> picture [width x height] <==`.
 
         :arg bool show_progress: Default is `False`. A value of `True` displays a progress bar as pages are being converted. Package `tqdm <https://pypi.org/project/tqdm/>`_ is used if installed, otherwise the built-in text based progress bar is used.
+
+        :arg str invisible_text: |PyMuPDFLayoutMode_Valid| how to handle invisible text, for example the hidden text layer of a scanned page. One of:
+
+          - ``"KEEP_UNLESS_VISIBLE_TEXT_EXISTS"`` -- include invisible text only if the page has no visible text. This is what happens if you omit the argument (``None``).
+          - ``"KEEP"`` -- always include invisible text.
+          - ``"IGNORE"`` -- exclude invisible text.
+
+          This is applied after any OCR. To keep a page's original text layer without running OCR again, also pass ``use_ocr=False``. |new_in_v2_3|
 
         :arg bool page_chunks: if `True` the output will be a list of `Document.page_count` dictionaries (one per page). Each dictionary has the following structure:
 
