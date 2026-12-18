@@ -1009,7 +1009,7 @@ class Annot:
         if o.m_internal:
             size = mupdf.pdf_to_int(o)
 
-        res[ dictkey_filename] = JM_EscapeStrFromStr(filename)
+        res[ dictkey_filename] = JM_UnicodeFromStr(filename)
         res[ dictkey_descr] = JM_UnicodeFromStr(desc)
         res[ dictkey_length] = length
         res[ dictkey_size] = size
@@ -3743,10 +3743,10 @@ class Document:
             ci_xref = mupdf.pdf_to_num(ci)
         infodict["collection"] = ci_xref
         name = mupdf.pdf_to_text_string(mupdf.pdf_dict_get(o, PDF_NAME('F')))
-        infodict[dictkey_filename] = JM_EscapeStrFromStr(name)
+        infodict[dictkey_filename] = JM_UnicodeFromStr(name)
 
         name = mupdf.pdf_to_text_string(mupdf.pdf_dict_get(o, PDF_NAME('UF')))
-        infodict[dictkey_ufilename] = JM_EscapeStrFromStr(name)
+        infodict[dictkey_ufilename] = JM_UnicodeFromStr(name)
 
         name = mupdf.pdf_to_text_string(mupdf.pdf_dict_get(o, PDF_NAME('Desc')))
         infodict[dictkey_descr] = JM_UnicodeFromStr(name)
@@ -3783,11 +3783,7 @@ class Document:
         if mupdf.pdf_is_array(names):
             n = mupdf.pdf_array_len(names)
             for i in range(0, n, 2):
-                val = JM_EscapeStrFromStr(
-                        mupdf.pdf_to_text_string(
-                            mupdf.pdf_array_get(names, i)
-                            )
-                        )
+                val = mupdf.pdf_to_text_string(mupdf.pdf_array_get(names, i))
                 namelist.append(val)
 
     def _embfile_upd(self, idx, buffer_=None, filename=None, ufilename=None, desc=None):
