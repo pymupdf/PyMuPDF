@@ -2,11 +2,19 @@ Change Log
 ==========
 
 
-**Changes in next version**
+**Changes in version 2.3** (2026-12-18)
+
+New features:
+
+* **Chart-to-table extraction.** With Layout enabled, PyMuPDF4LLM can now extract data from PDF charts as tables in Markdown and JSON output.
+  This feature is off by default. Install `pymupdf-chart <https://pypi.org/project/pymupdf-chart/>`_ separately with ``python -m pip install pymupdf-chart``,
+  then pass ``use_chart=True`` to ``pymupdf4llm.to_markdown()`` or ``pymupdf4llm.to_json()``.
 
 Fixed issues:
 
 * **Fixed** `4755 <https://github.com/pymupdf/PyMuPDF/issues/4755>`_: Unexpected behavior of annot.set_rect() with carets and strikeouts
+* **Fixed** `5110 <https://github.com/pymupdf/PyMuPDF/issues/5110>`_: A Story block with a background could repeat its padding at the top of the next page.
+* **Fixed** `5164 <https://github.com/pymupdf/PyMuPDF/issues/5164>`_: Document.rewrite_images() could write RGB JPEGs for grayscale and CMYK images while retaining the original /ColorSpace.
 * **Fixed** `5270 <https://github.com/pymupdf/PyMuPDF/issues/5270>`_: delete_page() raises a SWIG TypeError when another page has an invalid UTF-16 GoTo destination
 * **Fixed** `5310 <https://github.com/pymupdf/PyMuPDF/issues/5310>`_: Document.extract_image raises "pixmap may not have alpha to save as JPEG" for a CMYK JPEG with a soft mask
 * **Fixed** `5319 <https://github.com/pymupdf/PyMuPDF/issues/5319>`_: get_text keeps descending-x glyphs in content order, reversing numbers (7,0 → 0,7)
