@@ -7,7 +7,7 @@ Change Log
 New features:
 
 * **Chart-to-table extraction.** With Layout enabled, PyMuPDF4LLM can now extract data from PDF charts as tables in Markdown and JSON output.
-  This feature is off by default. Install ``pymupdf-chart`` separately with ``python -m pip install pymupdf-chart``,
+  This feature is off by default. Install `pymupdf-chart <https://pypi.org/project/pymupdf-chart/>`_ separately with ``python -m pip install pymupdf-chart``,
   then pass ``use_chart=True`` to ``pymupdf4llm.to_markdown()`` or ``pymupdf4llm.to_json()``.
 
 Fixed issues:
