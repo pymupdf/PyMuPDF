@@ -4295,11 +4295,17 @@ PyObject* JM_search_stext_page(fz_stext_page *page, const char *needle)
                 continue;
             }
             for (line = block->u.t.first_line; line; line = line->next) {
+                int break_line = 1;
                 for (ch = line->first_char; ch; ch = ch->next) {
                     if (!fz_is_infinite_rect(rect) &&
                         !JM_rects_overlap(rect, JM_char_bbox(line, ch))) {
-                            goto next_char;
-                        }
+                        continue;
+                    }
+                    // Match the characters omitted by JM_new_buffer_from_stext_page.
+                    if (!ch->next && (line->flags & FZ_STEXT_LINE_FLAGS_JOINED)) {
+                        break_line = 0;
+                        continue;
+                    }
 try_new_match:
                     if (!inside) {
                         if (haystack >= begin) inside = 1;
@@ -4315,9 +4321,8 @@ try_new_match:
                         }
                     }
                     haystack += fz_chartorune(&c, haystack);
-next_char:;
                 }
-                if (*haystack == '\n') {
+                if (break_line && *haystack == '\n') {
                     ++haystack;
                 }
             }
