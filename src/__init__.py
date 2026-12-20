@@ -15442,6 +15442,7 @@ class Quad:
         Return a new quad."""
         if self.is_infinite:
             return INFINITE_QUAD()
+        p = Point(p)
         delta = Matrix(1, 1).pretranslate(p.x, p.y)
         q = self * ~delta * m * delta
         return q

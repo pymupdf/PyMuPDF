@@ -346,3 +346,23 @@ def test_3182():
     pix = pymupdf.Pixmap(os.path.abspath(f'{__file__}/../../tests/resources/img-transparent.png'))
     rect = pymupdf.Rect(0, 0, 100, 100)
     pix.invert_irect(rect)
+
+
+def test_5374():
+    # https://github.com/pymupdf/PyMuPDF/issues/5374: morph() accepts a point-like fixpoint.
+    point = pymupdf.Point(5, 5)
+    matrix = pymupdf.Matrix(2, 3)
+    shapes = (
+        pymupdf.Rect(0, 0, 10, 10).quad,
+        pymupdf.Rect(0, 0, 10, 10),
+        pymupdf.IRect(0, 0, 10, 10),
+    )
+    for shape in shapes:
+        expected = shape.morph(point, matrix)
+        assert shape.morph((5, 5), matrix) == expected
+        assert shape.morph([5, 5], matrix) == expected
+
+    rect = pymupdf.Rect(0, 0, 10, 10)
+    expected = pymupdf.Quad((-5, -5), (15, -5), (-5, 15), (15, 15))
+    assert rect.morph((5, 5), pymupdf.Matrix(2, 2)) == expected
+    assert rect.morph((5, 5), (2, 0, 0, 2, 0, 0)) == expected
