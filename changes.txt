@@ -6,9 +6,9 @@ Change Log
 
 New features:
 
-* **Chart-to-table extraction.** With Layout enabled, PyMuPDF4LLM can now extract data from PDF charts as tables in Markdown and JSON output.
-  This feature is off by default. Install `pymupdf-chart <https://pypi.org/project/pymupdf-chart/>`_ separately with ``python -m pip install pymupdf-chart``,
-  then pass ``use_chart=True`` to ``pymupdf4llm.to_markdown()`` or ``pymupdf4llm.to_json()``.
+* **Chart-to-table extraction.** With Layout enabled, PyMuPDF can now extract data from PDF charts as tables in Markdown and JSON. This feature is off by default.
+  Install `pymupdf-chart <https://pypi.org/project/pymupdf-chart/>`_ separately with ``python -m pip install "pymupdf-chart[table]"``. Chart-to-table extraction requires PyTorch with CUDA (NVIDIA GPU) or MPS (Apple GPU) support.
+  Open the PDF with ``doc = pymupdf.open("report.pdf")``, then call ``doc.to_markdown(use_chart=True)`` or ``doc.to_json(use_chart=True)``.
 
 Fixed issues:
 
@@ -18,7 +18,7 @@ Fixed issues:
 * **Fixed** `5270 <https://github.com/pymupdf/PyMuPDF/issues/5270>`_: delete_page() raises a SWIG TypeError when another page has an invalid UTF-16 GoTo destination
 * **Fixed** `5310 <https://github.com/pymupdf/PyMuPDF/issues/5310>`_: Document.extract_image raises "pixmap may not have alpha to save as JPEG" for a CMYK JPEG with a soft mask
 * **Fixed** `5319 <https://github.com/pymupdf/PyMuPDF/issues/5319>`_: get_text keeps descending-x glyphs in content order, reversing numbers (7,0 → 0,7)
-* **Fixed** `5343 <https://github.com/pymupdf/PyMuPDF/issues/5343>`_: Missing markdown from 4llm
+* **Fixed** `5343 <https://github.com/pymupdf/PyMuPDF/issues/5343>`_: Invisible text could be missing from Markdown on pages that also contain visible text.
 * **Fixed** `5344 <https://github.com/pymupdf/PyMuPDF/issues/5344>`_: insert_pdf() empties the source's /AcroForm/Fields, so later calls from the same source copy no widgets
 
 Other:
@@ -31,7 +31,8 @@ Other:
 * Improved creation of new unique PDF ids;
   this improves the performance of repeated invocations of
   Page.insert_image() and Page.show_pdf_page(), and creation of annotations.
-* Added `invisible_text` arg to `pymupdf4llm.to_markdown()`, allows fix of #5343.
+* With Layout enabled, use ``doc.to_markdown(invisible_text="KEEP", use_ocr=False)`` or ``doc.to_json(invisible_text="KEEP", use_ocr=False)`` to include invisible text from the original PDF without running OCR.
+  ``doc.to_text()`` and ``doc.to_chunks()`` also accept ``invisible_text``. The supported values are ``"KEEP"``, ``"IGNORE"`` and the default ``"KEEP_UNLESS_VISIBLE_TEXT_EXISTS"``.
 
 
 **Changes in version 2.2** (2026-11-26)
