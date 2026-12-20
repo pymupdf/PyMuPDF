@@ -50,3 +50,15 @@ def test_search3():
         needle, flags=pymupdf.TEXTFLAGS_SEARCH | pymupdf.TEXT_PRESERVE_LIGATURES
     )
     assert len(hits) == 1  # only found text without ligatures
+
+
+def test_5377():
+    """Search rectangles must stay aligned across dehyphenated lines."""
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        page.insert_text((50, 100), "hyphen-", fontsize=14)
+        page.insert_text((50, 120), "ated word", fontsize=14)
+        hits = page.search_for("hyphenated")
+        assert [page.get_textbox(r) for r in hits] == ["hyphen", "ated"]
+        hits = page.search_for("word")
+        assert [page.get_textbox(r) for r in hits] == ["word"]
