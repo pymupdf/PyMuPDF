@@ -9,6 +9,7 @@
 import io
 import os
 import re
+import time
 import pymupdf
 from pymupdf import mupdf
 
@@ -359,3 +360,35 @@ def test_4958():
         print(f'test_4958(): orig: {from_rects_orig}')
         print(f'test_4958(): copy: {from_rects_copy}')
         assert from_rects_orig == from_rects_copy
+        
+def test_5370():
+    """If there are no widgets, widgets=True should have minimal impact."""
+
+    options1 = {"links": False, "annots": False, "widgets": True}
+    options2 = {"links": False, "annots": False, "widgets": False}
+    samples1 = 0
+    samples2 = 0
+
+    # Make a large source PDF without any widgets
+    source = pymupdf.open()
+    for _ in range(1000):
+        _ = source.new_page()
+
+    # Copy pages with widgets enabled
+    for i in range(1000):
+        target = pymupdf.open()
+        t0 = time.perf_counter()
+        target.insert_pdf(source, from_page=i, to_page=i, **options1)
+        samples1 += time.perf_counter() - t0
+
+    # Copy pages with widgets disabled
+    for i in range(1000):
+        target = pymupdf.open()
+        t0 = time.perf_counter()
+        target.insert_pdf(source, from_page=i, to_page=i, **options2)
+        samples2 += time.perf_counter() - t0
+
+    # The timings should not differ significantly
+    delta = samples1 - samples2
+    assert 0 < delta < 0.1, f"Timings differ significantly: delta={delta}"
+       
