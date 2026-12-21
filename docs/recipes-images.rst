@@ -17,7 +17,7 @@ This little script will take a document filename and generate a PNG file from ea
 
 The document can be any :ref:`supported type<Supported_File_Types>`.
 
-The script works as a command line tool which expects the filename being supplied as a parameter. The generated image files (1 per page) are stored in the directory of the script::
+Pass the document filename on the command line. The script saves one PNG per page in the current working directory::
 
     import sys, pymupdf  # import the bindings
     fname = sys.argv[1]  # get filename from command line
@@ -26,7 +26,7 @@ The script works as a command line tool which expects the filename being supplie
         pix = page.get_pixmap()  # render page to an image
         pix.save(f"page-{page.number}.png")  # store image as a PNG
 
-The script directory will now contain PNG image files named *page-0.png*, *page-1.png*, etc. Pictures have the dimension of their pages with width and height rounded to integers, e.g. 595 x 842 pixels for an A4 portrait sized page. They will have a resolution of 96 dpi in x and y dimension and have no transparency. You can change all that -- for how to do this, read the next sections.
+The files are named *page-0.png*, *page-1.png*, and so on. Pictures have the dimension of their pages with width and height rounded to integers, e.g. 595 x 842 pixels for an A4 portrait sized page. They will have a resolution of 96 dpi in x and y dimension and have no transparency. You can change all that -- for how to do this, read the next sections.
 
 ----------
 
