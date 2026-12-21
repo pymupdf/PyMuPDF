@@ -424,3 +424,44 @@ def test_4613():
         print(f'test_4613(): {scale_low=}: {spare_height=} {scale=}')
         assert spare_height == -1
         assert scale == scale_low
+
+
+def test_5155():
+    text = '\u0939\u093f\u0928\u094d\u0926\u0940'
+    top = os.path.normpath(f'{__file__}/../..')
+    css = textwrap.dedent(
+            '''
+            @font-face {
+                font-family: Indic;
+                src: url(NotoSerifDevanagari-Regular.otf);
+            }
+            div {
+                font-family: Indic;
+                font-size: 24px;
+            }
+            ''',
+            )
+    with pymupdf.open() as document:
+        page = document.new_page()
+        spare, scale = page.insert_htmlbox(
+                pymupdf.Rect(50, 50, 400, 150),
+                f'<div>{text}</div>',
+                css=css,
+                archive=pymupdf.Archive(top),
+                scale_low=1,
+                )
+        assert spare >= 0 and scale == 1
+        data = document.tobytes()
+
+    with pymupdf.open(stream=data, filetype='pdf') as document:
+        extracted = document[0].get_text('text').strip()
+
+    print(f'     {text=}')
+    print(f'{extracted=}')
+    wt = pymupdf.TOOLS.mupdf_warnings()
+    if pymupdf.mupdf_version_tuple >= (1, 29):
+        assert extracted == text, f'Unicode round-trip failure: {extracted!r}'
+    else:
+        assert extracted != text, f'Did not get expected error.'
+    assert 'cannot locate font' in wt
+
