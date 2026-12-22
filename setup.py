@@ -157,6 +157,10 @@ Environmental variables:
     
     PYMUPDF_SETUP_PY_LIMITED_API
         If not '0', we build for current Python's stable ABI.
+
+        However if PYMUPDF_SETUP_THREAD_SAFE=1 the default is to not build for
+        the stable ABI because, as of 2026-12-22 Python does not support it
+        with free threads.
     
     PYMUPDF_SETUP_REQUIRE_LAYOUT_4LLM
         If '0', we do not depend on empty pymupdf_layout/pymupdf4llm packages.
@@ -279,21 +283,24 @@ PYMUPDF_SETUP_PATH_4LLM = os.environ.get('PYMUPDF_SETUP_PATH_4LLM')
 
 PYMUPDF_SETUP_REQUIRE_LAYOUT_4LLM = os.environ.get('PYMUPDF_SETUP_REQUIRE_LAYOUT_4LLM')
 
+Py_GIL_DISABLED = sysconfig.get_config_var('Py_GIL_DISABLED')
 
 if PYMUPDF_SETUP_THREAD_SAFE == '1':
-    Py_GIL_DISABLED = sysconfig.get_config_var('Py_GIL_DISABLED')
     assert Py_GIL_DISABLED == 1, (
             f'{PYMUPDF_SETUP_THREAD_SAFE=} requires free-threading python, but {Py_GIL_DISABLED=}.'
             )
 
 if PYMUPDF_SETUP_PY_LIMITED_API is None:
-    if PYMUPDF_SETUP_THREAD_SAFE == '1':
+    if Py_GIL_DISABLED:
         # 2026-12-15: Python has no support for limited api and free threads.
+        # See PEP 803 and PEP 809
         g_py_limited_api = False
     else:
+        assert PYMUPDF_SETUP_THREAD_SAFE != '1'
         g_py_limited_api = True
 else:
-    g_py_limited_api = (PYMUPDF_SETUP_PY_LIMITED_API != '0')
+    assert PYMUPDF_SETUP_PY_LIMITED_API in ('0', '1'), f'{PYMUPDF_SETUP_PY_LIMITED_API=}'
+    g_py_limited_api = (PYMUPDF_SETUP_PY_LIMITED_API == '1')
 
 
 # PyMuPDF version.
@@ -1062,7 +1069,7 @@ def build_mupdf_windows(
                 os.utime(mupdf_config_h, (st.st_atime, st.st_mtime))
     
     if PYMUPDF_SETUP_THREAD_SAFE == '1':
-        build_prefix += 'locking-'
+        windows_build_tail += 'locking-'
     if g_py_limited_api:
         windows_build_tail += f'-Py_LIMITED_API_{pipcl.current_py_limited_api()}'
     if PYMUPDF_SETUP_FAKE_NOGIL == '1' or PYMUPDF_SETUP_THREAD_SAFE=='1':
