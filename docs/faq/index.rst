@@ -1016,7 +1016,14 @@ FAQ
     doc.insert_pdf(src, from_page=0, to_page=4)  # pages 1-5 (0-based)
     doc.save("output.pdf")</code></pre>
     </div>
-    <p style="text-indent: 20px;">You can also <a href="https://developer.pdf.co/api/pdf-split/by-pages?utm_source=pymupdf_docs&utm_medium=referral&utm_campaign=rtd_cloud_recipes&utm_content=faq-page-range">save a page range as a separate PDF with PDF.co.</a></p>
+
+    <div class="admonition seealso">
+        <p class="admonition-title">See also</p>
+        <p>
+            <a class="reference external" href="https://pdf.co/tutorials/split-pdf-from-google-drive-folder?utm_source=pymupdf_docs&utm_medium=referral&utm_campaign=rtd_workflows_v2&utm_content=faq-page-range">Separate the cover from each three-page packet added to Google Drive</a>
+        </p>
+    </div>
+
     </div>
 
     <div class="faq">

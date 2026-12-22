@@ -6192,10 +6192,10 @@ class Document:
 
     def page_xref(self, pno):
         """Get xref of page number."""
-        if g_use_extra:
-            return extra.page_xref( self.this, pno)
         if self.is_closed:
             raise ValueError("document closed")
+        if not self.is_pdf:
+            return 0
         page_count = mupdf.fz_count_pages(self.this)
         n = pno
         if n < 0:
@@ -11341,41 +11341,6 @@ class Page:
                   0 - remove text
                   1 - ignore text
         """
-
-        def center_rect(annot_rect, new_text, font, fsize):
-            """Calculate minimal sub-rectangle for the overlay text.
-
-            Notes:
-                Because 'insert_textbox' supports no vertical text centering,
-                we calculate an approximate number of lines here and return a
-                sub-rect with smaller height, which should still be sufficient.
-            Args:
-                annot_rect: the annotation rectangle
-                new_text: the text to insert.
-                font: the fontname. Must be one of the CJK or Base-14 set, else
-                    the rectangle is returned unchanged.
-                fsize: the fontsize
-            Returns:
-                A rectangle to use instead of the annot rectangle.
-            """
-            if not new_text or annot_rect.width <= EPSILON:
-                return annot_rect
-            try:
-                text_width = get_text_length(new_text, font, fsize)
-            except (ValueError, mupdf.FzErrorBase):  # unsupported font
-                if g_exceptions_verbose:
-                    exception_info()
-                return annot_rect
-            line_height = fsize * 1.2
-            limit = annot_rect.width
-            h = math.ceil(text_width / limit) * line_height  # estimate rect height
-            if h >= annot_rect.height:
-                return annot_rect
-            r = annot_rect
-            y = (annot_rect.tl.y + annot_rect.bl.y - h) * 0.5
-            r.y0 = y
-            return r
-
         CheckParent(page)
         doc = page.parent
         if doc.is_encrypted or doc.is_closed:
@@ -11405,27 +11370,22 @@ class Page:
             if fill:
                 shape.draw_rect(annot_rect)  # colorize the rect background
                 shape.finish(fill=fill, color=fill)
-            if "text" in redact.keys():  # if we also have text
-                new_text = redact["text"]
-                align = redact.get("align", 0)
+            new_text = redact.get("text", "")
+            if new_text:  # if we also have text
+                align = redact.get("align", 0)  # left alignment by default
                 fname = redact["fontname"]
                 fsize = redact["fontsize"]
                 color = redact["text_color"]
-                # try finding vertical centered sub-rect
-                trect = center_rect(annot_rect, new_text, fname, fsize)
-
-                rc = -1
-                while rc < 0 and fsize >= 4:  # while not enough room
-                    # (re-) try insertion
-                    rc = shape.insert_textbox(
-                        trect,
-                        new_text,
-                        fontname=fname,
-                        fontsize=fsize,
-                        color=color,
-                        align=align,
-                    )
-                    fsize -= 0.5  # reduce font if unsuccessful
+                rc = shape.insert_textbox(
+                    page.rect & annot_rect,
+                    new_text,
+                    fontname=fname,
+                    fontsize=fsize,
+                    color=color,
+                    align=align,
+                    valign=2,  # always center vertically
+                    min_fontsize=1,  # make sure we succeed
+                )
         shape.commit()  # append new contents object
         return True
 
@@ -13489,6 +13449,7 @@ class Page:
             fontfile: OptStr = None,
             fontname: str = "helv",
             fontsize: float = 11,
+            min_fontsize: OptFloat = None,
             lineheight: OptFloat = None,
             miter_limit: float = 1,
             morph: OptSeq = None,
@@ -13498,6 +13459,7 @@ class Page:
             rotate: int = 0,
             set_simple: int = 0,
             stroke_opacity: float = 1,
+            valign: int = 1,
             ) -> float:
         """Insert text into a given rectangle.
 
@@ -13509,10 +13471,15 @@ class Page:
             fontname: a Base-14 font, font name or '/name'
             fontfile: name of a font file
             fontsize: font size
+            min_fontsize: optional minimum font size for automatic fitting.
+                If provided, reduce fontsize as needed to fit the text.
+                Raise ValueError if the text does not fit at min_fontsize.
+                If None, retain the original behavior.
             lineheight: overwrite the font property
             color: RGB color triple
             expandtabs: handles tabulators with string function
             align: left, center, right, justified
+            valign: 1 = top, 2 = center, 3 = bottom
             rotate: 0, 90, 180, or 270 degrees
             morph: morph box with a matrix and a fixpoint
             overlay: put text in foreground or background
@@ -13524,6 +13491,7 @@ class Page:
             rect,
             buffer,
             fontsize=fontsize,
+            min_fontsize=min_fontsize,
             lineheight=lineheight,
             fontname=fontname,
             fontfile=fontfile,
@@ -13536,6 +13504,7 @@ class Page:
             miter_limit=miter_limit,
             border_width=border_width,
             align=align,
+            valign=valign,
             rotate=rotate,
             morph=morph,
             stroke_opacity=stroke_opacity,
@@ -16328,6 +16297,7 @@ class Shape:
         fontfile: OptStr = None,
         fontname: OptStr = "helv",
         fontsize: float = 11,
+        min_fontsize: OptFloat = None,
         lineheight: OptFloat = None,
         miter_limit: float = 1,
         morph: OptSeq = None,
@@ -16336,6 +16306,7 @@ class Shape:
         rotate: int = 0,
         set_simple: bool = 0,
         stroke_opacity: float = 1,
+        valign: int = 1,
     ) -> float:
         """Insert text into a given rectangle.
 
@@ -16352,14 +16323,63 @@ class Shape:
             border_width -- thickness of glyph borders as percentage of fontsize
             expandtabs -- handles tabulators with string function
             align -- left, center, right, justified
+            valign -- 1 = top, 2 = center, 3 = bottom
             rotate -- 0, 90, 180, or 270 degrees
             morph -- morph box with a matrix and a fixpoint
         Returns:
             unused or deficit rectangle area (float)
         """
+        if min_fontsize and fontsize:
+            if not 0 < min_fontsize <= fontsize:
+                raise ValueError(
+                    "min_fontsize must be positive and <= fontsize"
+                )
+
+            # Capture the original arguments before introducing local variables.
+            kwargs = locals().copy()
+            kwargs.pop("self")
+            kwargs["min_fontsize"] = None
+
+            def insert_at_size(size):
+                kwargs["fontsize"] = size
+                return self.insert_textbox(**kwargs)
+
+            def probe(size):
+                text_cont = self.text_cont
+                shape_rect = self.rect
+                try:
+                    return insert_at_size(size)
+                finally:
+                    self.text_cont = text_cont
+                    self.rect = shape_rect
+
+            # Try the requested font size first.
+            result = probe(fontsize)
+            if result >= 0:
+                return insert_at_size(fontsize)
+
+            # Ensure that the minimum font size fits.
+            if probe(min_fontsize) < 0:
+                raise ValueError("Text does not fit at min_fontsize")
+
+            # Approximate the largest fitting font size.
+            low = min_fontsize
+            high = fontsize
+
+            while high - low > 0.05:
+                size = (low + high) / 2
+                if probe(size) >= 0:
+                    low = size
+                else:
+                    high = size
+
+            return insert_at_size(low)
+
         rect = Rect(rect)
         if rect.is_empty or rect.is_infinite:
             raise ValueError("text box must be finite and not empty")
+        if valign not in (TEXT_VALIGN_TOP, TEXT_VALIGN_CENTER, TEXT_VALIGN_BOTTOM):
+            raise ValueError("valign must be 1 (top), 2 (center), or 3 (bottom)")
 
         color_str = ColorCode(color, "c")
         fill_str = ColorCode(fill, "f")
@@ -16474,36 +16494,40 @@ class Shape:
         # adjust for text orientation / rotation
         # ---------------------------------------------------------------------
         progr = 1  # direction of line progress
-        c_pnt = Point(0, fontsize * ascender)  # used for line progress
+        c_pnt = Point(0, fontsize * ascender)
         if rot == 0:  # normal orientation
-            point = rect.tl + c_pnt  # line 1 is 'lheight' below top
+            point = rect.tl + c_pnt
             maxwidth = rect.width  # pixels available in one line
-            maxheight = rect.height  # available text height
+            last_origin = rect.bl  # last acceptable insertion point
+            progress = Point(0, progr)  # progress vector
 
         elif rot == 90:  # rotate counter clockwise
-            c_pnt = Point(fontsize * ascender, 0)  # progress in x-direction
-            point = rect.bl + c_pnt  # line 1 'lheight' away from left
+            c_pnt = Point(fontsize * ascender, 0)
+            point = rect.bl + c_pnt
             maxwidth = rect.height  # pixels available in one line
-            maxheight = rect.width  # available text height
             cm += cmp90
+            last_origin = rect.br  # last acceptable insertion point
+            progress = Point(progr, 0)  # progress vector
 
         elif rot == 180:  # text upside down
             # progress upwards in y direction
             c_pnt = -Point(0, fontsize * ascender)
-            point = rect.br + c_pnt  # line 1 'lheight' above bottom
+            point = rect.br + c_pnt
             maxwidth = rect.width  # pixels available in one line
             progr = -1  # subtract lheight for next line
-            maxheight =rect.height  # available text height
             cm += cm180
+            last_origin = rect.tr  # last acceptable insertion point
+            progress = Point(0, progr)  # progress vector
 
         else:  # rotate clockwise (270 or -90)
             # progress from right to left
             c_pnt = -Point(fontsize * ascender, 0)
-            point = rect.tr + c_pnt  # line 1 'lheight' left of right
+            point = rect.tr + c_pnt
             maxwidth = rect.height  # pixels available in one line
             progr = -1  # subtract lheight for next line
-            maxheight = rect.width  # available text height
             cm += cmm90
+            last_origin = rect.tl  # last acceptable insertion point
+            progress = Point(progr, 0)  # progress vector
 
         # =====================================================================
         # line loop
@@ -16565,18 +16589,18 @@ class Shape:
         # compute used part of the textbox
         if text.endswith("\n"):
             text = text[:-1]
-        lb_count = text.count("\n") + 1  # number of lines written
+        lb_count = text.count("\n")
 
-        # text height = line count * line height plus one descender value
-        text_height = lheight * lb_count - descender * fontsize
+        # Include the font's descender beyond the final baseline.
+        last_insertion = point + progress * (lb_count * lheight)
+        more = (last_origin - last_insertion) * progress + min(descender, 0) * fontsize
 
-        more = text_height - maxheight  # difference to height limit
-        if more > EPSILON:  # landed too much outside rect
-            return (-1) * more  # return deficit, don't output
+        if more < 0:  # landed outside rect
+            return more  # return deficit, don't output
 
-        more = abs(more)
-        if more < EPSILON:
-            more = 0  # don't bother with epsilons
+        if valign != TEXT_VALIGN_TOP:
+            point += progress * (more * (valign - 1) / 2)
+
         nres = f"\nq\n{bdc}{alpha}BT\n" + cm  # initialize output buffer
         templ = lambda a, b, c, d: f"1 0 0 1 {_format_g((a, b))} Tm /{c} {_format_g(d)} Tf "
         # center, right, justify: output each line with its own specifics
@@ -16585,7 +16609,7 @@ class Shape:
         for i, t in enumerate(text_t):
             spacing = 0
             pl = maxwidth - pixlen(t)  # length of empty line part
-            pnt = point + c_pnt * (i * lheight_factor)  # text start of line
+            pnt = point + progress * (i * lheight)
             if align == 1:  # center: right shift by half width
                 if rot in (0, 180):
                     pnt = pnt + Point(pl / 2, 0) * progr
@@ -17779,12 +17803,13 @@ class TextWriter:
         return text
 
     def fill_textbox(
-            writer: 'TextWriter',
+            self,
             rect: rect_like,
             text: typing.Union[str, list],
             pos: point_like = None,
             font: typing.Optional[Font] = None,
             fontsize: float = 11,
+            min_fontsize: OptFloat = None,
             lineheight: OptFloat = None,
             align: int = 0,
             warn: bool = None,
@@ -17794,118 +17819,42 @@ class TextWriter:
         """Fill a rectangle with text.
 
         Args:
-            writer: pymupdf.TextWriter object (= "self")
+            self: pymupdf.TextWriter object.
             rect: rect-like to receive the text.
             text: string or list/tuple of strings.
             pos: point-like start position of first word.
             font: pymupdf.Font object (default pymupdf.Font('helv')).
-            fontsize: the fontsize.
-            lineheight: overwrite the font property
-            align: (int) 0 = left, 1 = center, 2 = right, 3 = justify
-            warn: (bool) text overflow action: none, warn, or exception
-            right_to_left: (bool) indicate right-to-left language.
+            fontsize: initial (maximum) fontsize.
+            min_fontsize: minimum fontsize for automatic reduction.
+                None disables automatic reduction.
+            lineheight: overwrite the font property.
+            align: 0 = left, 1 = center, 2 = right, 3 = justify.
+            warn: text overflow action: none, warn, or exception.
+            right_to_left: indicate right-to-left language.
+            small_caps: use small capitals.
         """
         rect = Rect(rect)
         if rect.is_empty:
-            raise ValueError("fill rect must not empty.")
+            raise ValueError("fill rect must not be empty.")
         if type(font) is not Font:
             font = Font("helv")
 
-        def textlen(x):
-            """Return length of a string."""
-            return font.text_length(
-                x, fontsize=fontsize, small_caps=small_caps
-            )  # abbreviation
-
-        def char_lengths(x):
-            """Return list of single character lengths for a string."""
-            return font.char_lengths(x, fontsize=fontsize, small_caps=small_caps)
-
-        def append_this(pos, text):
-            ret = writer.append(
-                    pos, text, font=font, fontsize=fontsize, small_caps=small_caps
-                    )
-            return ret
-
-        tolerance = fontsize * 0.2  # extra distance to left border
-        space_len = textlen(" ")
-        std_width = rect.width - tolerance
-        std_start = rect.x0 + tolerance
-
-        def norm_words(width, words):
-            """Cut any word in pieces no longer than 'width'."""
-            nwords = []
-            word_lengths = []
-            for w in words:
-                wl_lst = char_lengths(w)
-                wl = sum(wl_lst)
-                if wl <= width:  # nothing to do - copy over
-                    nwords.append(w)
-                    word_lengths.append(wl)
-                    continue
-
-                # word longer than rect width - split it in parts
-                n = len(wl_lst)
-                while n > 0:
-                    wl = sum(wl_lst[:n])
-                    if wl <= width:
-                        nwords.append(w[:n])
-                        word_lengths.append(wl)
-                        w = w[n:]
-                        wl_lst = wl_lst[n:]
-                        n = len(wl_lst)
-                    else:
-                        n -= 1
-            return nwords, word_lengths
-
-        def output_justify(start, line):
-            """Justified output of a line."""
-            # ignore leading / trailing / multiple spaces
-            words = [w for w in line.split(" ") if w != ""]
-            nwords = len(words)
-            if nwords == 0:
-                return
-            if nwords == 1:  # single word cannot be justified
-                append_this(start, words[0])
-                return
-            tl = sum([textlen(w) for w in words])  # total word lengths
-            gaps = nwords - 1  # number of word gaps
-            gapl = (std_width - tl) / gaps  # width of each gap
-            for w in words:
-                _, lp = append_this(start, w)  # output one word
-                start.x = lp.x + gapl  # next start at word end plus gap
-            return
+        if min_fontsize is not None:
+            if not 0 < min_fontsize <= fontsize:
+                raise ValueError(
+                    "Must have 0 < min_fontsize <= fontsize."
+                )
 
         asc = font.ascender
         dsc = font.descender
         if not lineheight:
-            if asc - dsc <= 1:
-                lheight = 1.2
-            else:
-                lheight = asc - dsc
+            lheight = 1.2 if asc - dsc <= 1 else asc - dsc
         else:
             lheight = lineheight
 
-        LINEHEIGHT = fontsize * lheight  # effective line height
-        width = std_width  # available horizontal space
+        # Preserve the original position for all layout probes.
+        fixed_pos = Point(pos) if pos is not None else None
 
-        # starting point of text
-        if pos is not None:
-            pos = Point(pos)
-        else:  # default is just below rect top-left
-            pos = rect.tl + (tolerance, fontsize * asc)
-        if pos not in rect:
-            raise ValueError("Text must start in rectangle.")
-
-        # calculate displacement factor for alignment
-        if align == TEXT_ALIGN_CENTER:
-            factor = 0.5
-        elif align == TEXT_ALIGN_RIGHT:
-            factor = 1.0
-        else:
-            factor = 0
-
-        # split in lines if just a string was given
         if type(text) is str:
             textlines = text.splitlines()
         else:
@@ -17913,57 +17862,180 @@ class TextWriter:
             for line in text:
                 textlines.extend(line.splitlines())
 
-        max_lines = int((rect.y1 - pos.y) / LINEHEIGHT) + 1
+        if right_to_left:
+            textlines = [
+                self.clean_rtl(line) for line in textlines
+            ]
 
-        new_lines = []  # the final list of textbox lines
-        no_justify = []  # no justify for these line numbers
-        for i, line in enumerate(textlines):
-            if line in ("", " "):
-                new_lines.append((line, space_len))
-                width = rect.width - tolerance
-                no_justify.append((len(new_lines) - 1))
-                continue
-            if i == 0:
-                width = rect.x1 - pos.x
+        if align == TEXT_ALIGN_CENTER:
+            factor = 0.5
+        elif align == TEXT_ALIGN_RIGHT:
+            factor = 1.0
+        else:
+            factor = 0
+
+        def layout(size):
+            """Calculate layout without modifying the writer.
+
+            Return (lines, no_justify, max_lines, start_pos,
+                    std_start, std_width, line_height).
+            """
+            tolerance = size * 0.2
+            std_width = rect.width - tolerance
+            std_start = rect.x0 + tolerance
+            line_height = size * lheight
+
+            def textlen(x):
+                return font.text_length(
+                    x, fontsize=size, small_caps=small_caps
+                )
+
+            def char_lengths(x):
+                return font.char_lengths(
+                    x, fontsize=size, small_caps=small_caps
+                )
+
+            space_len = textlen(" ")
+
+            if fixed_pos is None:
+                start_pos = rect.tl + (
+                    tolerance, size * asc
+                )
             else:
-                width = rect.width - tolerance
+                start_pos = Point(fixed_pos)
 
-            if right_to_left:  # reverses Arabic / Hebrew text front to back
-                line = writer.clean_rtl(line)
-            tl = textlen(line)
-            if tl <= width:  # line short enough
-                new_lines.append((line, tl))
-                no_justify.append((len(new_lines) - 1))
-                continue
+            if start_pos not in rect:
+                raise ValueError("Text must start in rectangle.")
 
-            # we need to split the line in fitting parts
-            words = line.split(" ")  # the words in the line
+            max_lines = max(
+                0,
+                int((rect.y1 - start_pos.y) / line_height) + 1
+            )
 
-            # cut in parts any words that are longer than rect width
-            words, word_lengths = norm_words(width, words)
+            def norm_words(width, words):
+                """Split words into parts fitting the width."""
+                nwords = []
+                word_lengths = []
 
-            n = len(words)
-            while True:
-                line0 = " ".join(words[:n])
-                wl = sum(word_lengths[:n]) + space_len * (n - 1)
-                if wl <= width:
-                    new_lines.append((line0, wl))
+                for word in words:
+                    lengths = char_lengths(word)
+                    if sum(lengths) <= width:
+                        nwords.append(word)
+                        word_lengths.append(sum(lengths))
+                        continue
+
+                    while word:
+                        n = len(lengths)
+                        while n > 0 and sum(lengths[:n]) > width:
+                            n -= 1
+
+                        if n == 0:
+                            raise ValueError(
+                                "Rectangle too narrow for text."
+                            )
+
+                        nwords.append(word[:n])
+                        word_lengths.append(sum(lengths[:n]))
+                        word = word[n:]
+                        lengths = lengths[n:]
+
+                return nwords, word_lengths
+
+            new_lines = []
+            no_justify = []
+
+            for i, line in enumerate(textlines):
+                if line in ("", " "):
+                    new_lines.append((line, space_len))
+                    no_justify.append(len(new_lines) - 1)
+                    continue
+
+                width = (
+                    rect.x1 - start_pos.x
+                    if i == 0
+                    else std_width
+                )
+
+                tl = textlen(line)
+                if tl <= width:
+                    new_lines.append((line, tl))
+                    no_justify.append(len(new_lines) - 1)
+                    continue
+
+                words = line.split(" ")
+                words, word_lengths = norm_words(width, words)
+
+                while words:
+                    n = len(words)
+                    while n > 0:
+                        wl = (
+                            sum(word_lengths[:n])
+                            + space_len * (n - 1)
+                        )
+                        if wl <= width:
+                            break
+                        n -= 1
+
+                    if n == 0:
+                        raise ValueError(
+                            "Rectangle too narrow for text."
+                        )
+
+                    new_lines.append((" ".join(words[:n]), wl))
                     words = words[n:]
                     word_lengths = word_lengths[n:]
-                    n = len(words)
-                    line0 = None
-                else:
-                    n -= 1
 
-                if len(words) == 0:
-                    break
-                assert n
+            no_justify.append(len(new_lines) - 1)
 
-        # -------------------------------------------------------------------------
-        # List of lines created. Each item is (text, tl), where 'tl' is the PDF
-        # output length (float) and 'text' is the text. Except for justified text,
-        # this is output-ready.
-        # -------------------------------------------------------------------------
+            return (
+                new_lines,
+                no_justify,
+                max_lines,
+                start_pos,
+                std_start,
+                std_width,
+                line_height,
+            )
+
+        # First try the requested fontsize.
+        result = layout(fontsize)
+
+        if min_fontsize is not None:
+            if len(result[0]) > result[2]:
+                # The minimum fontsize must fit.
+                min_result = layout(min_fontsize)
+                if len(min_result[0]) > min_result[2]:
+                    raise ValueError(
+                        "Text does not fit at min_fontsize."
+                    )
+
+                low = min_fontsize
+                high = fontsize
+                result = min_result
+
+                # Find the largest fitting fontsize.
+                while high - low > 0.05:
+                    size = (low + high) / 2
+                    probe = layout(size)
+
+                    if len(probe[0]) <= probe[2]:
+                        low = size
+                        result = probe
+                    else:
+                        high = size
+
+                fontsize = low
+
+        (
+            new_lines,
+            no_justify,
+            max_lines,
+            start_pos,
+            std_start,
+            std_width,
+            LINEHEIGHT,
+        ) = result
+
         nlines = len(new_lines)
         if nlines > max_lines:
             msg = f"Only fitting {max_lines} of {nlines} lines."
@@ -17974,35 +18046,67 @@ class TextWriter:
             else:
                 raise ValueError(msg)
 
-        start = Point()
-        no_justify += [len(new_lines) - 1]  # no justifying of last line
-        for i in range(max_lines):
-            try:
-                line, tl = new_lines.pop(0)
-            except IndexError:
-                if g_exceptions_verbose >= 2:   exception_info()
-                break
+        def append_this(pos, value):
+            return self.append(
+                pos, value,
+                font=font,
+                fontsize=fontsize,
+                small_caps=small_caps,
+            )
 
-            if right_to_left:  # Arabic, Hebrew
+        def output_justify(start, line):
+            words = [w for w in line.split(" ") if w]
+            if not words:
+                return
+            if len(words) == 1:
+                append_this(start, words[0])
+                return
+
+            tl = sum(
+                font.text_length(
+                    w, fontsize=fontsize,
+                    small_caps=small_caps
+                )
+                for w in words
+            )
+            gapl = (std_width - tl) / (len(words) - 1)
+
+            for w in words:
+                _, lp = append_this(start, w)
+                start.x = lp.x + gapl
+
+        # Only now modify the TextWriter.
+        remaining = new_lines[max_lines:]
+        start = Point(start_pos)
+
+        for i, (line, tl) in enumerate(new_lines[:max_lines]):
+            if right_to_left:
                 line = "".join(reversed(line))
 
-            if i == 0:  # may have different start for first line
-                start = pos
+            width = (
+                rect.x1 - start_pos.x
+                if i == 0
+                else std_width
+            )
 
-            if align == TEXT_ALIGN_JUSTIFY and i not in no_justify and tl < std_width:
+            if i == 0:
+                start = Point(start_pos)
+
+            if (
+                align == TEXT_ALIGN_JUSTIFY
+                and i not in no_justify
+                and tl < std_width
+            ):
                 output_justify(start, line)
-                start.x = std_start
-                start.y += LINEHEIGHT
-                continue
+            else:
+                if i > 0 or start_pos.x == std_start:
+                    start.x += (width - tl) * factor
+                append_this(start, line)
 
-            if i > 0 or pos.x == std_start:  # left, center, right alignments
-                start.x += (width - tl) * factor
-
-            append_this(start, line)
             start.x = std_start
             start.y += LINEHEIGHT
 
-        return new_lines  # return non-written lines
+        return remaining
 
     def write_text(self, page, color=None, opacity=-1, overlay=1, morph=None, matrix=None, render_mode=0, oc=0):
         """Write the text to a PDF page having the TextWriter's page size.
@@ -18482,6 +18586,10 @@ TEXT_ALIGN_LEFT = 0
 TEXT_ALIGN_CENTER = 1
 TEXT_ALIGN_RIGHT = 2
 TEXT_ALIGN_JUSTIFY = 3
+
+TEXT_VALIGN_TOP = 1
+TEXT_VALIGN_CENTER = 2
+TEXT_VALIGN_BOTTOM = 3
 
 TEXT_FONT_SUPERSCRIPT = 1
 TEXT_FONT_ITALIC = 2
