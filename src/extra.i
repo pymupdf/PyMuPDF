@@ -3396,6 +3396,45 @@ int _as_words(fz_stext_block *block, mupdf::FzBuffer& buff, fz_rect tp_rect, PyO
 }
 
 
+//-----------------------------------------------------------------------------
+// Text of the characters whose bbox overlaps a rectangle.
+//-----------------------------------------------------------------------------
+PyObject* extractTextbox(mupdf::FzStextPage& this_tpage, mupdf::FzRect& area)
+{
+    mupdf::FzBuffer buff = mupdf::fz_new_buffer(1024);
+    int need_new_line = 0;
+    for (fz_stext_block *block = this_tpage.m_internal->first_block; block; block = block->next)
+    {
+        if (block->type != FZ_STEXT_BLOCK_TEXT)
+        {
+            continue;
+        }
+        for (fz_stext_line *line = block->u.t.first_line; line; line = line->next)
+        {
+            int line_had_text = 0;
+            for (fz_stext_char *ch = line->first_char; ch; ch = ch->next)
+            {
+                if (!JM_rects_overlap(*area.internal(), JM_char_bbox(line, ch)))
+                {
+                    continue;
+                }
+                line_had_text = 1;
+                if (need_new_line)
+                {
+                    mupdf::ll_fz_append_byte(buff.m_internal, 10);
+                    need_new_line = 0;
+                }
+                JM_append_rune(buff.m_internal, ch->c);
+            }
+            if (line_had_text)
+            {
+                need_new_line = 1;
+            }
+        }
+    }
+    return JM_EscapeStrFromBuffer(buff);
+}
+
 PyObject* extractWORDS(mupdf::FzStextPage& this_tpage, PyObject *delimiters)
 {
     int block_n = -1;
@@ -4552,6 +4591,7 @@ mupdf::FzRect JM_make_spanlist(
 
 PyObject* extractWORDS(mupdf::FzStextPage& this_tpage, PyObject *delimiters);
 PyObject* extractBLOCKS(mupdf::FzStextPage& self);
+PyObject* extractTextbox(mupdf::FzStextPage& this_tpage, mupdf::FzRect& area);
 
 PyObject* link_uri(mupdf::FzLink& link);
 
