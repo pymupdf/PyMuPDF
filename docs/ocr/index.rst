@@ -183,14 +183,7 @@ In this way RapidOCR can be used as an alternative OCR engine to Tesseract for a
 RapidOCR & Tesseract Side-by-Side
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-If both OCR engines are installed, Tesseract and one of RapidOCR / RapidOCR-ONNXRuntime, they can be combined together.
-
-The following conditions apply:
-
-- RapidOCR version is `rapidocr_onnxruntime` & Tesseract is available then they are combined together **by default**.
-- RapidOCR 3.9.1 or later: no combination by default, but can be combined with Tesseract if required.
-
-This pre-made default callable OCR function can be found in the ``pymupdf4llm.ocr`` module as ``rapidtess_api.exec_ocr``.
+If both OCR engines are installed, Tesseract and one of RapidOCR / RapidOCR-ONNXRuntime, they can be combined together. This pre-made default callable OCR function can be found in the ``pymupdf4llm.ocr`` module as ``rapidtess_api.exec_ocr``.
 
 **Example**
 

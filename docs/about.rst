@@ -84,7 +84,7 @@ The following table illustrates what features the products offer:
      - *as PyMuPDF* and:
        `DOC`/`DOCX`, `XLS`/`XLSX`, `PPT`/`PPTX`, `HWP`/`HWPX`
    * - **Output Documents**
-     - Can convert any input document to `PDF`, Markdown (`MD`), `JSON`,`TXT`,`SVG`, Image
+     - Can convert any input document to `PDF`, Markdown (`MD`), `JSON`, `TXT`, `SVG`, Image
      - *as PyMuPDF*
    * - **Page Analysis**
      - Advanced Page Analysis with trained data for enhanced results
