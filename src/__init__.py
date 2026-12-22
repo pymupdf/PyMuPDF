@@ -22544,6 +22544,7 @@ def JM_search_stext_page(page, needle):
         if block.m_internal.type != mupdf.FZ_STEXT_BLOCK_TEXT:
             continue
         for line in block:
+            break_line = True
             for ch in line:
                 i += 1
                 if not mupdf.fz_is_infinite_rect(rect):
@@ -22551,6 +22552,9 @@ def JM_search_stext_page(page, needle):
                     if not JM_rects_overlap(rect, r):
                         #goto next_char;
                         continue
+                if not ch.m_internal.next and (line.m_internal.flags & mupdf.FZ_STEXT_LINE_FLAGS_JOINED):
+                    break_line = False
+                    continue
                 while 1:
                     #try_new_match:
                     if not inside:
@@ -22574,7 +22578,7 @@ def JM_search_stext_page(page, needle):
                     break
                 haystack += 1
                 #next_char:;
-            if haystack_string[haystack] == '\n':
+            if break_line and haystack_string[haystack] == '\n':
                 haystack += 1
         assert haystack_string[haystack] == '\n', \
                 f'{haystack=} {haystack_string[haystack]=}'
