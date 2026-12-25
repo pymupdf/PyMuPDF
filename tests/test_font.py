@@ -384,3 +384,49 @@ def test_5049():
     path_out = os.path.normpath(f'{__file__}/../../tests/test_5049_out.pdf')
     exam.save(path_out, garbage=4, deflate=True, clean=True)
     exam.close()
+
+
+def test_insert_font_nested_resource_collision():
+    """A font name in a Form XObject is not a page-level font resource."""
+    with pymupdf.open() as form, pymupdf.open() as doc:
+        source = form.new_page(width=220, height=100)
+        source.insert_font(fontname="SharedName", fontbuffer=pymupdf.Font("helv").buffer)
+        source.insert_text((10, 20), "Nested text", fontname="SharedName")
+
+        page = doc.new_page(width=220, height=100)
+        page.show_pdf_page(page.rect, form, 0)
+        existing = [f for f in page.get_fonts(full=True) if f[4] == "SharedName"]
+        assert len(existing) == 1 and existing[0][-1] != 0
+
+        # Request a different font with a name already used inside the Form.
+        xref = page.insert_font(
+            fontname="SharedName", fontbuffer=pymupdf.Font("cour").buffer
+        )
+        assert xref != existing[0][0]
+        assert any(
+            f[0] == xref and f[4] == "SharedName" and f[-1] == 0
+            for f in page.get_fonts(full=True)
+        )
+        # A second insertion with no buffer must reuse the page's own resource.
+        assert page.insert_font(fontname="SharedName") == xref
+        page.insert_text((10, 75), "Page footer 2026", fontname="SharedName")
+        data = doc.tobytes()
+
+    with pymupdf.open(stream=data, filetype="pdf") as saved:
+        assert saved[0].get_text().splitlines() == ["Nested text", "Page footer 2026"]
+
+
+def test_insert_base14_font_nested_resource_collision():
+    with pymupdf.open() as form, pymupdf.open() as doc:
+        source = form.new_page(width=220, height=100)
+        source.insert_text((10, 20), "Form", fontname="helv")
+        page = doc.new_page(width=220, height=100)
+        page.show_pdf_page(page.rect, form, 0)
+        assert not any(f[4] == "helv" and f[-1] == 0 for f in page.get_fonts(full=True))
+
+        page.insert_text((10, 75), "Page", fontname="helv")
+        assert any(f[4] == "helv" and f[-1] == 0 for f in page.get_fonts(full=True))
+        data = doc.tobytes()
+
+    with pymupdf.open(stream=data, filetype="pdf") as saved:
+        assert saved[0].get_text().splitlines() == ["Form", "Page"]
