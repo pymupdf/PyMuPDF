@@ -23228,11 +23228,12 @@ def CheckColor(c: OptSeq):
 
 
 def CheckFont(page: Page, fontname: str) -> tuple:
-    """Return an entry in the page's font list if reference name matches.
+    """Return a matching font in the page's own resource scope.
     """
-    for f in page.get_fonts():
-        if f[4] == fontname:
-            return f
+    for f in page.get_fonts(full=True):
+        # A nonzero referencer identifies a Form XObject's font resources.
+        if f[4] == fontname and f[-1] == 0:
+            return f[:-1]
 
 
 def CheckFontInfo(doc: Document, xref: int) -> list:
