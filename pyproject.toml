@@ -2,3 +2,10 @@
     requires = ['pipcl']
     build-backend = "setup"
     backend-path = ["."]
+
+[tool.codespell]
+# Ref: https://github.com/codespell-project/codespell#using-a-config-file
+skip = '.git,.gitignore,.gitattributes,*.pdf,*.svg,*.css'
+check-hidden = true
+# ignore-regex = ''
+# ignore-words-list = ''
