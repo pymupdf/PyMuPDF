@@ -13250,27 +13250,93 @@ class Page:
         
         spare_height = max((fit.rect.y1 - fit.filled.y1) * scale, 0)
 
-        def rect_function(*args):
-            return fit.rect, fit.rect, None
+        # Extract hyperlink information from within the generated text
+        positions = []
 
-        # draw story on temp PDF page
-        doc = story.write_with_links(rect_function)
+        def record_position(position):
+            positions.append(position)
 
-        # Insert opacity if requested.
-        # For this, we prepend a command to the /Contents.
+        story.element_positions(record_position, args={"page_num": 1})
+        links = list(Story._pdf_links_from_positions(positions))
+
+        # Access the PDF object of the page
+        pdfpage = page._pdf_page()
+        pdf = pdfpage.doc()
+        pageref = pdfpage.obj()
+        ENSURE_OPERATION(pdf)
+
+        # Create a Form Xobject that will contain the generated text.
+        # We create a PDF device for the final Story.draw execution, which
+        # will populate a /Resources and a /Contents object.
+        resources = mupdf.pdf_new_dict(pdf, 5)
+        contents = mupdf.fz_new_buffer(1024)
+        ctm = JM_matrix_from_py(Matrix(1, 0, 0, -1, 0, fit.rect.height))
+        dev = mupdf.pdf_new_pdf_device(pdf, ctm, resources, contents)
+        try:
+            story.draw(dev, None)
+            mupdf.fz_close_device(dev)
+        finally:
+            dev = None
+
+        # Insert opacity information in the new /Resources object
         if 0 <= opacity < 1:
-            tpage = doc[0]  # load page
-            # generate /ExtGstate for the page
-            alp0 = tpage._set_opacity(CA=opacity, ca=opacity)
-            s = f"/{alp0} gs\n"  # generate graphic state command
-            TOOLS._insert_contents(tpage, s.encode(), 0)
+            extg = mupdf.pdf_dict_get(resources, PDF_NAME('ExtGState'))
+            if not extg.m_internal:
+                extg = mupdf.pdf_dict_put_dict(resources, PDF_NAME('ExtGState'), 1)
+            name = 'fitzOpacity'
+            while mupdf.pdf_dict_gets(extg, name).m_internal:
+                name += '_'
+            alpha = mupdf.pdf_new_dict(pdf, 2)
+            alpha_value = min(round(opacity * 100), 99) / 100
+            mupdf.pdf_dict_put_real(alpha, PDF_NAME('CA'), alpha_value)
+            mupdf.pdf_dict_put_real(alpha, PDF_NAME('ca'), alpha_value)
+            mupdf.pdf_dict_puts(extg, name, alpha)
+            prefix = mupdf.fz_new_buffer(32)
+            mupdf.fz_append_string(prefix, f'/{name} gs\n')
+            mupdf.fz_append_buffer(prefix, contents)
+            contents = prefix
 
-        # put result in target page
-        page.show_pdf_page(rect, doc, 0, rotate=rotate, oc=oc, overlay=overlay)
+        # Finalize the Form XObject
+        source_rect = Rect(0, 0, fit.rect.width, fit.rect.height)
+        target_rect = rect * ~page.transformation_matrix
+        matrix = calc_matrix(source_rect, target_rect, rotate=rotate)
+        xobj = mupdf.pdf_new_xobject(
+            pdf, JM_rect_from_py(source_rect), JM_matrix_from_py(matrix),
+            resources, contents,
+        )
+        if oc > 0:
+            JM_add_oc_object(pdf, mupdf.pdf_resolve_indirect(xobj), oc)
 
-        # -------------------------------------------------------------------------
-        # re-insert links in target rect (show_pdf_page cannot copy annotations)
-        # -------------------------------------------------------------------------
+        # Reference the Form XObject in the target page
+        old_resources = mupdf.pdf_dict_get_inheritable(pageref, PDF_NAME('Resources'))
+        if old_resources.m_internal:
+            page_resources = mupdf.pdf_copy_dict(old_resources)
+        else:
+            page_resources = mupdf.pdf_new_dict(pdf, 1)
+
+        old_xobjects = mupdf.pdf_dict_get(page_resources, PDF_NAME('XObject'))
+        if old_xobjects.m_internal:
+            xobjects = mupdf.pdf_copy_dict(old_xobjects)
+        else:
+            xobjects = mupdf.pdf_new_dict(pdf, 1)
+
+        name = f'fzFrm-{_make_unique_id()}'  # reference name
+        # Reference the Form XObject in the page's /Resources
+        mupdf.pdf_dict_puts(xobjects, name, xobj)
+        mupdf.pdf_dict_put(page_resources, PDF_NAME('XObject'), xobjects)
+        mupdf.pdf_dict_put(pageref, PDF_NAME('Resources'), page_resources)
+
+        if overlay:
+            page.wrap_contents()
+
+        # Append Form XObject invocation in the page's appearance stream
+        command = mupdf.fz_new_buffer(64)
+        mupdf.fz_append_string(command, f' q /{name} Do Q ')
+        JM_insert_contents(pdf, pageref, command, overlay)
+
+        # ---------------------------------------------------------------------
+        # Insert the hyperlinks of the generated text
+        # ---------------------------------------------------------------------
         # scaled center point of fit.rect
         mp1 = (fit.rect.tl + fit.rect.br) / 2 * scale
 
@@ -13287,9 +13353,11 @@ class Page:
             * Matrix(1, 0, 0, 1, mp2.x, mp2.y)
         )
 
-        # copy over links
-        for link in doc[0].get_links():
+        for _, link in links:
             link["from"] *= mat
+            if link["kind"] == LINK_GOTO:
+                link["to"] *= mat
+                link["page"] = page.number
             page.insert_link(link)
 
         return spare_height, scale
@@ -16865,6 +16933,13 @@ class Story:
         else:
             document = Document("pdf", document_or_stream)
 
+        for page_num, link in Story._pdf_links_from_positions(positions):
+            document[page_num].insert_link(link)
+
+        return document
+
+    @staticmethod
+    def _pdf_links_from_positions(positions):
         # Create dict from id to position, which we will use to find
         # link destinations.
         #
@@ -16922,9 +16997,7 @@ class Story:
                         link['uri'] = position_from.href
                 
                 #log(f'Adding link: {position_from.page_num=} {link=}.')
-                document[position_from.page_num - 1].insert_link(link)
-        
-        return document
+                yield position_from.page_num - 1, link
 
     @property
     def body(self):
