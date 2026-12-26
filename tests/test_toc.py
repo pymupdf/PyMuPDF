@@ -302,9 +302,15 @@ def test_3400():
             for link_i, link in enumerate(links):
                 print(f'({page_i}, {link!r})')
                 links_actual.append( (page_i, link) )
-    
-        assert links_actual == links_expected
 
+        # Only compare relevant items, not e.g. the xref numbers
+        assert len(links_actual) == len(links_expected)
+        for i in range(len(links_actual)):
+            actual = links_actual[i][1]  # the link dictionary
+            expect = links_expected[i][1]
+            assert actual["kind"] == expect["kind"]
+            assert actual["from"] == expect["from"]
+            assert actual["to"] == expect["to"]
 
 
 def test_3820():

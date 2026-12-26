@@ -10,6 +10,7 @@ import pymupdf
 import gentle_compare
 
 import os
+import sys
 import textwrap
 
 # codespell:ignore-begin
@@ -465,3 +466,43 @@ def test_5155():
         assert extracted != text, f'Did not get expected error.'
     assert 'cannot locate font' in wt
 
+
+def test_new_htmlbox():
+    """Some performance tests"""
+
+    text = """Lorem ipsum dolor sit amet, consectetur adipisici elit, sed
+        eiusmod tempor incidunt ut labore et dolore magna aliqua. Ut enim ad
+        minim veniam, quis nostrud exercitation <b>ullamco <i>laboris</i></b>
+        nisi ut aliquid ex ea commodi consequat. Quis aute iure
+        <span style="color: red;">reprehenderit</span>
+        in <span style="color: green;font-weight:bold;">voluptate</span> velit
+        esse cillum dolore eu fugiat nulla pariatur. Excepteur sint obcaecat
+        cupiditat non proident, sunt in culpa qui
+        <a href="https://www.artifex.com">officia</a> deserunt mollit anim id
+        est laborum."""
+
+    css1 = "* {font-family: serif;}"
+    css2 = "* {font-family: sans-serif;}"
+
+    # Insert 200 pages which in essence require 6 different font files.
+    doc = pymupdf.Document()
+    for i in range(100):
+        page = doc.new_page(width=150, height=150)  # make small page
+        page.insert_htmlbox(page.rect, text, css=css1, rotate=i * 90)
+    for i in range(100):
+        page = doc.new_page(width=150, height=150)  # make small page
+        page.insert_htmlbox(page.rect, text, css=css2, rotate=i * 90)
+
+    fonts = set()
+    for page in doc:
+        for font in page.get_fonts():
+            fonts.add(font)
+
+    # We have created 6 fonts objects only, but make the check more robust
+    assert len(fonts) < 10, f"Font objects created: {len(fonts)}"
+
+    # The raw, non-compressed PDF data size should be less than 1 MB
+    data = doc.tobytes()
+    doc_size = len(data)
+    # Allow up to 2 MB for safety
+    assert doc_size < 2**21, f"Generated PDF too large: {len(doc_size)}"
