@@ -5,7 +5,14 @@
 
 [tool.codespell]
 # Ref: https://github.com/codespell-project/codespell#using-a-config-file
-skip = '.git,.gitignore,.gitattributes,*.pdf,*.svg,*.css'
+# Also used by tests/test_codespell.py, which passes git-tracked files
+# explicitly, so path patterns start with '*' to match both 'docs/...' and
+# './docs/...' (directory walk, as in CI).
+# For now we ignore files that we would ideally still look at, because it
+# is difficult to exclude some text sections.
+skip = '.git,.git-meta,.gitignore,.gitattributes,.*cache,.venv,.tox,.eggs,*.egg-info,__pycache__,*.pdf,*.svg,*.css,*docs/_static/prism/*,*docs/locales/*,*src_classic/*'
 check-hidden = true
-# ignore-regex = ''
-# ignore-words-list = ''
+ignore-regex = 'https?://[a-z0-9/_.]+'
+# Text between 'codespell:ignore-begin' and 'codespell:ignore-end' comments.
+ignore-multiline-regex = 'codespell:ignore-begin.*codespell:ignore-end'
+ignore-words-list = 're-use,flate,thirdparty,re-using,Fo'
