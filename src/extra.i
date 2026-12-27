@@ -3253,7 +3253,10 @@ mupdf::FzRect JM_make_spanlist(
         DICT_SETITEM_DROP(span, dictkey_origin, JM_py_from_point(span_origin));
         DICT_SETITEM_DROP(span, dictkey_bbox, JM_py_from_rect(span_rect));
 
-        if (!fz_is_empty_rect(span_rect))
+        // Keep zero-width spans with a non-zero height. They can be produced
+        // by valid zero-advance glyphs and must not be dropped just because
+        // this is the final span on a line.
+        if (span_rect.y0 < span_rect.y1)
         {
             LIST_APPEND_DROP(span_list, span);
             line_rect = fz_union_rect(line_rect, span_rect);
@@ -3816,8 +3819,15 @@ static void JM_make_text_block(fz_stext_block *block, PyObject *block_dict, int 
     PyObject *line_list = PyList_New(0), *line_dict;
     fz_rect block_rect = fz_empty_rect;
     for (line = block->u.t.first_line; line; line = line->next) {
+        bool zero_width_line =
+                line->bbox.x0 == line->bbox.x1
+                && line->bbox.y0 < line->bbox.y1
+                && line->bbox.x0 >= tp_rect.x0
+                && line->bbox.x0 <= tp_rect.x1
+                && line->bbox.y0 <= tp_rect.y1
+                && line->bbox.y1 >= tp_rect.y0;
         if (fz_is_empty_rect(fz_intersect_rect(tp_rect, line->bbox)) &&
-            !fz_is_infinite_rect(tp_rect)) {
+            !zero_width_line && !fz_is_infinite_rect(tp_rect)) {
             continue;
         }
         line_dict = PyDict_New();

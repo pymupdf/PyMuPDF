@@ -1080,6 +1080,57 @@ def test_5218():
     else:
         assert num_errors
 
+
+def test_5380():
+    """Keep zero-width spans at the end of a line in dict extraction."""
+    with pymupdf.open() as doc:
+        page = doc.new_page(width=300, height=120)
+
+        def add(source, stream=None):
+            xref = doc.get_new_xref()
+            doc.update_object(xref, source)
+            if stream is not None:
+                doc.update_stream(xref, stream)
+            return xref
+
+        helv = add("<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>")
+        glyph = add("<<>>", b"0 0 d0 100 0 400 700 re f")
+        zero_width = add(
+                "<</Type/Font/Subtype/Type3/FontBBox[0 -200 1000 800]"
+                "/FontMatrix[0.001 0 0 0.001 0 0]"
+                f"/CharProcs<< /a {glyph} 0 R /b {glyph} 0 R>>"
+                "/Encoding<</Type/Encoding/Differences[97/a/b]>>"
+                "/FirstChar 97/LastChar 98/Widths[0 0]/Resources<<>>>>"
+                )
+        doc.xref_set_key(
+                page.xref,
+                "Resources",
+                f"<</Font<</H {helv} 0 R /Z {zero_width} 0 R>>>>",
+                )
+        contents = add(
+                "<<>>",
+                b"""BT /H 12 Tf 20 90 Td (end:) Tj /Z 12 Tf (ab) Tj ET
+BT /H 12 Tf 20 60 Td (mid:) Tj /Z 12 Tf (ab) Tj /H 12 Tf (x) Tj ET
+BT /Z 12 Tf 20 30 Td (ab) Tj ET
+""",
+                )
+        doc.xref_set_key(page.xref, "Contents", f"{contents} 0 R")
+
+        def span_text(mode):
+            result = []
+            for block in page.get_text(mode)["blocks"]:
+                for line in block["lines"]:
+                    result.append([
+                            "".join(char["c"] for char in span["chars"])
+                            if "chars" in span else span["text"]
+                            for span in line["spans"]
+                            ])
+            return result
+
+        expected = [["end:", "ab"], ["mid:", "ab", "x"], ["ab"]]
+        assert span_text("dict") == expected
+        assert span_text("rawdict") == expected
+
 def test_5319():
     path = os.path.normpath(f'{__file__}/../../tests/resources/test_5319.pdf')
     doc = pymupdf.open(path)
