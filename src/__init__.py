@@ -7196,6 +7196,18 @@ class Document:
         self.xref_set_key(xref, "MarkInfo", pdfdict)
         return True
 
+    def drop_structure_tree(self):
+        """Remove the PDF structure tree from the document.
+
+        The change affects the document in memory and is persisted when the
+        document is saved. This can significantly reduce rendering time for
+        heavily tagged PDFs when their logical structure is not needed.
+        """
+        xref = self.pdf_catalog()
+        if xref == 0:
+            raise ValueError("not a PDF")
+        self.xref_set_key(xref, "StructTreeRoot", "null")
+
     def set_metadata(doc: 'Document', m: dict = None) -> None:
         """Update the PDF /Info object.
 
