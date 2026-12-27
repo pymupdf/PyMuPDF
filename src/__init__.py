@@ -22704,17 +22704,14 @@ def JM_set_object_value(obj, key, value):
 
     del list_[i]    # del the last sub-key
     len_ = len(list_)   # remaining length
-    testkey = mupdf.pdf_dict_getp(obj, key)    # check if key already exists
-    if not testkey.m_internal:
-        #No, it will be created here. But we cannot allow this happening if
-        #indirect objects are referenced. So we check all higher level
-        #sub-paths for indirect references.
-        while len_ > 0:
-            t = '/'.join(list_) # next high level
-            if mupdf.pdf_is_indirect(mupdf.pdf_dict_getp(obj, JM_StrAsChar(t))):
-                raise Exception(f"path to '{JM_StrAsChar(skey)}' has indirects")
-            del list_[len_ - 1]   # del last sub-key
-            len_ = len(list_)   # remaining length
+    # Indirect objects must be modified directly, whether this key already
+    # exists or not. Check the parent paths before inserting the eyecatcher.
+    while len_ > 0:
+        t = '/'.join(list_) # next high level
+        if mupdf.pdf_is_indirect(mupdf.pdf_dict_getp(obj, JM_StrAsChar(t))):
+            raise Exception(f"path to '{JM_StrAsChar(skey)}' has indirects")
+        del list_[len_ - 1]   # del last sub-key
+        len_ = len(list_)   # remaining length
     # Insert our eyecatcher. Will create all sub-paths in the chain, or
     # respectively remove old value of key-path.
     mupdf.pdf_dict_putp(obj, key, mupdf.pdf_new_text_string(eyecatcher))
