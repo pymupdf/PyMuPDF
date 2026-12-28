@@ -769,3 +769,34 @@ def test_5165():
     for w in page.widgets():
         field_values.append(w.field_value)
     assert field_values == ["Off", "Female", "Female"]
+
+
+def test_5344():
+    """Copying pages of a Form PDF with several insert_pdf() calls.
+
+    The first call used to delete /Fields from the *source* /AcroForm
+    (pdf_deep_copy_obj() of an indirect reference returns the same object),
+    so every later call saw "source is no Form PDF" and copied no widgets.
+    """
+    src = pymupdf.open(file_2333)
+    # the source must use an indirect /AcroForm (as most real-world forms do)
+    assert src.xref_get_key(src.pdf_catalog(), "AcroForm")[0] == "xref"
+    fields_before = src.is_form_pdf
+    expected = [len(list(page.widgets())) for page in src]
+    assert sum(1 for n in expected if n) >= 2
+
+    # one page per call
+    tar = pymupdf.open()
+    for i in range(src.page_count):
+        tar.insert_pdf(src, from_page=i, to_page=i)
+    assert [len(list(page.widgets())) for page in tar] == expected
+    values = [[(w.field_type, w.field_value) for w in page.widgets()] for page in src]
+    assert [[(w.field_type, w.field_value) for w in page.widgets()] for page in tar] == values
+
+    # the source document must not have been modified
+    assert src.is_form_pdf == fields_before
+
+    # a second target, filled from the same source object, also gets all widgets
+    tar2 = pymupdf.open()
+    tar2.insert_pdf(src)
+    assert [len(list(page.widgets())) for page in tar2] == expected

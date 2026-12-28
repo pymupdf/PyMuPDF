@@ -53,6 +53,7 @@ Inserting text
 
    .. index::
       pair: align; insert_textbox
+      pair: valign; insert_textbox
       pair: border_width; insert_textbox
       pair: color; insert_textbox
       pair: encoding; insert_textbox
@@ -61,6 +62,7 @@ Inserting text
       pair: fontfile; insert_textbox
       pair: fontname; insert_textbox
       pair: fontsize; insert_textbox
+      pair: min_fontsize; insert_textbox
       pair: morph; insert_textbox
       pair: overlay; insert_textbox
       pair: render_mode; insert_textbox
@@ -82,6 +84,7 @@ Inserting text
                 fontfile=None, \
                 fontname="helv", \
                 fontsize=11, \
+                min_fontsize=None, \
                 lineheight=None, \
                 miter_limit=1, \
                 morph=None, \
@@ -91,13 +94,18 @@ Inserting text
                 rotate=0, \
                 set_simple=False, \
                 stroke_opacity=1, \
+                valign=TEXT_VALIGN_TOP, \
                 )
 
-      PDF only: Insert text into the specified :data:`rect_like` *rect*.
+      PDF only: Insert text into the specified :data:`rect_like` *rect*. If *min_fontsize* is specified and the text does not fit with the given *fontsize*, the font size of the text will be iteratively reduced until it fits within the rectangle.
 
       :arg overlay: see :meth:`Shape.commit`.
 
-      For other args, see `Shape.insert_textbox`.
+      For details of the args, see `Shape.insert_textbox`.
+
+      :arg overlay: see :meth:`Shape.commit`.
+
+      For other args, see `Shape.fit_in_textbox`.
 
 
    .. index::

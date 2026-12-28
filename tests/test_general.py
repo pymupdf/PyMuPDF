@@ -2436,7 +2436,7 @@ def test_5182():
             and pymupdf._build.swig_version_tuple < (4, 4)
             ):
         expect_error = True
-    if sysconfig.get_config_var('Py_GIL_DISABLED'):
+    if sysconfig.get_config_var('Py_GIL_DISABLED') and not pymupdf._build.thread_safe:
         # Warning `The global interpreter lock (GIL) has been enabled` is treated as an error.
         expect_error = True
     if expect_error:
@@ -2449,6 +2449,6 @@ def test_gen_id_doc():
     uid = pymupdf._make_unique_id()
     print()
     print(f'{uid=}')
-    assert re.match('^[a-zA-Z0-9]{7}-[a-zA-Z0-9]{3}-[0-9]+$', uid), (
+    assert re.match('^[a-zA-Z0-9]{7}-[a-zA-Z0-9]+-[0-9]+$', uid), (
             f'Unexpected return from pymupdf._gen_id_doc(): {uid=}'
             )

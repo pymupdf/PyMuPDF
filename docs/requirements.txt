@@ -2,7 +2,7 @@ rst2pdf
 
 # define sphinx versioning
 sphinx==9.1.0
-docutils==0.22.4
+docutils==0.23.1
 furo
 readthedocs-sphinx-search==0.3.2
 sphinx_copybutton

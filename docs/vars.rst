@@ -183,6 +183,18 @@ Text Alignment
 
     3 -- align justify.
 
+.. py:data:: TEXT_VALIGN_TOP
+
+    1 -- align top.
+
+.. py:data:: TEXT_VALIGN_CENTER
+
+    2 -- align center.
+
+.. py:data:: TEXT_VALIGN_BOTTOM
+
+    3 -- align bottom.
+
 .. _TextPreserve:
 
 .. _FontProperties:

@@ -176,8 +176,9 @@ We can simply store the image in a PNG file::
 
     pix.save(f"page-{page.number}.png")
 
-To render a PDF page without installing Python, `save it as a PNG with PDF.co <https://developer.pdf.co/api/pdf-to-image/png?utm_source=pymupdf_docs&utm_medium=referral&utm_campaign=rtd_cloud_recipes&utm_content=tutorial-page-png>`_.
+.. seealso::
 
+    `Save each new PDF in a Google Drive folder as PNG images <https://pdf.co/tutorials/convert-pdf-to-png-image-using-zapier?utm_source=pymupdf_docs&utm_medium=referral&utm_campaign=rtd_workflows_v2&utm_content=tutorial-page-png>`_
 
 Displaying the Image in GUIs
 -------------------------------------------

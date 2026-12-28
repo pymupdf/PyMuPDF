@@ -6,6 +6,7 @@
 import os
 
 import pymupdf
+import pytest
 
 scriptdir = os.path.abspath(os.path.dirname(__file__))
 filename = os.path.join(scriptdir, "resources", "Bezier.epub")
@@ -33,3 +34,27 @@ def test_layout():
     loc = doc.make_bookmark((5, 11))
     doc.layout(pymupdf.Rect(pymupdf.paper_rect("a4")))
     assert doc.find_bookmark(loc) == (5, 6)
+
+
+def test_page_xref():
+    """A non-PDF document has no page xrefs: 0, as for other PDF-only queries."""
+    assert doc[0].xref == 0
+    assert doc.page_xref(0) == 0
+
+
+def test_page_xref_pdf():
+    """PDF documents: page numbers are normalised and range checked."""
+    pdf = pymupdf.open()
+    for _ in range(3):
+        pdf.new_page()
+    xrefs = [pdf.page_xref(i) for i in range(3)]
+    assert all(xref > 0 for xref in xrefs)
+    assert len(set(xrefs)) == 3
+    assert [page.xref for page in pdf] == xrefs
+    assert pdf.page_xref(-1) == xrefs[2]
+    assert pdf.page_xref(-3) == xrefs[0]
+    with pytest.raises(ValueError, match="bad page number"):
+        pdf.page_xref(3)
+    pdf.close()
+    with pytest.raises(ValueError, match="document closed"):
+        pdf.page_xref(0)

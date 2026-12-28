@@ -275,7 +275,10 @@ Results Summary
      - 831 KB
      - Warning: Brotli is experimental and unsupported in many tools and viewers [1]_ 
 
-To reduce a PDF's file size in the cloud, `compress it with PDF.co <https://developer.pdf.co/api/pdf-compress?utm_source=pymupdf_docs&utm_medium=referral&utm_campaign=rtd_cloud_recipes&utm_content=compress>`_.
+.. seealso::
+
+    `Save a compressed copy of each new PDF in Google Drive <https://pdf.co/tutorials/compress-pdfs-using-pdf-co-in-make-com?utm_source=pymupdf_docs&utm_medium=referral&utm_campaign=rtd_workflows_v2&utm_content=compress>`_
+
 
 PyMuPDF & Compression Benchmarking
 ----------------------------------------

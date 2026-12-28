@@ -21,11 +21,11 @@ Several draw methods can be executed in a row and each one of them will contribu
 
 **Draw** methods of this class (and :meth:`Shape.insert_textbox`) are logging the area they are covering in a rectangle (:attr:`Shape.rect`). This property can for instance be used to set :attr:`Page.cropbox_position`.
 
-**Text insertions** :meth:`Shape.insert_text` and :meth:`Shape.insert_textbox` implicitly execute a "finish" and therefore only require :meth:`Shape.commit` to become effective. As a consequence, both include parameters for controlling properties like colors, etc.
+**Text insertions** :meth:`Shape.insert_text`, :meth:`Shape.insert_textbox` implicitly execute a "finish" and therefore only require :meth:`Shape.commit` to become effective. As a consequence, they include parameters for controlling properties like colors, etc.
 
-================================ =====================================================
+================================ =========================================================
 **Method / Attribute**             **Description**
-================================ =====================================================
+================================ =========================================================
 :meth:`Shape.commit`             update the page's contents
 :meth:`Shape.draw_bezier`        draw a cubic Bezier curve
 :meth:`Shape.draw_circle`        draw a circle around a point
@@ -50,7 +50,7 @@ Several draw methods can be executed in a row and each one of them will contribu
 :attr:`Shape.text_cont`          accumulated text insertions
 :attr:`Shape.totalcont`          accumulated string to be stored in :data:`contents`
 :attr:`Shape.width`              stores the page's width
-================================ =====================================================
+================================ =========================================================
 
 **Class API**
 
@@ -255,7 +255,7 @@ Several draw methods can be executed in a row and each one of them will contribu
    .. method:: finish(width=1, color=(0,), fill=None, lineCap=0, lineJoin=0, dashes=None, even_odd=False, morph=None, closePath=True, fill_opacity=1, stroke_opacity=1, oc=0)
 
       Finish a set of *draw*()* methods by applying :ref:`Shape_Page_CommonParams` to all of them.
-      
+
       It has **no effect on** :meth:`Shape.insert_text` and :meth:`Shape.insert_textbox`.
 
       The method also supports **morphing the compound drawing** using :ref:`Point` *fixpoint* and :ref:`matrix` *matrix*.
@@ -322,6 +322,7 @@ Several draw methods can be executed in a row and each one of them will contribu
 
    .. index::
       pair: align; insert_textbox
+      pair: valign; insert_textbox
       pair: border_width; insert_textbox
       pair: color; insert_textbox
       pair: encoding; insert_textbox
@@ -330,6 +331,7 @@ Several draw methods can be executed in a row and each one of them will contribu
       pair: fontfile; insert_textbox
       pair: fontname; insert_textbox
       pair: fontsize; insert_textbox
+      pair: min_fontsize; insert_textbox
       pair: lineheight; insert_textbox
       pair: morph; insert_textbox
       pair: render_mode; insert_textbox
@@ -351,6 +353,7 @@ Several draw methods can be executed in a row and each one of them will contribu
                 fontfile=None, \
                 fontname="helv", \
                 fontsize=11, \
+                min_fontsize=None, \
                 lineheight=None, \
                 miter_limit=1, \
                 morph=None, \
@@ -359,15 +362,22 @@ Several draw methods can be executed in a row and each one of them will contribu
                 rotate=0, \
                 set_simple=False, \
                 stroke_opacity=1, \
+                valign=TEXT_VALIGN_TOP, \
                 )
-      
+
       PDF only: Insert text into the specified rectangle. The text will be split into lines and words and then filled into the available space, starting from one of the four rectangle corners, which depends on `rotate`. Line feeds and multiple space will be respected.
+
+      If *min_fontsize* is specified and the text does not fit using the original *fontsize*, force-fit the text by iteratively reducing the font size to find the approximate largest font size that will fit.
 
       :arg rect_like rect: the area to use. It must be finite and not empty.
 
       :arg str,sequence buffer: the text to be inserted. Must be specified as a string or a sequence of strings. Line breaks are respected also when occurring in a sequence entry.
 
       :arg int align: align each text line. Default is 0 (left). Centered, right and justified are the other supported options, see :ref:`TextAlign`. Please note that the effect of parameter value *TEXT_ALIGN_JUSTIFY* is only achievable with "simple" (single-byte) fonts (including the :ref:`Base-14-Fonts`).
+
+      :arg int valign: vertical alignment of the text within the rectangle. Default is 1 (top). Other supported options are center and bottom, see :ref:`TextAlign`.
+
+      :arg float min_fontsize: minimum font size to use when force-fitting text. If not specified, no force-fitting takes place. Must satisfy `0 < min_fontsize <= fontsize` if provided.
 
       :arg int expandtabs: controls handling of tab characters ``\t`` using the `string.expandtabs()` method **per each line**.
 
@@ -377,15 +387,16 @@ Several draw methods can be executed in a row and each one of them will contribu
 
       :arg int oc: the :data:`xref` number of an :data:`OCG` or :data:`OCMD` to make this text conditionally displayable.
 
-      :arg int rotate: requests text to be rotated in the rectangle. This value must be a multiple of 90 degrees. Default is 0 (no rotation). Effectively, the four values `0`, `90`, `180` and `270` (= `-90`) are processed, each causing the text to start in a different rectangle corner. Bottom-left is `90`, bottom-right is `180`, and `-90 / 270` is top-right. See the example how text is filled in a rectangle. This argument takes precedence over morphing. See the second example, which shows text first rotated left by `90` degrees and then the whole rectangle rotated clockwise around is lower left corner.
+      :arg int rotate: requests text to be rotated in the rectangle. This value must be a multiple of 90 degrees. Default is 0 (no rotation). Effectively, the four values `0`, `90`, `180` and `270` (= `-90`) are processed, each causing the text to start in a different rectangle corner: bottom-left is `90`, bottom-right is `180`, and `-90 / 270` is top-right. See the example how text is filled in a rectangle. This argument takes precedence over morphing. See the second example, which shows text first rotated left by `90` degrees and then the whole rectangle rotated clockwise around is lower left corner.
 
       :arg float stroke_opacity: set transparency for stroke colors. Negative values and values > 1 will be ignored. Default is 1 (intransparent).
-      
+
+      :raises ValueError: if the text does not fit at *min_fontsize*.
       :rtype: float
       :returns:
           **If positive or zero**: successful execution. The value returned is the unused rectangle line space in pixels. This may safely be ignored -- or be used to optimize the rectangle, position subsequent items, etc.
 
-          **If negative**: no execution. The value returned is the space deficit to store text lines. Enlarge rectangle, decrease *fontsize*, decrease text amount, etc.
+          **If negative**: no execution. This will never happen if force-fitting is successful. The value returned is the space deficit to store text lines. Enlarge rectangle, decrease *fontsize*, decrease text amount, etc.
 
       .. image:: ../images/img-rotate.*
 
@@ -400,9 +411,9 @@ Several draw methods can be executed in a row and each one of them will contribu
    .. method:: commit(overlay=True)
 
       Update the page's :data:`contents` with the accumulated drawings, followed by any text insertions. If text overlaps drawings, it will be written on top of the drawings.
-      
+
       .. warning:: **Do not forget to execute this method:**
-      
+
             If a shape is **not committed, it will be ignored and the page will not be changed!**
 
       The method will reset attributes :attr:`Shape.rect`, :attr:`lastPoint`, :attr:`draw_cont`, :attr:`text_cont` and :attr:`totalcont`. Afterwards, the shape object can be reused for the **same page**.
