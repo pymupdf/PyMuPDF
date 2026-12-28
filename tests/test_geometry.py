@@ -366,3 +366,12 @@ def test_5374():
     expected = pymupdf.Quad((-5, -5), (15, -5), (-5, 15), (15, 15))
     assert rect.morph((5, 5), pymupdf.Matrix(2, 2)) == expected
     assert rect.morph((5, 5), (2, 0, 0, 2, 0, 0)) == expected
+
+    # A fractional, negative fixpoint: a quarter turn keeps the exact values.
+    px, py = -1.5, 3.25
+    for shape in shapes:
+        quad = shape if isinstance(shape, pymupdf.Quad) else shape.quad
+        expected = [(px - (c.y - py), py + (c.x - px)) for c in quad]
+        for fixpoint in (pymupdf.Point(px, py), (px, py), [px, py]):
+            result = shape.morph(fixpoint, pymupdf.Matrix(90))
+            assert [tuple(c) for c in result] == expected
