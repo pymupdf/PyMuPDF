@@ -1,8 +1,7 @@
 import pymupdf
-import pytest
 
 
-def test_drop_structure_tree():
+def make_tagged_page():
     doc = pymupdf.open()
     page = doc.new_page()
     page.insert_text((72, 72), "Tagged text")
@@ -11,19 +10,27 @@ def test_drop_structure_tree():
     struct_tree = doc.get_new_xref()
     doc.update_object(struct_tree, "<</Type/StructTreeRoot/Kids[]>>")
     doc.xref_set_key(catalog, "StructTreeRoot", f"{struct_tree} 0 R")
-    before = page.get_pixmap().samples
+    return doc, page, doc.xref_get_key(catalog, "StructTreeRoot")
 
-    doc.drop_structure_tree()
 
-    assert doc.xref_get_key(catalog, "StructTreeRoot")[0] == "null"
-    assert page.get_pixmap().samples == before
+def test_render_without_structure_tree_processing():
+    doc, page, struct_tree = make_tagged_page()
+    catalog = doc.pdf_catalog()
+
+    pix = page.get_pixmap(structure=False)
+    displaylist = page.get_displaylist(structure=False)
+
+    assert pix.width > 0
+    assert displaylist.rect == page.rect
+    assert doc.xref_get_key(catalog, "StructTreeRoot") == struct_tree
     assert "Tagged text" in page.get_text()
 
-    reopened = pymupdf.open(stream=doc.tobytes(), filetype="pdf")
-    assert reopened.xref_get_key(reopened.pdf_catalog(), "StructTreeRoot")[0] == "null"
 
+def test_render_processes_structure_tree_by_default():
+    doc, page, struct_tree = make_tagged_page()
+    catalog = doc.pdf_catalog()
 
-def test_drop_structure_tree_non_pdf():
-    doc = pymupdf.open(stream=b"not an image", filetype="txt")
-    with pytest.raises(ValueError, match="not a PDF"):
-        doc.drop_structure_tree()
+    page.get_pixmap()
+    page.get_displaylist()
+
+    assert doc.xref_get_key(catalog, "StructTreeRoot") == struct_tree

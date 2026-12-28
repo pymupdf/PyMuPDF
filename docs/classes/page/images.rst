@@ -33,8 +33,9 @@ Rendering
       pair: colorspace; get_pixmap
       pair: matrix; get_pixmap
       pair: dpi; get_pixmap
+      pair: structure; get_pixmap
 
-   .. method:: get_pixmap(*, matrix=pymupdf.Identity, dpi=None, colorspace=pymupdf.csRGB, clip=None, alpha=False, annots=True)
+   .. method:: get_pixmap(*, matrix=pymupdf.Identity, dpi=None, colorspace=pymupdf.csRGB, clip=None, alpha=False, annots=True, structure=True)
 
      Create a pixmap from the page. This is probably the most often used method to create a :ref:`Pixmap`.
 
@@ -63,6 +64,7 @@ Rendering
        |history_end|
 
      :arg bool annots: whether to also render annotations or to suppress them. You can create pixmaps for annotations separately.
+     :arg bool structure: whether to process the PDF structure tree. Set to ``False`` to skip structure-tree processing for this render without changing the document.
 
      :rtype: :ref:`Pixmap`
      :returns: Pixmap of the page. For fine-controlling the generated image, the by far most important parameter is **matrix**. E.g. you can increase or decrease the image resolution by using **Matrix(xzoom, yzoom)**. If zoom > 1, you will get a higher resolution: zoom=2 will double the number of pixels in that direction and thus generate a 2 times larger image. Non-positive values will flip horizontally, resp. vertically. Similarly, matrices also let you rotate or shear, and you can combine effects via e.g. matrix multiplication. See the :ref:`Matrix` section to learn more.

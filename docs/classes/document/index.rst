@@ -56,7 +56,6 @@ The :ref:`Document` API is split across these pages:
 :meth:`Document.del_toc_item`           PDF only: remove a single TOC item
 :meth:`Document.delete_page`            PDF only: delete a page
 :meth:`Document.delete_pages`           PDF only: delete multiple pages
-:meth:`Document.drop_structure_tree`    PDF only: remove the logical structure tree
 :meth:`Document.embfile_add`            PDF only: add a new embedded file from buffer
 :meth:`Document.embfile_count`          PDF only: number of embedded files
 :meth:`Document.embfile_del`            PDF only: delete an embedded file entry

@@ -184,15 +184,6 @@ Objects and keys
 
         :rtype: str
 
-
-    .. method:: drop_structure_tree()
-
-        PDF only: Remove the document's logical structure tree. This can
-        significantly reduce rendering time for heavily tagged PDFs when the
-        structure is not needed. The change is made in memory and is persisted
-        when the document is saved.
-
-
 Streams
 -------
 

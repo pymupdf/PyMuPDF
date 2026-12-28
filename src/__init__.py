@@ -12246,14 +12246,17 @@ class Page:
             ret.append( xref)
         return ret
 
-    def get_displaylist(self, annots=1):
+    def get_displaylist(self, annots=1, *, structure=True):
         '''
         Make a DisplayList from the page for Pixmap generation.
 
         Include (default) or exclude annotations.
+        Process (default) or ignore the PDF structure tree.
         '''
         CheckParent(self)
-        if annots:
+        if not structure:
+            dl = extra.JM_new_display_list_from_page(self.this, bool(annots), False)
+        elif annots:
             dl = mupdf.fz_new_display_list_from_page(self.this)
         else:
             dl = mupdf.fz_new_display_list_from_page_contents(self.this)
@@ -12577,6 +12580,7 @@ class Page:
                 clip: rect_like=None,
                 alpha: bool=False,
                 annots: bool=True,
+                structure: bool=True,
                 ) -> 'Pixmap':
         """Create pixmap of page.
 
@@ -12587,6 +12591,7 @@ class Page:
             clip: (irect-like) restrict rendering to this area.
             alpha: (bool) whether to include alpha channel
             annots: (bool) whether to also render annotations
+            structure: (bool) whether to process the PDF structure tree
         """
         if colorspace is None:
             colorspace = csRGB
@@ -12604,7 +12609,7 @@ class Page:
         if colorspace.n not in (1, 3, 4):
             raise ValueError("unsupported colorspace")
 
-        dl = page.get_displaylist(annots=annots)
+        dl = page.get_displaylist(annots=annots, structure=structure)
         pix = dl.get_pixmap(matrix=matrix, colorspace=colorspace, alpha=alpha, clip=clip)
         dl = None
         if dpi:

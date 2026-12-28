@@ -3033,6 +3033,27 @@ PyObject* get_cdrawings(mupdf::FzPage& page, PyObject *extended=NULL, PyObject *
     return rc;
 }
 
+mupdf::FzDisplayList JM_new_display_list_from_page(mupdf::FzPage& page, int annots, int structure)
+{
+    mupdf::FzDisplayList list(mupdf::fz_bound_page(page));
+    mupdf::FzDevice dev(list);
+    if (!structure) {
+        // The list device records structure events by default. Rendering does
+        // not consume them, so leave the document structure untouched while
+        // avoiding the associated structure-tree traversal.
+        dev.m_internal->begin_structure = nullptr;
+        dev.m_internal->end_structure = nullptr;
+    }
+    mupdf::FzCookie cookie;
+    if (annots) {
+        mupdf::fz_run_page(page, dev, mupdf::FzMatrix(), cookie);
+    } else {
+        mupdf::fz_run_page_contents(page, dev, mupdf::FzMatrix(), cookie);
+    }
+    mupdf::fz_close_device(dev);
+    return list;
+}
+
 
 static int detect_super_script(fz_stext_line *line, fz_stext_char *ch)
 {
@@ -4529,6 +4550,7 @@ void Document_extend_toc_items(mupdf::FzDocument& document, PyObject* items);
 int ll_fz_absi(int i);
 
 mupdf::FzDevice JM_new_texttrace_device(PyObject* out);
+mupdf::FzDisplayList JM_new_display_list_from_page(mupdf::FzPage& page, int annots, int structure);
 
 fz_rect JM_char_bbox(const mupdf::FzStextLine& line, const mupdf::FzStextChar& ch);
 
