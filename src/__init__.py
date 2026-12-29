@@ -15270,9 +15270,10 @@ class Quad:
         if l != 4:
             return False
         if CheckRect(x):
-            if Rect(x).is_empty:
+            rect = Rect(x)
+            if rect.is_empty:
                 return True
-            return util_point_in_quad(x[:2], self) and util_point_in_quad(x[2:], self)
+            return all(util_point_in_quad(p, self) for p in rect.quad)
         if CheckQuad(x):
             for i in range(4):
                 if not util_point_in_quad(x[i], self):
