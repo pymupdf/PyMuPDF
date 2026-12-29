@@ -423,11 +423,11 @@ FAQ
     <div class="faq">
     <div class="faq-q"><span class="marker">Q</span><span class="question">How do I install PyMuPDF in a Docker container?</span><span class="toggle">+</span></div>
     <div class="faq-a">
-        <p>Standard <code>pip install pymupdf</code> works in most Linux containers. For OCR support, you also need Tesseract language data files. A typical Dockerfile:</p>
+        <p>In a supported Linux container, <code>pip install pymupdf</code> installs MuRuntime and MuOCR for Layout conversions. The following Dockerfile also installs English language data for the separate <code>Page.get_textpage_ocr()</code> API.</p>
         <pre><code>FROM python:3.11-slim
     RUN apt-get update && apt-get install -y tesseract-ocr tesseract-ocr-eng
     RUN pip install pymupdf</code></pre>
-        <div class="tip"><strong>Performance note:</strong> OCR in Docker may be slower than on bare metal due to thread detection differences. Explicitly setting <code>OMP_THREAD_LIMIT</code> can help.</div>
+        <div class="tip"><strong>Tesseract performance</strong> in Docker may be slower than on bare metal due to thread detection differences. Explicitly setting <code>OMP_THREAD_LIMIT</code> can help.</div>
     </div>
     </div>
 
@@ -579,8 +579,8 @@ FAQ
     <div class="faq">
     <div class="faq-q"><span class="marker">Q</span><span class="question">How does OCR work in PyMuPDF? Does it use Tesseract?</span><span class="toggle">+</span></div>
     <div class="faq-a">
-        <p>Yes. MuPDF contains the Tesseract C++ code directly (it's compiled in, not called as an external process). PyMuPDF calls MuPDF functions to invoke Tesseract. The only external requirement is Tesseract language data files (tessdata). Over 100 languages are supported.</p>
-        <p>There is no Python-level Tesseract dependency. Everything runs through the C/C++ layer.</p>
+        <p>With Layout enabled, PyMuPDF4LLM uses MuOCR by default. The full package installs MuOCR and MuRuntime automatically.</p>
+        <p>Lower-level methods such as <code>Page.get_textpage_ocr()</code> and <code>Pixmap.pdfocr_tobytes()</code> use the Tesseract engine built into MuPDF. These methods require Tesseract language data (<code>tessdata</code>).</p>
     </div>
     </div>
 
@@ -607,7 +607,7 @@ FAQ
     <div class="faq">
     <div class="faq-q"><span class="marker">Q</span><span class="question">How do I OCR a specific language (e.g., Ukrainian, Chinese)?</span><span class="toggle">+</span></div>
     <div class="faq-a">
-        <p>Install the Tesseract language data file for your language, then specify it:</p>
+        <p>MuOCR uses a fixed dictionary. For the Tesseract methods below, install the language data and specify the corresponding language code.</p>
         <pre><code># For a full page OCR:
     tp = page.get_textpage_ocr(language="ukr")  # Ukrainian
     text = page.get_text(textpage=tp)
@@ -621,14 +621,14 @@ FAQ
     <div class="faq">
     <div class="faq-q"><span class="marker">Q</span><span class="question">OCR is very slow in my Docker container compared to running locally. Why?</span><span class="toggle">+</span></div>
     <div class="faq-a">
-        <p>Tesseract uses OpenMP for parallelism. In Docker, thread detection may not work correctly, causing it to use fewer threads than available. Try setting <code>OMP_THREAD_LIMIT</code> environment variable explicitly. Also ensure your container has adequate CPU resources allocated.</p>
+        <p>For Tesseract-based OCR, check the OpenMP settings. These settings apply to Tesseract and do not control MuOCR. In Docker, thread detection may not work correctly, causing it to use fewer threads than available. Try setting <code>OMP_THREAD_LIMIT</code> environment variable explicitly. Also ensure your container has adequate CPU resources allocated.</p>
     </div>
     </div>
 
     <div class="faq">
     <div class="faq-q"><span class="marker">Q</span><span class="question">How do I determine if a page needs OCR or already has extractable text?</span><span class="toggle">+</span></div>
     <div class="faq-a">
-        <p>There's no silver bullet. A reasonable heuristic:</p>
+        <p>Layout conversions such as <code>doc.to_markdown()</code> select pages for OCR automatically. For the separate Tesseract API, you can use a simple text length check.</p>
         <pre><code>text = page.get_text().strip()
     if not text or len(text) < 10:
         # Probably needs OCR

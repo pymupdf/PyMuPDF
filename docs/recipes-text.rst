@@ -128,7 +128,7 @@ Extracting tabular data from such a page area therefore means that you must find
 
 This can be a very complex task, depending on details like the presence or absence of lines, rectangles or other supporting vector graphics.
 
-Method :meth:`Page.find_tables` does all that for you, with a high table detection precision. Its great advantage is that there are no external library dependencies, nor the need to employ artificial intelligence or machine learning technologies. It also provides an integrated interface to the well-known Python package for data analysis `pandas <https://pypi.org/project/pandas/>`_.
+With ViGraph enabled, :meth:`Page.find_tables` uses the tables and cells identified by the layout model. PyMuPDF Lite uses geometric detection. In the full package, pass ``use_layout=False`` to use geometric detection independently of the model. You can export results to `pandas <https://pypi.org/project/pandas/>`_.
 
 Please have a look at example `Jupyter notebooks <https://github.com/pymupdf/PyMuPDF-Utilities/tree/master/table-analysis>`_, which cover standard situations like multiple tables on one page or joining table fragments across multiple pages.
 

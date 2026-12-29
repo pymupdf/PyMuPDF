@@ -46,7 +46,7 @@ for page in doc:
 out.close()
 ```
 
-For image-based text, use OCR:
+For low-level OCR with Tesseract language data, use the page API.
 
 ```python
 tp = page.get_textpage_ocr()
@@ -107,7 +107,7 @@ Layout analysis is on by default. Call `pymupdf.use_layout(False)` to turn it of
 - One import, three output formats — Markdown, JSON, and plain text out of the box
 - No GPU, no cloud — runs on any machine that can run Python
 - Layout-aware — multi-column pages, reading-order reconstruction, table detection
-- Smart OCR — automatically OCRs only regions that need it, skipping clean text
+- Selective OCR — Layout identifies pages that need text recognition
 - Framework integrations — drop-in support for LlamaIndex and LangChain
 - Page chunking — chunk output by page with full metadata per chunk, ready for vector stores
 - Office document support — works with PyMuPDF Office for DOCX, XLSX, PPTX, etc.
@@ -124,7 +124,9 @@ This installs PyMuPDF together with PyMuPDF4LLM and PyMuPDF Layout. Do not insta
 pip install --force-reinstall --no-cache-dir pymupdf
 ```
 
-OCR needs at least one OCR engine, such as RapidOCR or Tesseract, installed separately.
+Full PyMuPDF installs MuRuntime and MuOCR automatically. The default Layout and OCR pipeline works without ONNX Runtime, OpenCV, RapidOCR or Tesseract. PyMuPDF Lite omits Layout, MuRuntime and MuOCR.
+
+The optional `pymupdf[ort]` extra provides ONNX Runtime for the original PyMuPDF4LLM page classifier. ViGraph continues to use MuRuntime.
 
 ### Basic Usage
 
@@ -209,14 +211,7 @@ md = pymupdf4llm.to_markdown(
 
 ### OCR Support
 
-PyMuPDF4LLM applies OCR selectively — only where it is genuinely needed. Before processing each page it analyses the content and decides whether OCR should be triggered. The four conditions that trigger OCR are:
-
-1. No text at all — the page is image-covered with no selectable content
-2. Garbled text — the page has a text layer but too many characters are unreadable
-3. Presence of images containing text
-4. Presence of a previous (possibly outdated) OCR text layer
-
-This hybrid approach typically reduces OCR processing time by around 50% compared to full-document OCR, and avoids degrading already-clean text.
+With Layout enabled, PyMuPDF4LLM checks for damaged text, previous OCR layers and text detected by ViGraph. It uses MuOCR on selected pages. Passing an `ocr_function` overrides the reader. MuOCR uses a fixed dictionary, so `ocr_language` alone does not change its recognition language.
 
 ```python
 import pymupdf4llm
@@ -224,17 +219,18 @@ import pymupdf4llm
 # OCR triggered automatically wherever needed (default)
 md = pymupdf4llm.to_markdown("scanned-document.pdf")
 
-# Force OCR on every page regardless of content
-md = pymupdf4llm.to_markdown("document.pdf", force_ocr=True)
-
-# Specify OCR language (Tesseract language codes)
-md = pymupdf4llm.to_markdown("document.pdf", ocr_language="eng+deu")
+# Request OCR while preserving existing OCR layers
+from pymupdf4llm.ocr import OCRMode
+md = pymupdf4llm.to_markdown("document.pdf", use_ocr=OCRMode.FORCE_KEEP_OLD)
 
 # Set OCR resolution (default 150 dpi)
 md = pymupdf4llm.to_markdown("document.pdf", ocr_dpi=200)
 
-# Provide a custom OCR function
-md = pymupdf4llm.to_markdown("document.pdf", ocr_function=my_ocr_fn)
+# Optional, with English and German Tesseract data installed
+from pymupdf4llm.ocr import tesseract_api
+md = pymupdf4llm.to_markdown(
+    "document.pdf", ocr_function=tesseract_api.exec_ocr, ocr_language="eng+deu"
+)
 ```
 
 ### Header Detection
@@ -369,9 +365,9 @@ md = doc.to_markdown()
 | `fontsize_limit` | `float` | `3` | Minimum font size to include |
 | `image_size_limit` | `float` | `0.05` | Minimum image size as fraction of page |
 | `graphics_limit` | `int` or `None` | `None` | Max vector graphics before skipping all |
-| `force_ocr` | `bool` | `False` | Force OCR on every page |
-| `use_ocr` | `bool` | `True` | Allow automatic OCR where needed |
-| `ocr_language` | `str` | `"eng"` | Tesseract language code(s), e.g. `"eng+deu"` |
+| `force_ocr` | `bool` | `False` | Deprecated alias for `use_ocr=OCRMode.FORCE_KEEP_OLD` when true |
+| `use_ocr` | `bool` or `OCRMode` | `True` | Allow automatic OCR or select an OCR mode |
+| `ocr_language` | `str` | `"eng"` | Language codes for callbacks that support them. MuOCR uses a fixed dictionary. |
 | `ocr_dpi` | `int` | `150` | Resolution for OCR intermediate images |
 | `ocr_function` | callable or `None` | `None` | Custom OCR function |
 | `force_text` | `bool` | `True` | Output text even when overlapping images |
@@ -751,7 +747,7 @@ python -m pymupdf <command> [options]
 - PyMuPDF is one of the fastest Python PDF libraries available.
 - Text extraction is significantly faster than pdfminer, pdfplumber and pypdf.
 - Rendering (Pixmap) is faster than pdf2image / poppler for most use cases.
-- PyMuPDF4LLM's selective OCR reduces OCR processing time by approximately 50% compared to full-document OCR.
+- Selective OCR avoids recognition work on pages that already have usable text.
 - See the [performance comparison](https://pymupdf.readthedocs.io/en/latest/about.html#performance) for benchmarks.
 
 ---

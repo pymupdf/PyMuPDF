@@ -56,9 +56,13 @@ This will ensure a clean installation of PyMuPDF.
 
 ### Wheels
 
-Wheels are available for **Windows**, **macOS**, and **Linux** on Python 3.11–3.15. If no pre-built wheel exists for your platform, pip will compile from source (requires a C/C++ toolchain).
+The full `pymupdf` wheel includes layout analysis and PyMuPDF4LLM.
+`pip install pymupdf` automatically installs MuRuntime (`muruntime`) for
+model inference and MuOCR (`muocr`) for text recognition.
 
-> PyMuPDF uses the ONNX Runtime for certain layout analysis features - ensure your Python environment can support it. For more details see [PyMuPDF Layout & ONNX Runtime](https://pymupdf.readthedocs.io/en/latest/rag.html#pymupdf-layout-and-onnx-runtime?utm_source=github&utm_medium=referral&utm_campaign=pymupdf_github&utm_content=documentation_community&utm_term=installation)
+Install `pymupdf-lite` for the core PDF APIs without MuRuntime or MuOCR.
+Choose one package per environment.
+See the [build targets](#supported-python-versions) below.
 
 
 ## PyMuPDF Config
@@ -75,8 +79,8 @@ This will review what is installed and show information about what other package
 |---|---|
 | `pymupdf-office` | Adds Office document support |
 | `pymupdf-fonts` | Extended font collection for text output |
-| `rapidocr` | OCR engine ([recommended](#ocr-support)) |
-| `tesseract-ocr` | OCR engine|
+| `rapidocr` | Optional external OCR engine |
+| `tesseract-ocr` | Language data for Tesseract OCR |
 
 ```bash
 # Office support
@@ -85,10 +89,10 @@ pip install pymupdf-office
 # More fonts
 pip install pymupdf-fonts
 
-# OCR
+# Optional external OCR
 pip install rapidocr
 
-# OCR (Tesseract must be installed separately)
+# Optional Tesseract support
 # macOS
 brew install tesseract
 
@@ -100,7 +104,20 @@ sudo apt install tesseract-ocr
 
 ## OCR Support
 
-We compared both OCR engines on the [ExtractBench](https://www.extractbench.ai/) document corpus:
+The full 2.4 build runs ViGraph 0.2.4 with MuRuntime, a Rust inference engine.
+On x86-64, it selects the optimized library when both AVX2 and FMA3 are
+available and the portable library otherwise. ARM64 uses the portable build.
+With Layout enabled, PyMuPDF4LLM uses MuOCR automatically when a page
+needs OCR. This works without ONNX Runtime, OpenCV or a separate ViGraph
+installation. Pass `use_ocr=False` to disable OCR or supply an `ocr_function`
+to use a different reader.
+
+The optional `pymupdf[ort]` extra installs ONNX Runtime for the original
+PyMuPDF4LLM page classifier (`pymupdf4llm.helpers.utils.analyze_page`).
+ViGraph continues to use MuRuntime with this extra installed.
+
+The earlier [ExtractBench](https://www.extractbench.ai/) comparison below
+covers the external OCR engines only.
 
 | Document length | PDFs  |   PyMuPDF + Tesseract | PyMuPDF + RapidOCR |
 |---|---|---|---|
@@ -110,7 +127,7 @@ We compared both OCR engines on the [ExtractBench](https://www.extractbench.ai/)
 |Overall |  370 | 78.31% |  **85.20%** | 
 
 
-Overall, for the best OCR accuracy, it is recommended to use **RapidOCR**.
+This comparison predates MuOCR integration.
 
 
 ## Supported File Formats
@@ -193,17 +210,14 @@ pixmap = page.get_pixmap(dpi=150)
 pixmap.save("page_0.png")
 ```
 
-### OCR a scanned document
+### Convert a scanned PDF to Markdown
 
 ```python
 import pymupdf
 
-doc = pymupdf.open("scanned.pdf")
-page = doc[0]
-
-# Requires Tesseract installed and on PATH
-text = page.get_textpage_ocr(language="eng").extractText()
-print(text)
+with pymupdf.open("scanned.pdf") as doc:
+    # Layout uses MuOCR on pages that need text recognition.
+    print(doc.to_markdown())
 ```
 
 ### Convert Markdown to PDF
@@ -293,7 +307,7 @@ pymupdf.office.to_markdown("input.docx", "output.md")
 | **Table detection** | `find_tables()` — locate, extract, and export tables as Markdown or structured data |
 | **Image extraction** | Extract embedded images and render any page to a high-resolution `Pixmap` |
 | **Rendering** | Render PDF pages to images or `Pixmap` data for use in UI or other workflows |
-| **OCR** | Tesseract integration — full-page or partial OCR, configurable language |
+| **OCR** | MuOCR for automatic Layout conversions, Tesseract for page and image OCR APIs |
 | **Annotations** | Read and write highlights, underlines, squiggly lines, sticky notes, free text, ink, stamps |
 | **Redaction** | Add and permanently apply redaction annotations |
 | **Forms** | Read and fill PDF AcroForm fields |
@@ -322,12 +336,15 @@ Supports multi-column layouts, natural reading order and page chunking.
 
 ## Supported Python versions
 
-Python **3.11 – 3.15** (as of v2.0). Wheels ship for:
+PyMuPDF targets Python **3.11–3.15**. The 2.4 wheel build targets are
+listed below. Check the files for your release for available wheels.
 
-- `manylinux` x86\_64 and aarch64
-- `musllinux` x86\_64
-- macOS x86\_64 and arm64
-- Windows x86 and x86\_64
+| Platform | Full (`pymupdf`) | Core only (`pymupdf-lite`) |
+| --- | --- | --- |
+| Windows | x86-64, ARM64 | x86, x86-64, ARM64 |
+| Linux (manylinux) | x86-64, ARM64 | x86-64, ARM64 |
+| Linux (musllinux) | — | x86-64 |
+| macOS | ARM64 | x86-64, ARM64 |
 
 ---
 
@@ -561,9 +578,13 @@ Charts and diagrams created by tools like matplotlib, Excel, or R are typically 
 
 ### How does OCR work in PyMuPDF? Does it require a separate Tesseract installation?
 
-PyMuPDF uses MuPDF's built-in Tesseract-based OCR support, so there is no Python-level `pytesseract` dependency. However, PyMuPDF still needs access to the **Tesseract language data files** (`tessdata`), and automatic tessdata discovery may invoke the `tesseract` executable (for example, to list available languages) if you do not explicitly provide a tessdata path. In practice, the recommended setup is to either install Tesseract so discovery works automatically, or configure the tessdata location yourself via the `tessdata` parameter or the `TESSDATA_PREFIX` environment variable. Over 100 languages are supported.
+With Layout enabled, PyMuPDF4LLM uses MuOCR by default and needs no Tesseract installation.
 
-PyMuPDF also supports RapidOCR - which is the recommended OCR engine - RapidOCR is a pip-installable Python package that runs ONNX models, so it doesn't need a separate Tesseract install or `TESSDATA_PREFIX`.
+The lower-level `Page.get_textpage_ocr()` example below uses MuPDF's Tesseract
+integration. It requires Tesseract language data files (`tessdata`). Install
+Tesseract for automatic discovery or supply the data directory through
+the `tessdata` parameter or `TESSDATA_PREFIX` environment variable.
+The Python `pytesseract` package is unnecessary.
 
 
 ```python

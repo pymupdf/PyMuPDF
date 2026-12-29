@@ -100,13 +100,7 @@ Convert the whole document to an output format.
 
         :arg bool footer: |PyMuPDFLayoutMode_Valid| boolean to switch on/off page footer content. This parameter controls whether to include or omit footer text from all the document pages. Useful if the document has repetitive footer content which doesn't add any value to the overall extraction data. Default is `True` meaning that footer content will be considered.
 
-        :arg bool force_ocr: |PyMuPDFLayoutMode_Valid| if `True`, OCR will be applied to all pages regardless of their content.
-
-            This may be useful for documents which are known to be image-based and thus profit from OCR, but which do not meet the default criteria for applying OCR. Default is `False` meaning that OCR will only be applied to pages which meet the default criteria.
-
-            .. warning::
-
-                Requires that either one of the :doc:`default supported OCR engines <../../ocr/index>` is installed or `ocr_function` specifies a callable OCR function. Otherwise, an exception will be raised.
+        :arg bool force_ocr: |PyMuPDFLayoutMode_Valid| deprecated. Layout selects pages for OCR by default. To request OCR while preserving existing OCR layers, import ``OCRMode`` from ``pymupdf4llm.ocr`` and pass ``use_ocr=OCRMode.FORCE_KEEP_OLD``. See :doc:`../../ocr/index`.
 
         :arg bool force_text: generate text output even when overlapping images / graphics. This text then appears after the respective image.
 
@@ -146,9 +140,9 @@ Convert the whole document to an output format.
 
         :arg int ocr_dpi: |PyMuPDFLayoutMode_Valid| specify the desired image resolution in dots per inch for applying OCR to the intermediate image of the page. Default value is 150. Only relevant if the page has been determined to profit from OCR (no or few text, most of the page covered by images or character-like vectors, etc.). Larger values do not usually increase the OCR precision. There also is a risk of over-sharpening the image which may decrease OCR precision. So the default value should probably be sufficiently high - in many cases you should see satisfactory results already with values of 150 or 200. Be aware that processing time and memory requirements grow quadratically with this value (an O(ocr_dpi²) impact).
 
-        :arg callable ocr_function: |PyMuPDFLayoutMode_Valid| if you want to provide your own :ref:`OCR function <ocr_custom_adaptor>`, specify it here. If omitted (`None`), one of the available built-in OCR engines will be used.
+        :arg callable ocr_function: |PyMuPDFLayoutMode_Valid| supply a :ref:`custom OCR function <ocr_custom_adaptor>` to override MuOCR for this conversion.
 
-        :arg str ocr_language: |PyMuPDFLayoutMode_Valid| specify the language to be used by the Tesseract OCR engine. Default is "eng" (English). Make sure that the respective language data files are installed. Remember to use correct Tesseract language codes. Multiple languages can be specified by concatenating the respective codes with a plus sign "+", for example "eng+deu" for English and German. If RapidOCR is used for text recognition, the codes of some languages select a RapidOCR recognition model, see :ref:`OCR Language Support <ocr_language_support>`. *(New in v2.2)*
+        :arg str ocr_language: |PyMuPDFLayoutMode_Valid| language passed to the OCR callback (default ``"eng"``). MuOCR uses a fixed dictionary. To select a language, supply an ``ocr_function`` that supports it. See :ref:`OCR Language Support <ocr_language_support>`.
 
         :arg bool page_chunks: if `True` the output will be a list of `Document.page_count` dictionaries (one per page). Each dictionary has the following structure:
 
@@ -263,7 +257,7 @@ Convert the whole document to an output format.
 
         :arg bool use_ocr: |PyMuPDFLayoutMode_Valid| use :ref:`OCR capability <pymupdf_layout_ocr_support>` to help analyse the page.
 
-        :arg str ocr_language: |PyMuPDFLayoutMode_Valid| specify the language to be used by the Tesseract OCR engine. Default is "eng" (English). Make sure that the respective language data files are installed. Remember to use correct Tesseract language codes. Multiple languages can be specified by concatenating the respective codes with a plus sign "+", for example "eng+deu" for English and German. If RapidOCR is used for text recognition, the codes of some languages select a RapidOCR recognition model, see :ref:`OCR Language Support <ocr_language_support>`. *(New in v2.2)*
+        :arg str ocr_language: |PyMuPDFLayoutMode_Valid| language passed to the OCR callback (default ``"eng"``). MuOCR uses a fixed dictionary. To select a language, supply an ``ocr_function`` that supports it. See :ref:`OCR Language Support <ocr_language_support>`.
 
         :arg int ocr_dpi: |PyMuPDFLayoutMode_Valid| specify the desired image resolution in dots per inch for applying OCR to the intermediate image of the page. Default value is 150. Only relevant if the page has been determined to profit from OCR (no or few text, most of the page covered by images or character-like vectors, etc.). Large values may increase the OCR precision but increase memory requirements and processing time. There also is a risk of over-sharpening the image which may decrease OCR precision. So the default value should probably be sufficiently high.
 
@@ -314,7 +308,7 @@ Convert the whole document to an output format.
 
         :arg bool use_ocr: |PyMuPDFLayoutMode_Valid| use :ref:`OCR capability <pymupdf_layout_ocr_support>` to help analyse the page.
 
-        :arg str ocr_language: |PyMuPDFLayoutMode_Valid| specify the language to be used by the Tesseract OCR engine. Default is "eng" (English). Make sure that the respective language data files are installed. Remember to use correct Tesseract language codes. Multiple languages can be specified by concatenating the respective codes with a plus sign "+", for example "eng+deu" for English and German. If RapidOCR is used for text recognition, the codes of some languages select a RapidOCR recognition model, see :ref:`OCR Language Support <ocr_language_support>`. *(New in v2.2)*
+        :arg str ocr_language: |PyMuPDFLayoutMode_Valid| language passed to the OCR callback (default ``"eng"``). MuOCR uses a fixed dictionary. To select a language, supply an ``ocr_function`` that supports it. See :ref:`OCR Language Support <ocr_language_support>`.
 
         :arg int ocr_dpi: |PyMuPDFLayoutMode_Valid| specify the desired image resolution in dots per inch for applying OCR to the intermediate image of the page. Default value is 150. Only relevant if the page has been determined to profit from OCR (no or few text, most of the page covered by images or character-like vectors, etc.). Large values may increase the OCR precision but increase memory requirements and processing time. There also is a risk of over-sharpening the image which may decrease OCR precision. So the default value should probably be sufficiently high.
 
