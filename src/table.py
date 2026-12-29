@@ -77,6 +77,7 @@ import itertools
 import string
 import html
 from collections.abc import Sequence
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from operator import itemgetter
@@ -95,6 +96,12 @@ from pymupdf._table_refine import (
     _refine_grid_to_cells,
     _refine_page_words,
 )
+from pymupdf._table_data import (
+    TableData,
+    _layout_header_depth,
+    _layout_column_names,
+    _layout_table_markdown,
+)
 from pymupdf._table_spans import (
     resolve_spans,
     SpanCell,
@@ -111,8 +118,8 @@ from pymupdf._table_headers import (
     render_table_html,
 )
 
-# refine_grid is unused in this module; re-exported for the public
-# pymupdf.table.* surface.
+# Public re-exports used by callers of pymupdf.table.
+from pymupdf._table_data import CellTextSpan, TableCell  # noqa: F401  # pylint: disable=unused-import
 from pymupdf._table_refine import refine_grid  # noqa: F401  # pylint: disable=unused-import
 
 # -------------------------------------------------------------------
@@ -357,9 +364,17 @@ def extract_cells(textpage, cell, markdown=False, *, clean=False):
     Returns:
         A string with the text extracted from the cell.
     """
-    text = ""
+    return _cell_text(textpage.extractRAWDICT()["blocks"], cell, markdown, clean)
+
+
+def _cell_text(blocks, cell, markdown, clean):
+    return _compose_cell(_cell_fragments(blocks, cell), markdown, clean)
+
+
+def _cell_fragments(blocks, cell):
+    """Select each PDF character once, independent of output formatting."""
     cell_rect = pymupdf.Rect(cell)
-    for block in textpage.extractRAWDICT()["blocks"]:
+    for block in blocks:
         if block["type"] != 0:
             continue
         block_bbox = block["bbox"]
@@ -382,8 +397,7 @@ def extract_cells(textpage, cell, markdown=False, *, clean=False):
             ):
                 continue  # skip line outside cell
 
-            if text:  # must be a new line in the cell
-                text += "<br>" if markdown else "\n"
+            yield None  # a possible line break, even for an empty line
 
             # strikeout detection only works with horizontal text
             horizontal = line["dir"] == (0, 1) or line["dir"] == (1, 0)
@@ -421,40 +435,51 @@ def extract_cells(textpage, cell, markdown=False, *, clean=False):
                 if not span_text:
                     continue  # skip empty span
 
-                if not markdown:  # no MD styling
-                    text += span_text
-                    continue
+                yield span_text, span, horizontal
 
-                prefix = ""
-                suffix = ""
-                if horizontal and span["char_flags"] & TEXT_STRIKEOUT:
-                    prefix += "~~"
-                    suffix = "~~" + suffix
-                if span["char_flags"] & TEXT_BOLD:
-                    prefix += "**"
-                    suffix = "**" + suffix
-                if span["flags"] & pymupdf.TEXT_FONT_ITALIC:
-                    prefix += "_"
-                    suffix = "_" + suffix
-                if span["flags"] & pymupdf.TEXT_FONT_MONOSPACED:
-                    prefix += "`"
-                    suffix = "`" + suffix
 
-                if len(span["chars"]) > 2:
-                    span_text = span_text.rstrip()
+def _compose_cell(fragments, markdown, clean):
+    text = ""
+    for fragment in fragments:
+        if fragment is None:
+            if text:
+                text += "<br>" if markdown else "\n"
+            continue
+        span_text, span, horizontal = fragment
+        if not markdown:  # no MD styling
+            text += span_text
+            continue
 
-                # Escape source text before it is combined with generated markup.
-                if clean:
-                    span_text = html.escape(span_text)
+        prefix = ""
+        suffix = ""
+        if horizontal and span["char_flags"] & TEXT_STRIKEOUT:
+            prefix += "~~"
+            suffix = "~~" + suffix
+        if span["char_flags"] & TEXT_BOLD:
+            prefix += "**"
+            suffix = "**" + suffix
+        if span["flags"] & pymupdf.TEXT_FONT_ITALIC:
+            prefix += "_"
+            suffix = "_" + suffix
+        if span["flags"] & pymupdf.TEXT_FONT_MONOSPACED:
+            prefix += "`"
+            suffix = "`" + suffix
 
-                # if span continues previous styling: extend cell text
-                if (ls := len(suffix)) and text.endswith(suffix):
-                    text = text[:-ls] + span_text + suffix
-                else:  # append the span with new styling
-                    if not span_text.strip():
-                        text += " "
-                    else:
-                        text += prefix + span_text + suffix
+        if len(span["chars"]) > 2:
+            span_text = span_text.rstrip()
+
+        # Escape source text before it is combined with generated markup.
+        if clean:
+            span_text = html.escape(span_text)
+
+        # if span continues previous styling: extend cell text
+        if (ls := len(suffix)) and text.endswith(suffix):
+            text = text[:-ls] + span_text + suffix
+        else:  # append the span with new styling
+            if not span_text.strip():
+                text += " "
+            else:
+                text += prefix + span_text + suffix
 
     return text.strip()
 
@@ -1682,6 +1707,9 @@ def cells_to_tables(page, cells) -> list:
 class CellGroup:
     def __init__(self, cells):
         self.cells = cells
+        if not any(cells):  # row fully covered by a rowspan
+            self.bbox = None
+            return
         self.bbox = (
             min(map(itemgetter(0), filter(None, cells))),
             min(map(itemgetter(1), filter(None, cells))),
@@ -1730,8 +1758,7 @@ class Table:
         self._chars = None
         self.cells = cells
         # Explicit reported-bbox override; None means bbox is computed from
-        # cells. Set only for a union grid-ref table, whose reported region
-        # (its layout box) is decoupled from its replacement cell grid.
+        # cells. Layout and union tables may have a separate reported region.
         self._bbox = bbox
         self._header = _NO_HEADER_YET
         # The header rules read the page through the two global text-extraction
@@ -1813,6 +1840,9 @@ class Table:
 
         for row in self.rows:
             arr = []
+            if row.bbox is None:
+                table_arr.append([None] * len(row.cells))
+                continue
             row_chars = [char for char in chars if char_in_bbox(char, row.bbox)]
 
             for cell in row.cells:
@@ -1837,6 +1867,14 @@ class Table:
 
         return table_arr
 
+    def _markdown_cells(self, clean):
+        blocks = self.textpage.extractRAWDICT()["blocks"]
+        return [
+            [_cell_text(blocks, cell, True, clean) if cell is not None else None
+             for cell in row.cells]
+            for row in self.rows
+        ]
+
     def to_markdown(self, clean=False, fill_empty=True):
         """Output table content as a string in Github-markdown format.
 
@@ -1850,17 +1888,7 @@ class Table:
         rows = self.row_count
         cols = self.col_count
 
-        # cell coordinates
-        cell_boxes = [[c for c in r.cells] for r in self.rows]
-
-        # cell text strings
-        cells = [[None for i in range(cols)] for j in range(rows)]
-        for i, row in enumerate(cell_boxes):
-            for j, cell in enumerate(row):
-                if cell is not None:
-                    cells[i][j] = extract_cells(
-                        self.textpage, cell_boxes[i][j], markdown=True, clean=clean
-                    )
+        cells = self._markdown_cells(clean)
 
         if fill_empty:  # fill "None" cells where possible
 
@@ -1925,6 +1953,10 @@ class Table:
         ]
         return render_table_html(rows)
 
+    def _data_rows(self):
+        rows = self.extract()
+        return rows if self.header.external else rows[1:]
+
     def to_pandas(self, **kwargs):
         """Return a pandas DataFrame version of the table."""
         try:
@@ -1934,8 +1966,7 @@ class Table:
             raise
 
         pd_dict = {}
-        extract = self.extract()
-        hdr = self.header
+        extract = self._data_rows()
         names = list(self.header.names)
         hdr_len = len(names)
         # ensure uniqueness of column names
@@ -1948,9 +1979,6 @@ class Table:
                 name = names[i]
                 if name != f"Col{i}":
                     names[i] = f"{i}-{name}"
-
-        if not hdr.external:  # header is part of 'extract'
-            extract = extract[1:]
 
         for i in range(hdr_len):
             key = names[i]
@@ -2286,6 +2314,160 @@ class TableSettings:
             raise ValueError(f"Cannot resolve settings: {settings}")
 
 
+@contextmanager
+def _table_page(page):
+    """Find tables in displayed coordinates without changing the source PDF."""
+    if not page.rotation:
+        yield page
+        return
+    with pymupdf.open() as doc:
+        doc.insert_pdf(page.parent, from_page=page.number, to_page=page.number)
+        view = doc[0]
+        view.remove_rotation()
+        yield view
+
+
+class _LayoutTable(Table):
+    """A completed layout table. Its cell boxes bound text, not grid lines."""
+
+    def __init__(self, page, output, model_cells=()):
+        self._data = output if isinstance(output, TableData) else None
+        if self._data is not None:
+            bbox, markup = output.bbox, None
+            rows, cols = output.row_count, output.col_count
+            self._grid, self._texts = output.boxes, output.texts
+            model_cells = output.cells
+        else:
+            bbox, markup, rows, cols, boxes, texts = output
+            self._grid = tuple(tuple(tuple(c) if c is not None else None for c in row) for row in boxes)
+            self._texts = tuple(tuple(row) for row in texts)
+        if not rows or not cols or len(self._grid) != rows or len(self._texts) != rows or any(
+            len(row) != cols for row in self._grid + self._texts
+        ):
+            raise ValueError("Invalid layout table dimensions")
+        cells = [cell for row in self._grid for cell in row if cell is not None]
+        super().__init__(page, cells, bbox=tuple(bbox))
+        self._markup = markup
+        self._overrides = None
+        self._model_cells = model_cells
+        self.header_rows = _layout_header_depth(model_cells)
+
+    def _set_placements(self, cells):
+        """Keep model spans when an explicit union retains this primary."""
+        # SpanCell positions are implicit. Pad real gaps, but skip positions
+        # already covered by a merged cell so later anchors stay in their column.
+        anchors = {(c.row, c.col): c for c in cells}
+        covered_until = [0] * self.col_count
+        self.placements = []
+        for i, row in enumerate(self._grid):
+            placements = []
+            for j, box in enumerate(row):
+                if i < covered_until[j]:
+                    continue
+                cell = anchors.get((i, j))
+                if cell is None:
+                    tag = "th" if i < self.header_rows else "td"
+                    placements.append(SpanCell(None, "", 1, 1, tag=tag))
+                    continue
+                for k in range(j, j + cell.col_span):
+                    covered_until[k] = i + cell.row_span
+                is_header = cell.column_header or cell.row_header or cell.row_section or i < self.header_rows
+                placements.append(SpanCell(
+                    box, cell.text, cell.col_span, cell.row_span, tag="th" if is_header else "td"
+                ))
+            self.placements.append(placements)
+        self.section_rows = tuple(sorted({c.row for c in cells if c.row_section}))
+
+    @property
+    def rows(self):
+        # Reconstructing rows by equal x/y coordinates destroys irregular
+        # alignments and merges. Return independent lists, like Table.rows.
+        return [TableRow(list(row)) for row in self._grid]
+
+    @property
+    def row_count(self):
+        return len(self._grid)
+
+    @property
+    def col_count(self):
+        return len(self._grid[0])
+
+    def _get_header(self, y_tolerance=3):
+        depth = self.header_rows
+        names = _layout_column_names(self._texts, self._model_cells, depth, "\n")
+        if depth == 0:
+            return TableHeader(None, [None] * self.col_count, names, False)
+        boxes = [CellGroup(col).bbox for col in zip(*self._grid[:depth])]
+        return TableHeader(CellGroup(boxes).bbox, boxes, names, False)
+
+    def _data_rows(self):
+        return self.extract()[self.header_rows:]
+
+    def extract(self, **kwargs):
+        if not kwargs:
+            return [list(row) for row in self._texts]
+        # Explicit character grouping options request the text extractor.
+        # Keep the snapshot local and leave any outer find_tables state alone.
+        if self._chars is None:
+            token = _CHARS_VAR.set([])
+            try:
+                with _table_page(self.page) as view:
+                    self.textpage = make_chars(view)
+                self._chars = list(CHARS)
+            finally:
+                _CHARS_VAR.reset(token)
+        return super().extract(**kwargs)
+
+    def _native_markdown_overrides(self):
+        """Snapshot only PDF formatting that differs from the model grid.
+
+        Use the same PDF fragments for plain-text verification, normal and
+        clean Markdown. Never store the page-sized RAWDICT on the table.
+        """
+        if self._overrides is not None:
+            return self._overrides
+        if self.page.parent is None or self.page.parent.is_closed:
+            return {}
+        changes = {}
+        blocks = None
+        for i in range(1, self.row_count):
+            for j, box in enumerate(self._grid[i]):
+                text = self._texts[i][j]
+                if text is None or not box:
+                    continue
+                if blocks is None:
+                    with _table_page(self.page) as view:
+                        blocks = view.get_textpage(flags=textpage_flags()).extractRAWDICT()["blocks"]
+                pieces = tuple(_cell_fragments(blocks, box))
+                plain = _compose_cell(pieces, False, False)
+                if plain.split() != text.split():
+                    continue
+                normal = _compose_cell(pieces, True, False)
+                escaped = normal if html.escape(plain) == plain else _compose_cell(pieces, True, True)
+                if normal != text or escaped != html.escape(text):
+                    changes[i, j] = (normal, escaped)
+        self._overrides = changes
+        return changes
+
+    def to_markdown(self, clean=False, fill_empty=True):
+        """Retain native line breaks and character styles on matching text."""
+        changes = self._native_markdown_overrides()
+        if not changes and self._data is not None:
+            return self._data.to_markdown(clean=clean, fill_empty=fill_empty)
+        rows = self.extract()
+        if clean:
+            for row in rows:
+                for j, text in enumerate(row):
+                    if text is not None:
+                        row[j] = html.escape(text)
+        for (i, j), variants in changes.items():
+            rows[i][j] = variants[bool(clean)]
+        return _layout_table_markdown(rows, self._model_cells, fill_empty=fill_empty, clean=clean)
+
+    def to_html(self):
+        return self._data.to_html() if self._data is not None else self._markup
+
+
 class TableFinder:
     """
     Given a PDF page, find plausible table structures.
@@ -2297,10 +2479,16 @@ class TableFinder:
     https://github.com/tabulapdf/tabula-extractor/issues/16
     """
 
-    def __init__(self, page, settings=None, *, cell_group_filter=None):
+    def __init__(self, page, settings=None, *, cell_group_filter=None, _tables=None):
         self.page = weakref.proxy(page)
         self.textpage = None
         self.settings = TableSettings.resolve(settings)
+        if _tables is not None:
+            self.tables = _tables
+            self.cells = [cell for table in _tables for cell in table.cells]
+            self.edges = []
+            self.intersections = {}
+            return
         self.edges = self.get_edges()
         self.intersections = edges_to_intersections(
             self.edges,
@@ -2416,10 +2604,8 @@ class TableFinder:
 
     def __getitem__(self, i):
         tcount = len(self.tables)
-        if i >= tcount:
+        if i >= tcount or i < -tcount:
             raise IndexError("table not on page")
-        while i < 0:
-            i += tcount
         return self.tables[i]
 
 
@@ -3187,17 +3373,18 @@ def find_tables(
     add_lines=None,  # user-specified lines
     add_boxes=None,  # user-specified rectangles
     paths=None,  # accept vector graphics as parameter
-    use_layout: bool = True,  # gate line-based tables by layout table boxes
+    use_layout: bool = True,  # use complete layout tables or gate geometric candidates
     union: bool = False,  # opt-in: fuse layout grids with line-based candidates
     refine: bool = False,  # opt-in: refine each detected table's cell grid
     _cell_group_filter=None,  # internal: union admission, before Table construction
 ):
     """Detect and extract tables on a page.
 
-    use_layout: if True (default), use page.get_layout() to find layout-
-    identified table regions and use them to restrict/complete line-based
-    detection; if layout ran and found no tables, return an empty result
-    immediately. Set False to always run full detection.
+    use_layout: by default use complete layout tables when available.
+    With a legacy analyzer or custom geometry settings, layout regions gate
+    line-based detection. Set False for independent geometric detection.
+    Explicit lines_strict on both axes uses only the requested line grid
+    unless union is requested.
 
     union: if True (requires the layout analyzer), detect tables by fusing the
     layout analyzer's table grids with the line-based finder's candidates -- a
@@ -3205,8 +3392,9 @@ def find_tables(
     contained in one layout table can split it, and unowned candidates are
     appended -- returning the fused tables in layout order then appended order.
     Off by default. Needs the raw layout form: when page.layout_information is
-    None it is computed with page.get_layout(return_raw=True); when already
-    populated it is reused as-is.
+    None or in normalized form it is computed with page.get_layout(return_raw=True);
+    existing raw groups are reused. Surviving completed layout tables keep their
+    own text, spans and HTML.
 
     refine: if True, refine each detected table's cell grid before building the
     Table -- splitting rows/columns the line grid merged (using page text and
@@ -3223,8 +3411,60 @@ def find_tables(
     pymupdf._warn_layout_once()
     _CHARS_VAR.set([])
     _EDGES_VAR.set([])
+    # Ask the optional provider before changing page rotation or text
+    # extraction flags. An empty model result is conclusive. Never discard
+    # caller-supplied hints, including empty lists such as paths=[].
+    use_layout = use_layout and pymupdf._layout_enabled
+    # Strict line detection must neither discard a ruled grid on a missed
+    # layout box nor replace it with a text grid on a partial match.
+    if not union and (strategy == "lines_strict" or (
+        strategy is None and vertical_strategy == horizontal_strategy == "lines_strict"
+    )):
+        use_layout = False
+    allow_layout = use_layout and not union and not refine and _cell_group_filter is None
+    default_lines = (
+        allow_layout and strategy is None and vertical_strategy == horizontal_strategy == "lines"
+        and all(value is None for value in (
+            clip, vertical_lines, horizontal_lines, add_lines, add_boxes, paths,
+            snap_x_tolerance, snap_y_tolerance, join_x_tolerance, join_y_tolerance,
+            intersection_x_tolerance, intersection_y_tolerance,
+        ))
+    )
+    default_geometry = (
+        default_lines and snap_tolerance == DEFAULT_SNAP_TOLERANCE
+        and join_tolerance == DEFAULT_JOIN_TOLERANCE
+        and edge_min_length == intersection_tolerance == 3
+    )
+    if (
+        default_geometry and min_words_vertical == DEFAULT_MIN_WORDS_VERTICAL
+        and min_words_horizontal == DEFAULT_MIN_WORDS_HORIZONTAL
+        and text_tolerance == text_x_tolerance == text_y_tolerance == 3
+    ):
+        layout = pymupdf._optional_import("layout")
+        provider = getattr(layout, "page_table_data", None) or getattr(layout, "page_table_outputs", None)
+        if callable(provider) and callable(pymupdf._get_layout):
+            # Reuse explicitly prepared raw layout, but do not leave an
+            # implicit cache that would be stale after an edit to this page.
+            try:
+                with _table_page(page) as view:
+                    previous = view.layout_information
+                    try:
+                        outputs = provider(view)
+                        if outputs is not None:
+                            # Match the provider's original payloads, not boxes
+                            # that can overlap or have identical coordinates.
+                            cells = {id(g["table_output"]): g.get("table_cells") or ()
+                                     for g in view.layout_information or ()
+                                     if isinstance(g, dict) and g.get("table_output") is not None}
+                            tables = [_LayoutTable(page, out, cells.get(id(out), ())) for out in outputs]
+                            return TableFinder(page, _tables=tables)
+                    finally:
+                        view.layout_information = previous
+            except Exception as e:
+                pymupdf.message("find_tables: exception occurred: %s" % str(e))
+                return None
+
     old_small = bool(pymupdf.TOOLS.set_small_glyph_heights())  # save old value
-    pymupdf.TOOLS.set_small_glyph_heights(True)  # we need minimum bboxes
     if page.rotation != 0:
         page, old_xref, old_rot, old_mediabox = page_rotation_set0(page)
     else:
@@ -3279,7 +3519,15 @@ def find_tables(
     }
 
     old_quad_corrections = pymupdf.TOOLS.unset_quad_corrections()
+    previous_layout = page.layout_information
     try:
+        # Union must see the same input as the default provider. Only the
+        # geometric detector needs the reduced character bounding boxes.
+        if union and use_layout and (previous_layout is None or any(
+            not isinstance(group, dict) for group in previous_layout
+        )):
+            page.get_layout(return_raw=True)
+        pymupdf.TOOLS.set_small_glyph_heights(True)
         if union:
             # Union path: fuse layout grids with line-based candidates instead
             # of the ordinary use_layout gating. It builds its own tables (and,
@@ -3288,7 +3536,9 @@ def find_tables(
             # the nested finder. Imported here, not at module top, to avoid an
             # import cycle: _table_union imports find_tables back from this module.
             from pymupdf._table_union import _find_tables_union
-            tbf = _find_tables_union(page, add_lines=add_lines, add_boxes=add_boxes)
+            tbf = _find_tables_union(
+                page, add_lines=add_lines, add_boxes=add_boxes, use_layout=use_layout, refine=refine
+            )
             TEXTPAGE = tbf.textpage
         else:
             boxes = []
@@ -3354,7 +3604,11 @@ def find_tables(
             # as .header_rows/.section_rows.
             refined_tables = []
             for tab in tbf.tables:
-                refined_tables.extend(_refine_grid_tables(page, tab))
+                if isinstance(tab, _LayoutTable):
+                    # Layout boxes enclose words, not a ruled cell grid.
+                    refined_tables.append(tab)
+                else:
+                    refined_tables.extend(_refine_grid_tables(page, tab))
             tbf.tables = refined_tables
         if old_xref is not None:
             # The header rules read the page itself -- a pixmap of the top row
@@ -3368,6 +3622,8 @@ def find_tables(
         pymupdf.message("find_tables: exception occurred: %s" % str(e))
         return None
     finally:
+        if union:
+            page.layout_information = previous_layout
         if owns_drawings:  # before the rotation reset rebinds `page`
             try:
                 del page._table_drawings_cache

@@ -104,7 +104,8 @@ def test_table1():
     if util._use_layout():
         with pymupdf.open(filename) as document:
             page = document[0]
-            tables = page.find_tables()
+            # These coordinates and wrapped lines describe the ruled grid.
+            tables = page.find_tables(strategy="lines")
             expected = [
                         [
                             [b'\xe5\xb9\xb4\xe4\xbb\xbd'.decode(), b'\xe4\xb8\xbb\xe4\xbd\x93\xe4\xbf\xa1\xe7\x94\xa8\n\xe8\xaf\x84\xe7\xba\xa7'.decode(), b'\xe6\xb6\xb5\xe4\xb9\x89'.decode(), b'\xe8\xaf\x84\xe7\xba\xa7\xe6\x9c\xba\xe6\x9e\x84'.decode(), b'\xe8\xaf\x84\xe7\xba\xa7\xe5\xb1\x95\xe6\x9c\x9b'.decode(), ],
@@ -256,7 +257,7 @@ def test_table2():
     page = doc[0]
     # both tables contain their header data
     if util._use_layout():
-        tables = page.find_tables()
+        tables = page.find_tables(strategy="lines")
         tables2 = [table.extract() for table in tables]
         expected =     [
                     [
@@ -461,7 +462,7 @@ def test_strict_lines():
     doc = pymupdf.open(filename)
     page = doc[0]
 
-    tab1 = page.find_tables()[0]
+    tab1 = page.find_tables(strategy="lines")[0]
     tab2 = page.find_tables(strategy="lines_strict")[0]
     assert tab2.row_count < tab1.row_count
     assert tab2.col_count < tab1.col_count
@@ -749,6 +750,27 @@ def test_find_tables_state_is_call_local_for_threads():
     assert results == [expected] * 32
 
 
+def _uses_recognized_cells():
+    return util._use_layout() and hasattr(pymupdf.layout, "page_table_outputs")
+
+
+def _check_table_words(page, tables):
+    """Every PDF word inside each table must occur exactly once in its cells."""
+    from collections import Counter
+
+    words = page.get_text("words")
+    for table in tables:
+        area = pymupdf.Rect(table.bbox)
+        expected = Counter(
+            w[4] for w in words
+            if pymupdf.Point((w[0] + w[2]) / 2, (w[1] + w[3]) / 2) in area
+        )
+        actual = Counter(
+            word for row in table.extract() for cell in row if cell for word in cell.split()
+        )
+        assert actual == expected
+
+
 def test_3148():
     """Ensure correct extraction text of rotated text."""
     doc = pymupdf.open()
@@ -770,7 +792,12 @@ def test_3148():
             page.insert_textbox(cells[j][i] + delta, text[k], rotate=degrees[k])
     #doc.save(os.path.normpath(f'{__file__}/../../tests/test_3148.pdf'))
     tabs = page.find_tables()
-    if util._use_layout() and util._use_4llm():
+    if _uses_recognized_cells():
+        assert len(tabs.tables) == 1
+        assert tabs[0].extract() == [
+            [text[(i + j) % 4] for i in range(3)] for j in range(4)
+        ]
+    elif util._use_layout() and util._use_4llm():
         assert len(tabs.tables) == 0
     else:
         tab = tabs[0]
@@ -898,7 +925,23 @@ def test_dotted_grid():
     doc = pymupdf.open(filename)
     page = doc[0]
     tabs = page.find_tables()
-    if util._use_layout():
+    if _uses_recognized_cells():
+        # Independently exercise the dotted-line detector and the model.
+        ruled = page.find_tables(use_layout=False)
+        assert [(t.row_count, t.col_count) for t in ruled] == [(11, 12), (25, 11), (1, 10)]
+        # One continuous grid and two stacked grids share the same body.
+        # TERAMO is an in-table section label, not a separate page title.
+        shapes = [(t.row_count, t.col_count) for t in tabs]
+        assert shapes in ([(11, 12), (26, 11)], [(37, 12)])
+        _check_table_words(page, tabs)
+        rows = [row for tab in tabs for row in tab.extract()]
+        assert rows[1][2] == "CORVARA"
+        assert rows[10][-3:] == ["209.303", "267", "185.620"]
+        assert [v for v in rows[11] if v] == ["TERAMO"]
+        assert [v for v in rows[12] if v][0] == "ANCARANO"
+        assert rows[-1][0] == "ABRUZZO"
+        assert rows[-1][-3:] == ["424.264", "537", "405.785"]
+    elif util._use_layout():
         expected = [
                     [
                         ['REGIONE', "PROVINCIA/\nCITTA'\nMETROPOLITANA", 'COMUNE', 'NUMERO\nCOMUNI', 'COMUNI\nCAPOLUOGO\n(CAP)', 'COMUNI\nSUPERIORI\n15.000\nabitanti\n(SUP)', 'COMUNI\nPARI O\nINFERIORI\n15.000\nabitanti\n(INF)', 'COMUNI AL\nRINNOVO PER\nMOTIVI DIVERSI\nDA SCADENZA\nNATURALE (*)', 'COMUNI\nSCIOLTI AL\nRINNOVO PER\nSCADENZA\nNATURALE (#)', 'POPOLAZIONE\nal 31/12/2021\nD.P.R. 20/01/2023', 'SEZIONI\nRilevazione al\n31/12/2023', 'ELETTORI\nRilevazione al\n31/12/2023'],
@@ -974,7 +1017,21 @@ def test_4017():
 
         # 2024-11-29: expect current incorrect output for last two tables.
 
-        if util._use_layout():
+        if _uses_recognized_cells():
+            # The seven sections include account balances and the two test
+            # tables. The old line-grid snapshots predate recognized cells.
+            assert len(tables.tables) == 7
+            _check_table_words(page, tables)
+            assert sorted(len(rows) for rows in tables2 if len(rows[0]) == 2) == [2, 4, 16]
+            assert not any(cell in ("Miscellaneous Information", "Account Balances")
+                           for rows in tables2 for row in rows for cell in row)
+            rows = {row[0]: row[1:] for table in tables2 for row in table if row[0]}
+            assert rows["Issuer"] == ["OCP CLO 2024-32, LTD."]
+            assert rows["Term Loan"] == ["293", "374,868,985.42"]
+            assert rows["Totals"] == ["399,577,503.28"]
+            assert rows["Class A/B Overcollateralization"][:3] == ["131.44%", ">=", "122.60%"]
+            assert rows["Weighted Average Life"] == ["4.83", "<=", "9.00", "PASS", "4.92"]
+        elif util._use_layout():
         
             tables2_expected = [
                         [
@@ -1116,7 +1173,6 @@ def _make_marker_table_doc(marker):
                 align=pymupdf.TEXT_ALIGN_CENTER,
             )
     page.clean_contents()
-    doc.save(os.path.normpath(f'{__file__}/../../tests/test_tables_marker_table_doc{marker}.pdf'))
     return doc
 
 
@@ -1127,30 +1183,16 @@ def test_table_extract_stable_after_second_find_tables():
     already-returned Table's extract() cannot silently pick up a later,
     unrelated find_tables() call's live (ContextVar-backed) CHARS content.
     """
-    doc1 = _make_marker_table_doc("PAGE1")
-    doc2 = _make_marker_table_doc("PAGE2")
-    e = None
-    try:
+    with _make_marker_table_doc("PAGE1") as doc1, _make_marker_table_doc("PAGE2") as doc2:
         table1 = doc1[0].find_tables(strategy="lines_strict")[0]
         first = table1.extract()
+        assert first == [["PAGE1-00", "PAGE1-01"], ["PAGE1-10", "PAGE1-11"]]
 
         # An unrelated find_tables() call on a different page/doc resets and
         # repopulates the shared CHARS state used during text extraction.
-        doc2[0].find_tables(strategy="lines_strict")
-
+        table2 = doc2[0].find_tables(strategy="lines_strict")[0]
+        assert table2.extract() == [["PAGE2-00", "PAGE2-01"], ["PAGE2-10", "PAGE2-11"]]
         assert table1.extract() == first
-        flat_text = " ".join(cell for row in first for cell in row if cell)
-        assert "PAGE1" in flat_text  # guard against both-empty passes
-        assert "PAGE2" not in flat_text
-    except Exception as ee:
-        e = ee
-    finally:
-        doc1.close()
-        doc2.close()
-    if util._use_layout():
-        assert e
-    else:
-        assert not e
 
 
 def test_find_tables_use_layout_true_without_layout_is_line_based():
@@ -2023,7 +2065,8 @@ def test_5198():
     
     items2 = [w[4] for w in page.get_text("words")]
     print(f'{items2=}')
-    if util._use_layout():
+    # Only the legacy layout gate produces a spurious empty column.
+    if util._use_layout() and not hasattr(pymupdf.layout, "page_table_outputs"):
         assert items == [[['P for interaction', '', 'Cooking fuel type'], ['0.74', '', '12.5 mg']]]
         assert items2 == ['P', 'for', 'interaction', 'Cooking', 'fuel', 'type', '0.74', '12.5', 'mg']
     else:

@@ -33,12 +33,12 @@ from collections import namedtuple
 
 import pymupdf
 
-from pymupdf.table import CHARS, EDGES, Table, TableFinder, _cells_to_rows, _iou
+from pymupdf.table import CHARS, EDGES, Table, TableFinder, _LayoutTable, _cells_to_rows, _iou
 
 
 # ---------------------------------------------------------------------------
 # find_tables(union=True) fuses two table sources on one page: PRIMARY grids
-# from the layout analyzer (each "table" group's GridPrediction, read from
+# from the layout analyzer (completed tables or GridPrediction, read from
 # page.get_layout(return_raw=True) by _layout_table_grids in its raw form) and
 # CANDIDATE grids from a nested line-based find_tables. A candidate matching a
 # primary 1:1 (high IoU) may REPLACE its grid (grid-ref), several candidates
@@ -64,13 +64,14 @@ _UnionContent = namedtuple(
 )
 
 
-def _layout_table_grids(page):
+def _layout_table_grids(page, *, refine=False):
     """Primary table grids from the raw layout analyzer result.
 
     Reads page.layout_information in its raw (return_raw=True) form and yields a
     ``(bbox, grid)`` pair per "table" group -- ``grid`` is the full row-major cell
-    grid built from the group box plus its interior GridPrediction lines, in
-    layout (reading) order. Boxes without a usable grid are skipped.
+    grid built from the group box plus its interior GridPrediction lines, or
+    a complete layout Table. Keep the latter intact until the fusion step
+    has decided which primary tables are retained.
     """
     grids = []
     for group in (page.layout_information or []):
@@ -81,6 +82,12 @@ def _layout_table_grids(page):
         if group.get("class_name") != "table":
             continue
         group_bbox = group.get("group_bbox")
+        if group.get("table_output") is not None:
+            table = _LayoutTable(page, group["table_output"], group.get("table_cells") or ())
+            if refine and group.get("table_cells"):
+                table._set_placements(group["table_cells"])
+            grids.append((pymupdf.Rect(table.bbox), table))
+            continue
         grid_pred = group.get("table_grid")
         if not group_bbox or grid_pred is None:
             continue
@@ -97,7 +104,7 @@ def _layout_table_grids(page):
     return grids
 
 
-def _union_line_candidates(page, *, add_lines=None, add_boxes=None):
+def _union_line_candidates(page, *, add_lines=None, add_boxes=None, use_layout=True):
     """Line-based table candidates for the union stage as ``(bbox, grid)`` pairs.
 
     Runs a nested find_tables (strategy=_UNION_STRATEGY, use_layout=False) and
@@ -141,7 +148,7 @@ def _union_line_candidates(page, *, add_lines=None, add_boxes=None):
             key = tuple(round(value) for value in bbox)
             if key in seen:
                 continue
-            if _union_candidate_inside_picture(live_page, bbox):
+            if use_layout and _union_candidate_inside_picture(live_page, bbox):
                 if points is None:
                     points = _union_char_midpoints()
                 content = _union_grid_content_support(grid, points)
@@ -537,20 +544,17 @@ def _union_replace_append(existing, candidates, *, page, grid_ref, grid_ref_iou,
     return entries
 
 
-def _find_tables_union(page, *, add_lines=None, add_boxes=None):
+def _find_tables_union(page, *, add_lines=None, add_boxes=None, use_layout=True, refine=False):
     """Detect a page's tables by fusing layout grids with line-based candidates.
 
-    Ensures the raw layout (computed only when page.layout_information is None,
-    like the official use_layout path), reads primary grids, detects candidates
+    Reads primary grids from the raw layout prepared by find_tables, detects candidates
     (forwarding the caller's virtual lines / boxes to the nested finder), applies
     grid-ref / split / append, and returns a TableFinder whose .tables carry the
     fused grids in contractual order (grid-ref tables keep their explicit layout
     bbox)."""
-    if page.layout_information is None:
-        page.get_layout(return_raw=True)
-    primaries = _layout_table_grids(page)
+    primaries = _layout_table_grids(page, refine=refine) if use_layout else []
     candidates, finder = _union_line_candidates(
-        page, add_lines=add_lines, add_boxes=add_boxes
+        page, add_lines=add_lines, add_boxes=add_boxes, use_layout=use_layout
     )
     entries = _union_replace_append(
         primaries,
@@ -571,9 +575,13 @@ def _find_tables_union(page, *, add_lines=None, add_boxes=None):
         finder = TableFinder(page)
     tables = []
     for bbox, grid in entries:
+        if isinstance(grid, _LayoutTable):
+            tables.append(grid)
+            continue
         flat = [cell for row in grid for cell in row if cell is not None]
         if not flat:
             continue
         tables.append(Table(page, flat, bbox=bbox))
     finder.tables = tables
+    finder.cells = [cell for table in tables for cell in table.cells]
     return finder
