@@ -3837,10 +3837,10 @@ class Document:
         filespec = mupdf.pdf_dict_getl(entry, PDF_NAME('EF'), PDF_NAME('F'))
         if not filespec.m_internal:
             RAISEPY( "bad PDF: no /EF object", JM_Exc_FileDataError)
-        res = JM_BufferFromBytes(buffer_)
-        if buffer_ and buffer_.m_internal and not res.m_internal:
-            raise TypeError( MSG_BAD_BUFFER)
-        if res.m_internal and buffer_ and buffer_.m_internal:
+        if buffer_ is not None:
+            res = JM_BufferFromBytes(buffer_)
+            if not res.m_internal:
+                raise TypeError( MSG_BAD_BUFFER)
             JM_update_stream(pdf, filespec, res, 1)
             # adjust /DL and /Size parameters
             len, _ = mupdf.fz_buffer_storage(res)
