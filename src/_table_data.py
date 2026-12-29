@@ -351,7 +351,7 @@ def render_cells(cells: list[Any], merge_spans: bool = True,
     Spans:
       * merge_spans=True and the cells are cell level (every cell has its
         own (row, col) anchor and the covered areas do not overlap, as
-        CNN4GNNTable returns them): merged cells are written with
+        ViGraphTable returns them): merged cells are written with
         rowspan / colspan and the covered positions are not written.
       * Otherwise (merge_spans=False, or bbox level cells of the other
         grid extractors): merged cells are replicated across all spanned
@@ -359,7 +359,7 @@ def render_cells(cells: list[Any], merge_spans: bool = True,
 
     Header cells:
       * If the cells carry header flags (CellInfo.column_header /
-        row_header, filled by CNN4GNNTable; None = unknown), a cell with
+        row_header, filled by ViGraphTable; None = unknown), a cell with
         column_header is written as <th scope="col"> and one with
         row_header as <th scope="row">.  Every other cell is <td>.  A
         table without any column_header cell therefore has no header row.
