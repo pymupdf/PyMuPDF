@@ -157,10 +157,24 @@ Environmental variables:
     
     PYMUPDF_SETUP_PY_LIMITED_API
         If not '0', we build for current Python's stable ABI.
+
+        However if PYMUPDF_SETUP_THREAD_SAFE=1 the default is to not build for
+        the stable ABI because, as of 2026-12-22 Python does not support it
+        with free threads.
     
     PYMUPDF_SETUP_REQUIRE_LAYOUT_4LLM
         If '0', we do not depend on empty pymupdf_layout/pymupdf4llm packages.
     
+    PYMUPDF_SETUP_THREAD_SAFE
+        Experimental. If '1':
+        * We require that we are being built with free-thread Python.
+        * We build thread-safe MuPDF.
+        * We do not call mupdf.reinit_singlethreaded() on startup,
+          so each pymupdf thread will have its own fz_context.
+        * By default we do not build for the limited api,
+          because it is not supported by free threading python.
+        * As of 2026-12-15, we don't attempt to make pymupdf code thread-safe.
+
     PYMUPDF_SETUP_URL_WHEEL
         If set, we use an existing wheel instead of building a new wheel.
         
@@ -251,7 +265,6 @@ g_root = os.path.abspath( f'{__file__}/..')
 PYMUPDF_SETUP_PY_LIMITED_API = os.environ.get('PYMUPDF_SETUP_PY_LIMITED_API')
 assert PYMUPDF_SETUP_PY_LIMITED_API in (None, '', '0', '1'), \
         f'Should be "", "0", "1" or undefined: {PYMUPDF_SETUP_PY_LIMITED_API=}.'
-g_py_limited_api = (PYMUPDF_SETUP_PY_LIMITED_API != '0')
 
 PYMUPDF_SETUP_URL_WHEEL =  os.environ.get('PYMUPDF_SETUP_URL_WHEEL')
 log(f'{PYMUPDF_SETUP_URL_WHEEL=}')
@@ -261,6 +274,7 @@ log(f'{PYMUPDF_SETUP_DUMMY=}')
 
 PYMUPDF_SETUP_SWIG = os.environ.get('PYMUPDF_SETUP_SWIG')
 PYMUPDF_SETUP_FAKE_NOGIL = os.environ.get('PYMUPDF_SETUP_FAKE_NOGIL')
+PYMUPDF_SETUP_THREAD_SAFE = os.environ.get('PYMUPDF_SETUP_THREAD_SAFE')
 
 PYMUPDF_SETUP_MUPDF_VS_UPGRADE = os.environ.get('PYMUPDF_SETUP_MUPDF_VS_UPGRADE')
 
@@ -268,6 +282,25 @@ PYMUPDF_SETUP_PATH_LAYOUT = os.environ.get('PYMUPDF_SETUP_PATH_LAYOUT')
 PYMUPDF_SETUP_PATH_4LLM = os.environ.get('PYMUPDF_SETUP_PATH_4LLM')
 
 PYMUPDF_SETUP_REQUIRE_LAYOUT_4LLM = os.environ.get('PYMUPDF_SETUP_REQUIRE_LAYOUT_4LLM')
+
+Py_GIL_DISABLED = sysconfig.get_config_var('Py_GIL_DISABLED')
+
+if PYMUPDF_SETUP_THREAD_SAFE == '1':
+    assert Py_GIL_DISABLED == 1, (
+            f'{PYMUPDF_SETUP_THREAD_SAFE=} requires free-threading python, but {Py_GIL_DISABLED=}.'
+            )
+
+if PYMUPDF_SETUP_PY_LIMITED_API is None:
+    if Py_GIL_DISABLED:
+        # 2026-12-15: Python has no support for limited api and free threads.
+        # See PEP 803 and PEP 809
+        g_py_limited_api = False
+    else:
+        assert PYMUPDF_SETUP_THREAD_SAFE != '1'
+        g_py_limited_api = True
+else:
+    assert PYMUPDF_SETUP_PY_LIMITED_API in ('0', '1'), f'{PYMUPDF_SETUP_PY_LIMITED_API=}'
+    g_py_limited_api = (PYMUPDF_SETUP_PY_LIMITED_API == '1')
 
 
 # PyMuPDF version.
@@ -597,6 +630,7 @@ def build():
                     PYMUPDF_SETUP_MUPDF_REFCHECK_IF,
                     PYMUPDF_SETUP_MUPDF_TRACE_IF,
                     PYMUPDF_SETUP_FAKE_NOGIL,
+                    PYMUPDF_SETUP_THREAD_SAFE,
                     )
         else:
             mupdf_build_dir = build_mupdf_unix(
@@ -608,6 +642,7 @@ def build():
                     PYMUPDF_SETUP_MUPDF_TRACE_IF,
                     PYMUPDF_SETUP_SWIG,
                     PYMUPDF_SETUP_FAKE_NOGIL,
+                    PYMUPDF_SETUP_THREAD_SAFE,
                     )
         log( f'build(): mupdf_build_dir={mupdf_build_dir!r}')
         if mupdf_local:
@@ -663,7 +698,7 @@ def build():
                 prerequisites_link = libraries,
                 py_limited_api = g_py_limited_api,
                 swig = PYMUPDF_SETUP_SWIG,
-                nogil = (PYMUPDF_SETUP_FAKE_NOGIL=='1'),
+                nogil = (PYMUPDF_SETUP_FAKE_NOGIL=='1' or PYMUPDF_SETUP_THREAD_SAFE=='1'),
                 compiler_extra_cpp = compile_extra_cpp,
                 )
     
@@ -870,6 +905,7 @@ def build():
         text += f'swig_version = {swig_version!r}\n'
         text += f'swig_version_tuple = {swig_version_tuple!r}\n'
         text += f'fake_no_gil = {PYMUPDF_SETUP_FAKE_NOGIL=="1"!r}\n'
+        text += f'thread_safe = {PYMUPDF_SETUP_THREAD_SAFE=="1"!r}\n'
         log(f'_build.py is:\n{textwrap.indent(text, "    ")}')
         ret.append( (text.encode(), f'{to_dir}/_build.py') )
     
@@ -907,7 +943,7 @@ def build():
                 prerequisites_link = libraries,
                 py_limited_api = g_py_limited_api,
                 swig = PYMUPDF_SETUP_SWIG,
-                nogil = (PYMUPDF_SETUP_FAKE_NOGIL=='1'),
+                nogil = (PYMUPDF_SETUP_FAKE_NOGIL=='1' or PYMUPDF_SETUP_THREAD_SAFE=='1'),
                 compiler_extra_cpp = compile_extra_cpp,
                 )
 
@@ -926,7 +962,7 @@ def build():
                 debug = debug,
                 optimise = optimise,
                 swig = PYMUPDF_SETUP_SWIG,
-                nogil = (PYMUPDF_SETUP_FAKE_NOGIL=='1')
+                nogil = (PYMUPDF_SETUP_FAKE_NOGIL=='1' or PYMUPDF_SETUP_THREAD_SAFE=='1'),
                 )
     
         ret.append( (f'{g_root}/src/build/features.py', to_dir) )
@@ -999,6 +1035,7 @@ def build_mupdf_windows(
         PYMUPDF_SETUP_MUPDF_REFCHECK_IF,
         PYMUPDF_SETUP_MUPDF_TRACE_IF,
         PYMUPDF_SETUP_FAKE_NOGIL,
+        PYMUPDF_SETUP_THREAD_SAFE,
         ):
     
     assert mupdf_local
@@ -1031,9 +1068,11 @@ def build_mupdf_windows(
                     f.write(text)
                 os.utime(mupdf_config_h, (st.st_atime, st.st_mtime))
     
+    if PYMUPDF_SETUP_THREAD_SAFE == '1':
+        windows_build_tail += 'locking-'
     if g_py_limited_api:
         windows_build_tail += f'-Py_LIMITED_API_{pipcl.current_py_limited_api()}'
-    if PYMUPDF_SETUP_FAKE_NOGIL == '1':
+    if PYMUPDF_SETUP_FAKE_NOGIL == '1' or PYMUPDF_SETUP_THREAD_SAFE=='1':
         windows_build_tail += '-nogil'
     windows_build_tail += f'-{wp.cpu.name}-py{wp.version}'
     pipcl.log(f'{sysconfig.get_config_var("Py_GIL_DISABLED")=}')
@@ -1114,6 +1153,7 @@ def build_mupdf_unix(
         PYMUPDF_SETUP_MUPDF_TRACE_IF,
         PYMUPDF_SETUP_SWIG,
         PYMUPDF_SETUP_FAKE_NOGIL,
+        PYMUPDF_SETUP_THREAD_SAFE,
         ):
     '''
     Builds MuPDF.
@@ -1207,6 +1247,8 @@ def build_mupdf_unix(
     if build_prefix_extra:
         build_prefix += f'{build_prefix_extra}-'
     build_prefix += 'shared-'
+    if PYMUPDF_SETUP_THREAD_SAFE == '1':
+        build_prefix += 'locking-'
     if msys2():
         # Error in mupdf/scripts/tesseract/endianness.h:
         # #error "I don't know what architecture this is!"
@@ -1224,7 +1266,7 @@ def build_mupdf_unix(
     log(f'{g_py_limited_api=}')
     if g_py_limited_api:
         build_prefix += f'Py_LIMITED_API_{pipcl.current_py_limited_api()}-'
-    if PYMUPDF_SETUP_FAKE_NOGIL == '1':
+    if PYMUPDF_SETUP_FAKE_NOGIL == '1' or PYMUPDF_SETUP_THREAD_SAFE=='1':
         build_prefix += 'nogil-'
     unix_build_dir = f'{mupdf_local}/build/{build_prefix}{build_type}'
     PYMUPDF_SETUP_MUPDF_CLEAN = os.environ.get('PYMUPDF_SETUP_MUPDF_CLEAN')

@@ -10,6 +10,7 @@ import pymupdf
 import gentle_compare
 
 import os
+import sys
 import textwrap
 
 # codespell:ignore-begin
@@ -137,6 +138,59 @@ def test_textbox5():
         # Must restore small_glyph_heights, otherwise other tests can fail.
         pymupdf.TOOLS.set_small_glyph_heights(small_glyph_heights0)
 
+def test_min_fontsize1():
+    """Confirm the workings of the min_fontsize parameter in insert_textbox."""
+    doc = pymupdf.open()
+    page = doc.new_page()
+    # Insertion rectangle
+    rect = (100, 100, 400, 300)
+    rc = page.insert_textbox(
+        rect,
+        text,
+        rotate=0,
+        fontsize=11,
+        valign=2,
+        min_fontsize=None,
+    )
+    assert rc < 0
+    rc = page.insert_textbox(
+        rect,
+        text,
+        rotate=0,
+        fontsize=11,
+        valign=2,
+        min_fontsize=3,
+    )
+    assert rc >= 0
+    span = page.get_text("dict")["blocks"][0]["lines"][0]["spans"][0]
+    print(f"Resulting font size: {span['size']}")
+
+    # Verify that the complete text was in fact written into the rectangle
+    original_words = text.split()
+    written_words = [w[4] for w in page.get_text("words", clip=rect)]
+    assert original_words == written_words
+
+
+def test_min_fontsize2():
+    """Confirm the workings of the min_fontsize parameter in fill_textbox."""
+    doc = pymupdf.open()
+    page = doc.new_page()
+    # Insertion rectangle
+    rect = (100, 100, 400, 300)
+    tw = pymupdf.TextWriter(page.rect)
+    rc = tw.fill_textbox(rect, text, min_fontsize=None)
+    assert rc
+    tw = pymupdf.TextWriter(page.rect)
+    rc = tw.fill_textbox(rect, text, min_fontsize=3)
+    assert not rc
+    tw.write_text(page)
+    span = page.get_text("dict")["blocks"][0]["lines"][0]["spans"][0]
+    print(f"Resulting font size: {span['size']}")
+
+    # Verify that the complete text was in fact written into the rectangle
+    original_words = text.split()
+    written_words = [w[4] for w in page.get_text("words", clip=rect)]
+    assert original_words == written_words
 
 def test_2637():
     """Ensure correct calculation of fitting text."""
@@ -371,3 +425,84 @@ def test_4613():
         print(f'test_4613(): {scale_low=}: {spare_height=} {scale=}')
         assert spare_height == -1
         assert scale == scale_low
+
+
+def test_5155():
+    text = '\u0939\u093f\u0928\u094d\u0926\u0940'
+    top = os.path.normpath(f'{__file__}/../..')
+    css = textwrap.dedent(
+            '''
+            @font-face {
+                font-family: Indic;
+                src: url(NotoSerifDevanagari-Regular.otf);
+            }
+            div {
+                font-family: Indic;
+                font-size: 24px;
+            }
+            ''',
+            )
+    with pymupdf.open() as document:
+        page = document.new_page()
+        spare, scale = page.insert_htmlbox(
+                pymupdf.Rect(50, 50, 400, 150),
+                f'<div>{text}</div>',
+                css=css,
+                archive=pymupdf.Archive(top),
+                scale_low=1,
+                )
+        assert spare >= 0 and scale == 1
+        data = document.tobytes()
+
+    with pymupdf.open(stream=data, filetype='pdf') as document:
+        extracted = document[0].get_text('text').strip()
+
+    print(f'     {text=}')
+    print(f'{extracted=}')
+    wt = pymupdf.TOOLS.mupdf_warnings()
+    if pymupdf.mupdf_version_tuple >= (1, 29):
+        assert extracted == text, f'Unicode round-trip failure: {extracted!r}'
+    else:
+        assert extracted != text, f'Did not get expected error.'
+    assert 'cannot locate font' in wt
+
+
+def test_new_htmlbox():
+    """Some performance tests"""
+
+    text = """Lorem ipsum dolor sit amet, consectetur adipisici elit, sed
+        eiusmod tempor incidunt ut labore et dolore magna aliqua. Ut enim ad
+        minim veniam, quis nostrud exercitation <b>ullamco <i>laboris</i></b>
+        nisi ut aliquid ex ea commodi consequat. Quis aute iure
+        <span style="color: red;">reprehenderit</span>
+        in <span style="color: green;font-weight:bold;">voluptate</span> velit
+        esse cillum dolore eu fugiat nulla pariatur. Excepteur sint obcaecat
+        cupiditat non proident, sunt in culpa qui
+        <a href="https://www.artifex.com">officia</a> deserunt mollit anim id
+        est laborum."""
+
+    css1 = "* {font-family: serif;}"
+    css2 = "* {font-family: sans-serif;}"
+
+    # Insert 200 pages which in essence require 6 different font files.
+    doc = pymupdf.Document()
+    for i in range(100):
+        page = doc.new_page(width=150, height=150)  # make small page
+        page.insert_htmlbox(page.rect, text, css=css1, rotate=i * 90)
+    for i in range(100):
+        page = doc.new_page(width=150, height=150)  # make small page
+        page.insert_htmlbox(page.rect, text, css=css2, rotate=i * 90)
+
+    fonts = set()
+    for page in doc:
+        for font in page.get_fonts():
+            fonts.add(font)
+
+    # We have created 6 fonts objects only, but make the check more robust
+    assert len(fonts) < 10, f"Font objects created: {len(fonts)}"
+
+    # The raw, non-compressed PDF data size should be less than 1 MB
+    data = doc.tobytes()
+    doc_size = len(data)
+    # Allow up to 2 MB for safety
+    assert doc_size < 2**21, f"Generated PDF too large: {len(doc_size)}"

@@ -53,6 +53,7 @@ Inserting text
 
    .. index::
       pair: align; insert_textbox
+      pair: valign; insert_textbox
       pair: border_width; insert_textbox
       pair: color; insert_textbox
       pair: encoding; insert_textbox
@@ -61,6 +62,7 @@ Inserting text
       pair: fontfile; insert_textbox
       pair: fontname; insert_textbox
       pair: fontsize; insert_textbox
+      pair: min_fontsize; insert_textbox
       pair: morph; insert_textbox
       pair: overlay; insert_textbox
       pair: render_mode; insert_textbox
@@ -82,6 +84,7 @@ Inserting text
                 fontfile=None, \
                 fontname="helv", \
                 fontsize=11, \
+                min_fontsize=None, \
                 lineheight=None, \
                 miter_limit=1, \
                 morph=None, \
@@ -91,28 +94,34 @@ Inserting text
                 rotate=0, \
                 set_simple=False, \
                 stroke_opacity=1, \
+                valign=TEXT_VALIGN_TOP, \
                 )
 
-      PDF only: Insert text into the specified :data:`rect_like` *rect*.
+      PDF only: Insert text into the specified :data:`rect_like` *rect*. If *min_fontsize* is specified and the text does not fit with the given *fontsize*, the font size of the text will be iteratively reduced until it fits within the rectangle.
 
       :arg overlay: see :meth:`Shape.commit`.
 
-      For other args, see `Shape.insert_textbox`.
+      For details of the args, see `Shape.insert_textbox`.
+
+      :arg overlay: see :meth:`Shape.commit`.
+
+      For other args, see `Shape.fit_in_textbox`.
 
 
    .. index::
       pair: rect; insert_htmlbox
       pair: text; insert_htmlbox
       pair: css; insert_htmlbox
-      pair: adjust; insert_htmlbox
+      pair: scale_low; insert_htmlbox
       pair: archive; insert_htmlbox
       pair: overlay; insert_htmlbox
       pair: rotate; insert_htmlbox
       pair: oc; insert_htmlbox
       pair: opacity; insert_htmlbox
       pair: morph; insert_htmlbox
+      pair: valign; insert_htmlbox
 
-   .. method:: insert_htmlbox(rect, text, *, css=None, scale_low=0, archive=None, rotate=0, oc=0, opacity=1, overlay=True)
+   .. method:: insert_htmlbox(rect, text, *, css=None, scale_low=0, valign=1, archive=None, rotate=0, oc=0, opacity=1, overlay=True)
 
       **PDF only:** Insert text into the specified rectangle. The method has similarities with methods :meth:`Page.insert_textbox` and :meth:`TextWriter.fill_textbox`, but is **much more powerful**. This is achieved by letting a :ref:`Story` object do all the required processing.
 
@@ -134,11 +143,16 @@ Inserting text
         - **either** only be informed about this (and accept a no-op, just like with the other textbox insertion methods),
         - **or** (`scale_low=0` - the default) scale down the content until it fits.
 
+      The content is placed as a Form XObject with its own resources. Fonts added by earlier calls in the same document can be reused, reducing duplication.
+
+      When using this method, required fonts may be dynamically added, as determined by the underlying :ref:`Story` mechanism. Fonts are typically large objects. Therefore, you should always consider using :meth:`Document.subset_fonts` immediately before saving the document.
+
       :arg rect_like rect: rectangle on page to receive the text.
       :arg str,Story text: the text to be written. Can contain a mixture of plain text and HTML tags with styling instructions. Alternatively, a :ref:`Story` object may be specified (in which case the internal Story generation step will be omitted). A Story must have been generated with all required styling and Archive information.
-      :arg str css: optional string containing additional CSS instructions. This parameter is ignored if ``text`` is a Story. See :ref:`CSS_Support` for more.
+      :arg str css: optional string containing additional CSS instructions. See :ref:`CSS_Support` for more details.
       :arg float scale_low: if necessary, scale down the content until it fits in the target rectangle. This sets the down scaling limit. Default is 0, no limit. A value of 1 means no down-scaling permitted. A value of e.g. 0.2 means maximum down-scaling by 80%.
-      :arg Archive archive: an Archive object that points to locations where to find images or non-standard fonts. If ``text`` refers to images or non-standard fonts, this parameter is required. This parameter is ignored if ``text`` is a Story.
+      :arg int valign: vertical alignment of the entire Story content in the target rectangle: :data:`TEXT_VALIGN_TOP` (1,  default), :data:`TEXT_VALIGN_CENTER` (2), or :data:`TEXT_VALIGN_BOTTOM` (3). The CSS specification ``vertical-align`` applies to inline elements and table cells, not to the Story content as a whole.
+      :arg Archive archive: an Archive object that points to locations where to find images or non-standard fonts. If the ``text`` refers to images or non-standard fonts, this parameter is required. This parameter is ignored if ``text`` is a Story because a Story already contains all necessary Archive information.
       :arg int rotate: one of the values 0, 90, 180, 270. Depending on this, text will be filled:
 
           - 0: top-left to bottom-right.

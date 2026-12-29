@@ -109,7 +109,7 @@ Using this object entails three steps:
 
       :returns: :attr:`text_rect` and :attr:`TextWriter.last_point`. Raises an exception for an unsupported font -- checked via :attr:`Font.is_writable`.
 
-   .. method:: fill_textbox(rect, text, pos=None, font=None, fontsize=11, lineheight=None, align=0, warn=None, right_to_left=False, small_caps=False)
+   .. method:: fill_textbox(rect, text, pos=None, font=None, fontsize=11, min_fontsize=None, lineheight=None, align=0, warn=None, right_to_left=False, small_caps=False)
 
       Fill a given rectangle with text in horizontal writing mode. This is a convenience method to use as an alternative for :meth:`append`.
 
@@ -118,6 +118,7 @@ Using this object entails three steps:
       :arg point_like pos: start storing at this point. Default is a point near rectangle top-left.
       :arg font: the :ref:`Font`, default `pymupdf.Font("helv")`.
       :arg float fontsize: the :data:`fontsize`.
+      :arg float min_fontsize: the minimum font size to use for iteratively reducing the font size to fit the text within the rectangle. Default is ``None`` (no font size reduction). If not ``None``, the condition `0 < min_fontsize <= fontsize` must be met.
       :arg float lineheight: a factor to override the line height calculated from font properties. If not ``None``, a line height of `fontsize * lineheight` is used. Otherwise `fontsize * (font.ascender - font.descender)` is used, or `fontsize * 1.2` if that difference is not greater than 1.
       :arg int align: text alignment. Use one of TEXT_ALIGN_LEFT, TEXT_ALIGN_CENTER, TEXT_ALIGN_RIGHT or TEXT_ALIGN_JUSTIFY.
       :arg bool warn: on text overflow do nothing (``None``), warn (``True``), or raise an exception (``False``). Overflow text will never be written.
@@ -131,7 +132,7 @@ Using this object entails three steps:
       :arg bool small_caps: see :meth:`append`.
 
       :rtype: list
-      :returns: -- List of lines that did not fit in the rectangle. Each item is a tuple `(text, length)` containing a string and its length (on the page).
+      :returns: -- List of lines that did not fit in the rectangle. Each item is a tuple `(text, length)` containing a string and its length (on the page). If using *min_fontsize* successfully, the list is empty.
 
       .. note:: Use these methods as often as is required -- there is no technical limit (except memory constraints of your system). You can also mix :meth:`append` and text boxes and have multiple of both. Text positioning is exclusively controlled by the insertion point. Therefore there is no need to adhere to any order. Raise an exception for an unsupported font -- checked via :attr:`Font.is_writable`.
 

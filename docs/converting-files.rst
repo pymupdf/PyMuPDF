@@ -38,7 +38,9 @@ If you require a byte representation of the PDF, you can use :meth:`Document.con
 Markdown to PDF
 ~~~~~~~~~~~~~~~~~
 
-To turn a Markdown document into a PDF without running Python, `convert it with PDF.co <https://developer.pdf.co/api/pdf-from-markdown?utm_source=pymupdf_docs&utm_medium=referral&utm_campaign=rtd_cloud_recipes&utm_content=markdown-to-pdf>`_.
+.. seealso::
+
+    `Turn your AI agent’s weekly Markdown report into a shareable PDF <https://pdf.co/resources/blog/new-in-pdf-co-convert-markdown-to-pdf?utm_source=pymupdf_docs&utm_medium=referral&utm_campaign=rtd_workflows_v2&utm_content=markdown-to-pdf>`_
 
 Defining paper size
 """""""""""""""""""
