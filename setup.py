@@ -155,6 +155,10 @@ Environmental variables:
         Also see `General information about PYMUPDF_SETUP_PATH_4LLM and
         PYMUPDF_SETUP_PATH_LAYOUT` below.
     
+    The Layout checkout supplies the Python adapters, inference YAML and
+    ViGraph packs. The full wheel declares MuRuntime and MuOCR as separate
+    wheel dependencies. Their sources and the Rust toolchain are not needed.
+
     PYMUPDF_SETUP_PY_LIMITED_API
         If not '0', we build for current Python's stable ABI.
 
@@ -163,7 +167,8 @@ Environmental variables:
         with free threads.
     
     PYMUPDF_SETUP_REQUIRE_LAYOUT_4LLM
-        If '0', we do not depend on empty pymupdf_layout/pymupdf4llm packages.
+        If '0', omit the empty packages used to support upgrades from 1.x.
+        Use this only for standalone installations in clean environments.
     
     PYMUPDF_SETUP_THREAD_SAFE
         Experimental. If '1':
@@ -282,7 +287,6 @@ PYMUPDF_SETUP_PATH_LAYOUT = os.environ.get('PYMUPDF_SETUP_PATH_LAYOUT')
 PYMUPDF_SETUP_PATH_4LLM = os.environ.get('PYMUPDF_SETUP_PATH_4LLM')
 
 PYMUPDF_SETUP_REQUIRE_LAYOUT_4LLM = os.environ.get('PYMUPDF_SETUP_REQUIRE_LAYOUT_4LLM')
-
 Py_GIL_DISABLED = sysconfig.get_config_var('Py_GIL_DISABLED')
 
 if PYMUPDF_SETUP_THREAD_SAFE == '1':
@@ -304,20 +308,22 @@ else:
 
 
 # PyMuPDF version.
-version_p = '2.3'
+version_p = '2.4'
 
 version_mupdf = '1.28.7'
 
 g_requires_dist = list()
+g_extras = []
 
 if PYMUPDF_SETUP_PATH_LAYOUT:
-    g_requires_dist += [
-            'networkx',
-            'numpy',
-            'onnxruntime',
-            'pyyaml',
-            f'pymupdf-layout=={version_p}',
-            ]
+    requirements = os.path.join(PYMUPDF_SETUP_PATH_LAYOUT, 'layout-requirements.txt')
+    if os.path.isfile(requirements):
+        with open(requirements, encoding='utf-8') as f:
+            g_requires_dist.extend(line.strip() for line in f if line.strip())
+    else:
+        g_requires_dist += ['numpy', 'pyyaml']
+    # The full wheel uses one copy of the CPU library and the OCR packs.
+    g_requires_dist += ['muruntime==0.1.0', 'muocr==0.3.2']
 
     if PYMUPDF_SETUP_REQUIRE_LAYOUT_4LLM != '0':
         g_requires_dist += [
@@ -325,7 +331,10 @@ if PYMUPDF_SETUP_PATH_LAYOUT:
                 ]
 
 if PYMUPDF_SETUP_PATH_4LLM:
+    # Only the standalone 4LLM page classifier loads ONNX Runtime.
+    g_extras.append('ort')
     g_requires_dist += [
+            'onnxruntime; extra == "ort"',
             'psutil',
             'tabulate',
             ]
@@ -590,6 +599,21 @@ def pyodide():
     return os.environ.get('OS') == 'pyodide'
 
 
+def core_python_files():
+    """Source files shared by source builds and binary-compatible host builds."""
+    names = (
+        '__init__', '__main__', 'pymupdf', 'table', '_textsearch', '_table_refine',
+        '_table_data', '_table_spans', '_table_union', '_table_headers', 'utils',
+        '_wxcolors', '_apply_pages', 'show_features', 'unified_field_model',
+    )
+    return [
+        *((f'{g_root}/src/{name}.py', f'pymupdf/{name}.py') for name in names),
+        (b'', 'pymupdf/py.typed'),
+        *((f'{g_root}/src/fitz_{name}.py', f'fitz/{name}.py')
+          for name in ('__init__', 'table', 'utils')),
+    ]
+
+
 def build():
     '''
     pipcl.py `build_fn()` callback.
@@ -709,29 +733,9 @@ def build():
     to_dir_d = f'{to_dir}/mupdf-devel'
     
     if 1:
-        # Add implementation files.
-        ret.append( (f'{g_root}/src/__init__.py', to_dir) )
-        ret.append( (f'{g_root}/src/__main__.py', to_dir) )
-        ret.append( (f'{g_root}/src/pymupdf.py', to_dir) )
-        ret.append( (f'{g_root}/src/table.py', to_dir) )
-        ret.append( (f'{g_root}/src/_textsearch.py', to_dir) )
-        ret.append( (f'{g_root}/src/_table_refine.py', to_dir) )
-        ret.append( (f'{g_root}/src/_table_spans.py', to_dir) )
-        ret.append( (f'{g_root}/src/_table_union.py', to_dir) )
-        ret.append( (f'{g_root}/src/_table_headers.py', to_dir) )
-        ret.append( (f'{g_root}/src/utils.py', to_dir) )
-        ret.append( (f'{g_root}/src/_wxcolors.py', to_dir) )
-        ret.append( (f'{g_root}/src/_apply_pages.py', to_dir) )
-        ret.append( (f'{g_root}/src/show_features.py', to_dir) )
-        ret.append( (f'{g_root}/src/unified_field_model.py', to_dir) )
+        ret.extend(core_python_files())
         ret.append( (f'{g_root}/src/build/extra.py', to_dir) )
-        ret.append( (b'', f'{to_dir}/py.typed') )
         ret.append( (f'{g_root}/src/build/{path_so_leaf}', to_dir) )
-
-        # Add support for `fitz` backwards compatibility.
-        ret.append( (f'{g_root}/src/fitz___init__.py', 'fitz/__init__.py') )
-        ret.append( (f'{g_root}/src/fitz_table.py', 'fitz/table.py') )
-        ret.append( (f'{g_root}/src/fitz_utils.py', 'fitz/utils.py') )
 
     if mupdf_build_dir:
         # Add MuPDF Python API.
@@ -898,7 +902,14 @@ def build():
         log(f'{swig_version=}')
         text = ''
         text += pipcl.git_info_py(g_root, check=0, prefix = 'pymupdf_git_')
-        text += pipcl.git_info_py(mupdf_location, check=0, prefix = 'mupdf_git_')
+        if os.path.isdir(mupdf_location) and not os.path.exists(os.path.join(mupdf_location, '.git')):
+            # An extracted source archive can be inside a different checkout.
+            # Never embed its parent's revision, diff or local filesystem path.
+            text += 'mupdf_git_branch = mupdf_git_comment = mupdf_git_diff = None\n'
+            text += 'mupdf_git_diff_n = mupdf_git_sha = None\n'
+            mupdf_location = os.path.basename(os.path.normpath(mupdf_location))
+        else:
+            text += pipcl.git_info_py(mupdf_location, check=0, prefix = 'mupdf_git_')
         text += f'mupdf_location = {mupdf_location!r}\n'
         text += f'pymupdf_version = {version_p!r}\n'
         text += f'pymupdf_version_tuple = {version_p_tuple!r}\n'
@@ -912,10 +923,6 @@ def build():
     # Build layout and 4llm.
     #
     if PYMUPDF_SETUP_PATH_LAYOUT:
-        # Build sce module.
-        #
-        pipcl.run(f'git config --global --add safe.directory {PYMUPDF_SETUP_PATH_LAYOUT}', check=0)
-
         # Build tgif module.
         sharedlibrary_leaf_tgif = pipcl.build_extension(
                 name = 'tgif',
@@ -970,20 +977,31 @@ def build():
         ret.append( (f'{g_root}/src/build/{sharedlibrary_leaf_tgif}', to_dir) )
         ret.append( (f'{g_root}/src/build/{sharedlibrary_leaf_features}', to_dir) )
 
-        for p in pipcl.git_items(f'{PYMUPDF_SETUP_PATH_LAYOUT}/source/layout'):
-            ret.append( (f'{PYMUPDF_SETUP_PATH_LAYOUT}/source/layout/{p}', f'{to_dir}layout/{p}'))
-        
+    return finish_wheel(ret, p.tag_platform())
+
+
+def finish_wheel(ret, platform_tag):
+    """Add the same versioned product files to source and prebuilt core builds."""
+    version_p_tuple = pipcl.version_to_tuple(version_p)
+    if PYMUPDF_SETUP_PATH_LAYOUT:
+        # Use the checked-out Layout build helper even if a different
+        # pymupdf.layout or muruntime is installed in the build environment.
+        import runpy
+        helper = os.path.join(PYMUPDF_SETUP_PATH_LAYOUT, 'wheel_tools', 'bundle.py')
+        files = runpy.run_path(helper)['distribution_files']
+        ret.extend(files(PYMUPDF_SETUP_PATH_LAYOUT))
+
         build_py = ''
         sha, comment, diff, branch = pipcl.git_info(PYMUPDF_SETUP_PATH_LAYOUT)
+        build_py += 'mupack_only = True\n'
         build_py += f'version = {version_p!r}\n'
         build_py += f'version_tuple = {version_p_tuple!r}\n'
         build_py += f'git_sha = {sha!r}\n'
         build_py += f'platform_python_implementation = {platform.python_implementation()!r}\n'
-        ret.append( (build_py.encode(), f'{to_dir}/layout/_build.py') )
+        ret.append( (build_py.encode(), 'pymupdf/layout/_build.py') )
     
     if PYMUPDF_SETUP_PATH_4LLM:
         # 4llm
-        pipcl.run(f'git config --global --add safe.directory {PYMUPDF_SETUP_PATH_4LLM}', check=0)
         for p in pipcl.git_items(f'{PYMUPDF_SETUP_PATH_4LLM}/src'):
             ret.append((f'{PYMUPDF_SETUP_PATH_4LLM}/src/{p}', f'pymupdf4llm/{p}'))
         ret.append((
@@ -1551,6 +1569,7 @@ p = pipcl.Package(
         author = 'Artifex',
         author_email = 'support@artifex.com',
         requires_dist = g_requires_dist,
+        provides_extra = g_extras,
         requires_python = '>=3.11',
         license = 'Dual Licensed - GNU AFFERO GPL 3.0 or Artifex Commercial License',
         #license_expression = 'AGPL-3.0-only OR LicenseRef-Artifex-Commercial-License',

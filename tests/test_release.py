@@ -44,7 +44,7 @@ def test_release_bug_template():
     '''
     p = f'{g_root}/.github/ISSUE_TEMPLATE/bug_report.yml'
     expected = f'\n        - {setup.version_p}\n'
-    with open(p) as f:
+    with open(p, encoding='utf-8') as f:
         text = f.read()
     assert expected in text, f'{p}:1: Failed to find line for {setup.version_p=}, {expected!r}.'
 
@@ -54,7 +54,7 @@ def test_release_changelog_version():
     In changes.txt, first item must match setup.version_p.
     '''
     p = f'{g_root}/changes.txt'
-    with open(p) as f:
+    with open(p, encoding='utf-8') as f:
         text = f.read()
     # We match `**Changes in version a.b.c**' optionally followed by ` (YYYY-MM-DD)`.
     m = re.search(f'\n[*][*]Changes in version ([0-9.]+)[*][*]( [([0-9-]+[)])?\n', text)
@@ -68,7 +68,7 @@ def test_release_changelog_mupdf_version():
     In changes.txt, first mentioned of MuPDF must match setup.version_mupdf.
     '''
     p = f'{g_root}/changes.txt'
-    with open(p) as f:
+    with open(p, encoding='utf-8') as f:
         text = f.read()
     m = re.search(f'\n[*] Use MuPDF-([0-9.]+(-rc[0-9])?)[.]\n', text)
     assert m, f'Cannot parse {p}.'

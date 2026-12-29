@@ -44,14 +44,10 @@ def install_required_packages():
         # pymupdf_lite.
         pass
     else:
-        # Pymupdf contains layout and 4llm.
-        
-        # From pymupdf_layout/tests/conftest.py.
-        packages += ' opencv-python'
+        # External OCR plugins are optional. Installing them here masks
+        # missing runtime dependencies in the built-in OCR tests.
+        packages += ' llama_index'
 
-        # From pymupdf4llm/tests/conftest.py.
-        packages += ' llama_index rapidocr-onnxruntime'
-    
     PYMUPDF_SYSINSTALL_ROOT = os.environ.get('PYMUPDF_SYSINSTALL_ROOT')
     if PYMUPDF_SYSINSTALL_ROOT == '-':
         # Do not install any python packages.

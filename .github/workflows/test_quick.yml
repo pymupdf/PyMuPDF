@@ -29,11 +29,15 @@ jobs:
       - name: test_quick
         env:
           APTEST_args: ${{inputs.args}}
-          ARTIFEX_SOFTWARE_SSH_KEY: ${{secrets.ARTIFEX_SOFTWARE_SSH_KEY}}
           APTEST_MUPDF_LOCATION: ${{matrix.APTEST_MUPDF_LOCATION}}
         shell: python
         run: |
             import subprocess
             import sys
-            subprocess.run(f'git clone https://github.com/ArtifexSoftware/aptest.git', shell=1, check=1)
-            subprocess.run(f'{sys.executable} aptest/aptest.py -a APTEST_MUPDF_LOCATION -p . --4llm git: --layout git: build test -t p -e PYMUPDF_TEST_QUICK=1 -a APTEST_args', shell=1, check=1)
+            # The public PR job must build without private Layout or MuRuntime inputs.
+            subprocess.run(['git', 'clone', 'https://github.com/ArtifexSoftware/aptest.git'], check=True)
+            subprocess.run([
+                sys.executable, 'aptest/aptest.py', '-a', 'APTEST_MUPDF_LOCATION',
+                '--plite', '.', 'build', 'test', '-t', 'plite',
+                '-e', 'PYMUPDF_TEST_QUICK=1', '-a', 'APTEST_args',
+            ], check=True)
