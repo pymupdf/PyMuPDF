@@ -64,6 +64,15 @@ Install `pymupdf-lite` for the core PDF APIs without MuRuntime or MuOCR.
 Choose one package per environment.
 See the [build targets](#supported-python-versions) below.
 
+### Reviewing the 2.4 Layout changes
+
+Check out the matching PyMuPDF, pymupdf_layout and pymupdf4llm PRs in
+sibling directories. In the pymupdf_layout checkout, run
+`python -m wheel_tools.review` with CPython 3.11. The command builds
+MuPDF, the full wheel and its dependencies, then checks the installed
+APIs in a fresh environment. See `REVIEW.md` in that checkout for
+prerequisites and offline use.
+
 
 ## PyMuPDF Config
 
