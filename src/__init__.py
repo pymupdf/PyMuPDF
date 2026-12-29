@@ -15402,11 +15402,19 @@ class Quad:
 
     @property
     def is_empty(self):
-        """Check whether all quad corners are on the same line.
+        """Check for negligible width or height, or four collinear corners."""
+        if self.width < EPSILON or self.height < EPSILON:
+            return True
 
-        This is the case if width or height is zero.
-        """
-        return self.width < EPSILON or self.height < EPSILON
+        top = self.ur - self.ul
+        left = self.ll - self.ul
+        if top.x * left.y != top.y * left.x:
+            return False
+
+        # If the top corners coincide, use the left edge to test the last corner.
+        edge = top or left
+        diagonal = self.lr - self.ul
+        return edge.x * diagonal.y == edge.y * diagonal.x
 
     @property
     def is_infinite(self):
