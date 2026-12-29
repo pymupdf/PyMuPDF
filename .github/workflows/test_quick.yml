@@ -3,7 +3,7 @@ name: test_quick
 on:
   pull_request:
     branches: [main]
-    
+
   workflow_dispatch:
     inputs:
       args:
@@ -11,7 +11,25 @@ on:
         default: ''
         description: 'Additional arguments to Aptest'
 
+permissions:
+  contents: read
+
 jobs:
+  full:
+    name: Full (quick)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ArtifexSoftware/pymupdf_layout
+          ref: ${{ github.event.pull_request.number == 5406 && 'refs/pull/16/head' || 'main' }}
+          path: pymupdf_layout
+          persist-credentials: false
+      - uses: ./pymupdf_layout/.github/actions/review
+        with:
+          suite: PyMuPDF
+          linked: ${{ github.event.pull_request.number == 5406 }}
 
   test_quick:
     runs-on: ${{matrix.os}}
@@ -34,7 +52,7 @@ jobs:
         run: |
             import subprocess
             import sys
-            # The public PR job must build without private Layout or MuRuntime inputs.
+            # Lite stays independent of Layout, MuRuntime and MuOCR.
             subprocess.run(['git', 'clone', 'https://github.com/ArtifexSoftware/aptest.git'], check=True)
             subprocess.run([
                 sys.executable, 'aptest/aptest.py', '-a', 'APTEST_MUPDF_LOCATION',
