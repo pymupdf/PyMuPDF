@@ -124,9 +124,9 @@ This installs PyMuPDF together with PyMuPDF4LLM and PyMuPDF Layout. Do not insta
 pip install --force-reinstall --no-cache-dir pymupdf
 ```
 
-Full PyMuPDF installs MuRuntime and MuOCR automatically. The default Layout and OCR pipeline works without ONNX Runtime, OpenCV, RapidOCR or Tesseract. PyMuPDF Lite omits Layout, MuRuntime and MuOCR.
+Full PyMuPDF installs MuInfer and MuOCR automatically. The default Layout and OCR pipeline works without ONNX Runtime, OpenCV, RapidOCR or Tesseract. PyMuPDF Lite omits Layout, MuInfer and MuOCR.
 
-The optional `pymupdf[ort]` extra provides ONNX Runtime for the original PyMuPDF4LLM page classifier. ViGraph continues to use MuRuntime.
+The optional `pymupdf[ort]` extra provides ONNX Runtime for the original PyMuPDF4LLM page classifier. ViGraph continues to use MuInfer.
 
 ### Basic Usage
 

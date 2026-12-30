@@ -52,7 +52,7 @@ jobs:
         run: |
             import subprocess
             import sys
-            # Lite stays independent of Layout, MuRuntime and MuOCR.
+            # Lite stays independent of Layout, MuInfer and MuOCR.
             subprocess.run(['git', 'clone', 'https://github.com/ArtifexSoftware/aptest.git'], check=True)
             subprocess.run([
                 sys.executable, 'aptest/aptest.py', '-a', 'APTEST_MUPDF_LOCATION',

@@ -57,10 +57,10 @@ This will ensure a clean installation of PyMuPDF.
 ### Wheels
 
 The full `pymupdf` wheel includes layout analysis and PyMuPDF4LLM.
-`pip install pymupdf` automatically installs MuRuntime (`muruntime`) for
+`pip install pymupdf` automatically installs MuInfer (`muinfer`) for
 model inference and MuOCR (`muocr`) for text recognition.
 
-Install `pymupdf-lite` for the core PDF APIs without MuRuntime or MuOCR.
+Install `pymupdf-lite` for the core PDF APIs without MuInfer or MuOCR.
 Choose one package per environment.
 See the [build targets](#supported-python-versions) below.
 
@@ -113,7 +113,7 @@ sudo apt install tesseract-ocr
 
 ## OCR Support
 
-The full 2.4 build runs ViGraph 0.2.4 with MuRuntime, a Rust inference engine.
+The full 2.4 build runs ViGraph 0.2.4 with MuInfer, a Rust inference engine.
 On x86-64, it selects the optimized library when both AVX2 and FMA3 are
 available and the portable library otherwise. ARM64 uses the portable build.
 With Layout enabled, PyMuPDF4LLM uses MuOCR automatically when a page
@@ -123,7 +123,7 @@ to use a different reader.
 
 The optional `pymupdf[ort]` extra installs ONNX Runtime for the original
 PyMuPDF4LLM page classifier (`pymupdf4llm.helpers.utils.analyze_page`).
-ViGraph continues to use MuRuntime with this extra installed.
+ViGraph continues to use MuInfer with this extra installed.
 
 The earlier [ExtractBench](https://www.extractbench.ai/) comparison below
 covers the external OCR engines only.

@@ -52,8 +52,8 @@ This will ensure a clean installation of PyMuPDF.
 .. note::
 
     The full installation includes :ref:`Layout <pymupdf_layout_and_onnx_runtime>`.
-    Running ``pip install pymupdf`` automatically installs MuRuntime
-    (``muruntime``) and MuOCR (``muocr``). Lite omits both packages.
+    Running ``pip install pymupdf`` automatically installs MuInfer
+    (``muinfer``) and MuOCR (``muocr``). Lite omits both packages.
     Run ``python -m pip install "pymupdf[ort]"`` only if you call
     the original PyMuPDF4LLM page classifier. The default Layout and MuOCR
     pipeline does not use ONNX Runtime or OpenCV.
@@ -252,7 +252,7 @@ The default is to build/install pymupdf-lite. To build/install pymupdf instead:
 
 * Set PYMUPDF_SETUP_PATH_LAYOUT to the absolute path of a local checkout of pymupdf-layout.
 * Set PYMUPDF_SETUP_PATH_4LLM to the absolute path of a local checkout of pymupdf4llm.
-* For a full installation, make the matching ``muruntime`` and ``muocr``
+* For a full installation, make the matching ``muinfer`` and ``muocr``
   wheels available to pip through your package index or ``--find-links``.
   You can build the PyMuPDF wheel without checking out either dependency
   or installing a Rust toolchain.
@@ -381,7 +381,7 @@ Enabling Integrated OCR Support
    Full PyMuPDF 2.4 uses MuOCR by default for Layout conversions.
    Install an external engine only for a plugin that requires it.
    The separate :meth:`Page.get_textpage_ocr` API still uses Tesseract.
-   The Lite package omits Layout, MuRuntime and MuOCR.
+   The Lite package omits Layout, MuInfer and MuOCR.
 
 RapidOCR
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

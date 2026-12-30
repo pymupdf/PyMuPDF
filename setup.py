@@ -156,7 +156,7 @@ Environmental variables:
         PYMUPDF_SETUP_PATH_LAYOUT` below.
     
     The Layout checkout supplies the Python adapters, inference YAML and
-    ViGraph packs. The full wheel declares MuRuntime and MuOCR as separate
+    ViGraph packs. The full wheel declares MuInfer and MuOCR as separate
     wheel dependencies. Their sources and the Rust toolchain are not needed.
 
     PYMUPDF_SETUP_PY_LIMITED_API
@@ -323,7 +323,7 @@ if PYMUPDF_SETUP_PATH_LAYOUT:
     else:
         g_requires_dist += ['numpy', 'pyyaml']
     # The full wheel uses one copy of the CPU library and the OCR packs.
-    g_requires_dist += ['muruntime==0.1.0', 'muocr==0.3.2']
+    g_requires_dist += ['muinfer==0.1.0', 'muocr==0.3.3']
 
     if PYMUPDF_SETUP_REQUIRE_LAYOUT_4LLM != '0':
         g_requires_dist += [
@@ -985,7 +985,7 @@ def finish_wheel(ret, platform_tag):
     version_p_tuple = pipcl.version_to_tuple(version_p)
     if PYMUPDF_SETUP_PATH_LAYOUT:
         # Use the checked-out Layout build helper even if a different
-        # pymupdf.layout or muruntime is installed in the build environment.
+        # pymupdf.layout or muinfer is installed in the build environment.
         import runpy
         helper = os.path.join(PYMUPDF_SETUP_PATH_LAYOUT, 'wheel_tools', 'bundle.py')
         files = runpy.run_path(helper)['distribution_files']

@@ -32,7 +32,7 @@ Bundled libraries
 Required Python packages
 ------------------------
 
-The full package also installs MuRuntime for CPU inference and MuOCR
+The full package also installs MuInfer for CPU inference and MuOCR
 for text recognition. Lite omits both packages.
 
 .. list-table::
@@ -75,7 +75,7 @@ Optional Python packages
 ------------------------
 
 The ``pymupdf[ort]`` extra installs ONNX Runtime for the original
-PyMuPDF4LLM page classifier. ViGraph and MuOCR use MuRuntime.
+PyMuPDF4LLM page classifier. ViGraph and MuOCR use MuInfer.
 External OCR plugins can have their own dependencies.
 
 .. list-table::

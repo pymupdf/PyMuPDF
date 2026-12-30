@@ -423,7 +423,7 @@ FAQ
     <div class="faq">
     <div class="faq-q"><span class="marker">Q</span><span class="question">How do I install PyMuPDF in a Docker container?</span><span class="toggle">+</span></div>
     <div class="faq-a">
-        <p>In a supported Linux container, <code>pip install pymupdf</code> installs MuRuntime and MuOCR for Layout conversions. The following Dockerfile also installs English language data for the separate <code>Page.get_textpage_ocr()</code> API.</p>
+        <p>In a supported Linux container, <code>pip install pymupdf</code> installs MuInfer and MuOCR for Layout conversions. The following Dockerfile also installs English language data for the separate <code>Page.get_textpage_ocr()</code> API.</p>
         <pre><code>FROM python:3.11-slim
     RUN apt-get update && apt-get install -y tesseract-ocr tesseract-ocr-eng
     RUN pip install pymupdf</code></pre>
@@ -579,7 +579,7 @@ FAQ
     <div class="faq">
     <div class="faq-q"><span class="marker">Q</span><span class="question">How does OCR work in PyMuPDF? Does it use Tesseract?</span><span class="toggle">+</span></div>
     <div class="faq-a">
-        <p>With Layout enabled, PyMuPDF4LLM uses MuOCR by default. The full package installs MuOCR and MuRuntime automatically.</p>
+        <p>With Layout enabled, PyMuPDF4LLM uses MuOCR by default. The full package installs MuOCR and MuInfer automatically.</p>
         <p>Lower-level methods such as <code>Page.get_textpage_ocr()</code> and <code>Pixmap.pdfocr_tobytes()</code> use the Tesseract engine built into MuPDF. These methods require Tesseract language data (<code>tessdata</code>).</p>
     </div>
     </div>

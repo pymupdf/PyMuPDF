@@ -150,7 +150,7 @@ By default |PyMuPDF| includes a `layout analysis module`_ to enhance output resu
 
 .. _pymupdf_layout_and_onnx_runtime:
 
-Full PyMuPDF 2.4 installs ``muruntime`` and ``muocr`` automatically.
+Full PyMuPDF 2.4 installs ``muinfer`` and ``muocr`` automatically.
 ViGraph analyzes the page and identifies table cells on the CPU.
 PyMuPDF4LLM uses the built-in reader when a page needs OCR.
 The default installation needs neither ONNX Runtime nor OpenCV.
