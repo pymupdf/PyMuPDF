@@ -1,3 +1,4 @@
+import json
 import multiprocessing
 import os
 import random
@@ -146,7 +147,7 @@ def test_threads_stress():
     wt = pymupdf.TOOLS.mupdf_warnings()
     
 
-def test_threaded_performance():
+def test_threads_performance(record_property):
     '''
     Example timings:
     
@@ -193,7 +194,7 @@ def test_threaded_performance():
 
     '''
     print()
-    if util.skip_slow_tests(test_threaded_performance):
+    if util.skip_slow_tests(test_threads_performance):
         return
         
     if pymupdf.mupdf_version_tuple < (1, 29):
@@ -210,15 +211,15 @@ def test_threaded_performance():
         print('test_threads_stress(): not running on Pyodide - cannot create threads.')
         return
     paths = [
-            os.path.normpath(f'{__file__}/../../tests/resources/test_3594.pdf'),
-            os.path.normpath(f'{__file__}/../../tests/resources/test_3789.pdf'),
-            os.path.normpath(f'{__file__}/../../tests/resources/test_3705.pdf'),
-            os.path.normpath(f'{__file__}/../../tests/resources/test_3806.pdf'),
-            os.path.normpath(f'{__file__}/../../tests/resources/test_2871.pdf'),
-            os.path.normpath(f'{__file__}/../../tests/resources/test_4147.pdf'),
-            os.path.normpath(f'{__file__}/../../tests/resources/test_3725.pdf'),
-            os.path.normpath(f'{__file__}/../../tests/resources/test_4026.pdf'),
-            os.path.normpath(f'{__file__}/../../tests/resources/test_2904.pdf'),
+            'tests/resources/test_3594.pdf',
+            'tests/resources/test_3789.pdf',
+            'tests/resources/test_3705.pdf',
+            'tests/resources/test_3806.pdf',
+            'tests/resources/test_2871.pdf',
+            'tests/resources/test_4147.pdf',
+            'tests/resources/test_3725.pdf',
+            'tests/resources/test_4026.pdf',
+            'tests/resources/test_2904.pdf',
             ]
     
     verbose = 0
@@ -265,12 +266,10 @@ def test_threaded_performance():
     num_threads = 0 # Zero means use main thread.
     while 1:
         log(f'\n======== {num_threads=}\n')
-        results[num_threads] = dict()
-        for path_i, path in enumerate(paths):
-            log(f'\n---- {num_threads=} {path_i=} {path=}\n')
+        for path in paths:
+            log(f'\n---- {num_threads=} {path=}\n')
             
             threads = list()
-
             for i in range(num_threads):
                 thread = threading.Thread(
                         target=threadfn,
@@ -298,7 +297,7 @@ def test_threaded_performance():
                 threadfn('0/0', queue_to_threads)
 
             t = time.time() - t
-            results[num_threads][path_i] = t
+            results.setdefault('num_threads', dict()).setdefault(num_threads, dict()).setdefault('path', dict())[path] = t
             
         if num_threads > multiprocessing.cpu_count():
             break
@@ -307,16 +306,22 @@ def test_threaded_performance():
     log('\n========\n')
     log(f'test_threaded_performance():')
     log(f'{multiprocessing.cpu_count()=}')
-    for num_threads in sorted(results.keys()):
+    for num_threads in sorted(results['num_threads'].keys()):
         text = f'num_threads={num_threads:>2}:'
-        for path_i in range(len(paths)):
-            t = results[num_threads][path_i]
+        for path in sorted(results['num_threads'][num_threads]['path'].keys()):
+            t = results['num_threads'][num_threads]['path'][path]
             text +=  ' ' + f'{t:.2f}'.rjust(6)
         log(text)
+    
+    
+    # Need to serialise into a json string, otherwise we end up with
+    # xml-to-json creating a json-style string that uses single quotes, which
+    # json cannot decode.
+    #
+    record_property('results.json', json.dumps(results))
     
     # Ignore any warnings, which can occur for some pages in the documents.
     wt = pymupdf.TOOLS.mupdf_warnings()
     
     pymupdf.TOOLS.mupdf_display_errors(old_mupdf_display_errors)
     pymupdf.TOOLS.mupdf_display_warnings(old_mupdf_display_warnings)
-    
