@@ -50,8 +50,7 @@ def test_strict_grid_bypasses_layout(monkeypatch, options):
 
 
 def test_recognized_sections_without_line_detection(monkeypatch):
-    provider = pymupdf._optional_import("layout")
-    if not hasattr(provider, "page_table_data") or not pymupdf._layout_enabled:
+    if not pymupdf._layout_enabled or not pymupdf._layout_available():
         pytest.skip("requires a complete cell provider")
 
     def unexpected(*args, **kwargs):
@@ -80,8 +79,7 @@ def test_recognized_sections_without_line_detection(monkeypatch):
 
 @pytest.mark.parametrize("mode", ["html", "markdown"])
 def test_section_headings_render_once(mode):
-    provider = pymupdf._optional_import("layout")
-    if not hasattr(provider, "page_table_data") or not pymupdf._layout_enabled:
+    if not pymupdf._layout_enabled or not pymupdf._layout_available():
         pytest.skip("requires a complete cell provider")
     # The first 4LLM import disables quad corrections process-wide. Restore
     # the caller's setting before exercising the renderer, in either test order.
@@ -250,9 +248,6 @@ def test_rotated_table_does_not_edit_document(monkeypatch):
 def test_layout_chinese_tables(monkeypatch):
     if not pymupdf._layout_enabled or not pymupdf._layout_available():
         pytest.skip("layout disabled or unavailable")
-    layout = pymupdf._optional_import("layout")
-    if not hasattr(layout, "page_table_outputs"):
-        pytest.skip("requires completed layout tables")
     path = Path(__file__).parent / "resources" / "chinese-tables.pdf"
     with pymupdf.open(path) as doc:
         page = doc[0]
@@ -264,7 +259,7 @@ def test_layout_chinese_tables(monkeypatch):
         assert (second.row_count, second.col_count) == (12, 5)
         assert second.extract()[-1][-3:] == ["46,265.00", "46,265.00", "0.00"]
         assert page.layout_information is None
-        outputs = layout.page_table_outputs(page)
+        outputs = pymupdf.layout.page_table_outputs(page)
         prepared = page.layout_information
 
         def unexpected(*args, **kwargs):

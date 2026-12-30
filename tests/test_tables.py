@@ -255,7 +255,8 @@ def test_table2():
     """Confirm header properties."""
     doc = pymupdf.open(filename)
     page = doc[0]
-    # both tables contain their header data
+    # Check the headers of the ruled grid. Omitting strategy lets Layout
+    # supply the model's cells, which can have different header boundaries.
     if util._use_layout():
         tables = page.find_tables(strategy="lines")
         tables2 = [table.extract() for table in tables]
@@ -750,10 +751,6 @@ def test_find_tables_state_is_call_local_for_threads():
     assert results == [expected] * 32
 
 
-def _uses_recognized_cells():
-    return util._use_layout() and hasattr(pymupdf.layout, "page_table_outputs")
-
-
 def _check_table_words(page, tables):
     """Every PDF word inside each table must occur exactly once in its cells."""
     from collections import Counter
@@ -792,13 +789,11 @@ def test_3148():
             page.insert_textbox(cells[j][i] + delta, text[k], rotate=degrees[k])
     #doc.save(os.path.normpath(f'{__file__}/../../tests/test_3148.pdf'))
     tabs = page.find_tables()
-    if _uses_recognized_cells():
+    if util._use_layout():
         assert len(tabs.tables) == 1
         assert tabs[0].extract() == [
             [text[(i + j) % 4] for i in range(3)] for j in range(4)
         ]
-    elif util._use_layout() and util._use_4llm():
-        assert len(tabs.tables) == 0
     else:
         tab = tabs[0]
         for extract in tab.extract():
@@ -925,7 +920,7 @@ def test_dotted_grid():
     doc = pymupdf.open(filename)
     page = doc[0]
     tabs = page.find_tables()
-    if _uses_recognized_cells():
+    if util._use_layout():
         # Independently exercise the dotted-line detector and the model.
         ruled = page.find_tables(use_layout=False)
         assert [(t.row_count, t.col_count) for t in ruled] == [(11, 12), (25, 11), (1, 10)]
@@ -941,51 +936,6 @@ def test_dotted_grid():
         assert [v for v in rows[12] if v][0] == "ANCARANO"
         assert rows[-1][0] == "ABRUZZO"
         assert rows[-1][-3:] == ["424.264", "537", "405.785"]
-    elif util._use_layout():
-        expected = [
-                    [
-                        ['REGIONE', "PROVINCIA/\nCITTA'\nMETROPOLITANA", 'COMUNE', 'NUMERO\nCOMUNI', 'COMUNI\nCAPOLUOGO\n(CAP)', 'COMUNI\nSUPERIORI\n15.000\nabitanti\n(SUP)', 'COMUNI\nPARI O\nINFERIORI\n15.000\nabitanti\n(INF)', 'COMUNI AL\nRINNOVO PER\nMOTIVI DIVERSI\nDA SCADENZA\nNATURALE (*)', 'COMUNI\nSCIOLTI AL\nRINNOVO PER\nSCADENZA\nNATURALE (#)', 'POPOLAZIONE\nal 31/12/2021\nD.P.R. 20/01/2023', 'SEZIONI\nRilevazione al\n31/12/2023', 'ELETTORI\nRilevazione al\n31/12/2023'],
-                        ['', '', 'CORVARA', '1', '', '', 'INF', '', '', '206', '1', '510'],
-                        ['', '', 'FARINDOLA', '1', '', '', 'INF', '', '', '1.357', '2', '1.578'],
-                        ['', '', 'LETTOMANOPPELLO', '1', '', '', 'INF', '', '', '2.713', '3', '2.710'],
-                        ['', '', 'MONTEBELLO DI BERTONA', '1', '', '', 'INF', '', '', '883', '2', '1.139'],
-                        ['', '', 'MONTESILVANO', '1', '', 'SUP', '', '', '', '53.402', '52', '44.600'],
-                        ['', '', 'MOSCUFO', '1', '', '', 'INF', '', '', '3.092', '3', '2.851'],
-                        ['', '', 'ROSCIANO', '1', '', '', 'INF', '', '', '4.038', '6', '3.697'],
-                        ['', '', 'SALLE', '1', '', '', 'INF', '', '', '270', '1', '698'],
-                        ['', '', 'VICOLI', '1', '', '', 'INF', '', '', '381', '1', '495'],
-                        ['', 'Totale', '', '17', '1', '2', '15', '0', '0', '209.303', '267', '185.620'],
-                        ['', '', '', '', '', '', '', '', '', '', '', ''],
-                        ['', 'TERAMO', '', '', '', '', '', '', '', '', '', ''],
-                        ['', '', 'ANCARANO', '1', '', '', 'INF', '', '', '1.811', '2', '1.620'],
-                        ['', '', 'ARSITA', '1', '', '', 'INF', '', '', '756', '1', '874'],
-                        ['', '', 'ATRI', '1', '', '', 'INF', '*', '', '10.064', '14', '9.986'],
-                        ['', '', 'CAMPLI', '1', '', '', 'INF', '', '', '6.630', '11', '6.568'],
-                        ['', '', 'CANZANO', '1', '', '', 'INF', '', '', '1.794', '3', '1.653'],
-                        ['', '', 'CASTIGLIONE MESSER RAIMONDO', '1', '', '', 'INF', '', '', '2.052', '4', '1.917'],
-                        ['', '', 'CELLINO ATTANASIO', '1', '', '', 'INF', '', '', '2.274', '3', '2.531'],
-                        ['', '', 'CERMIGNANO', '1', '', '', 'INF', '', '', '1.459', '3', '1.839'],
-                        ['', '', 'COLLEDARA', '1', '', '', 'INF', '', '', '2.097', '4', '2.281'],
-                        ['', '', 'CORROPOLI', '1', '', '', 'INF', '', '', '5.108', '5', '4.467'],
-                        ['', '', 'FANO ADRIANO', '1', '', '', 'INF', '', '', '257', '2', '277'],
-                        ['', '', 'GIULIANOVA', '1', '', 'SUP', '', '', '', '23.442', '23', '21.806'],
-                        ['', '', 'MONTEFINO', '1', '', '', 'INF', '', '', '967', '2', '915'],
-                        ['', '', "MORRO D'ORO", '1', '', '', 'INF', '', '', '3.560', '3', '3.232'],
-                        ['', '', "MOSCIANO SANT'ANGELO", '1', '', '', 'INF', '', '', '9.088', '9', '8.365'],
-                        ['', '', "PENNA SANT'ANDREA", '1', '', '', 'INF', '', '', '1.635', '2', '1.778'],
-                        ['', '', 'PINETO', '1', '', '', 'INF', '', '#', '14.538', '11', '13.363'],
-                        ['', '', 'ROCCA SANTA MARIA', '1', '', '', 'INF', '', '', '477', '1', '537'],
-                        ['', '', "SANT'EGIDIO ALLA VIBRATA", '1', '', '', 'INF', '', '', '9.804', '7', '8.244'],
-                        ['', '', "SANT'OMERO", '1', '', '', 'INF', '', '', '5.112', '7', '4.767'],
-                        ['', '', 'TORANO NUOVO', '1', '', '', 'INF', '', '', '1.490', '2', '1.280'],
-                        ['', '', 'TORRICELLA SICURA', '1', '', '', 'INF', '', '', '2.460', '4', '2.658'],
-                        ['', '', 'TOSSICIA', '1', '', '', 'INF', '', '#', '1.258', '3', '1.388'],
-                        ['', 'Totale', '', '23', '0', '1', '22', '1', '2', '108.133', '126', '102.346'],
-                        ['', '', '', '', '', '', '', '', '', '', '', ''],
-                        ['BRUZZO', '', '', '98', '1', '3', '95', '2', '2', '424.264', '537', '405.785'],
-                    ],
-                ]
-        _check_tables(expected, [table.extract() for table in tabs])
     else:
         assert len(tabs.tables) == 3  # must be 3 tables
         t0, t1, t2 = tabs  # extract them
@@ -1017,7 +967,7 @@ def test_4017():
 
         # 2024-11-29: expect current incorrect output for last two tables.
 
-        if _uses_recognized_cells():
+        if util._use_layout():
             # The seven sections include account balances and the two test
             # tables. The old line-grid snapshots predate recognized cells.
             assert len(tables.tables) == 7
@@ -1031,60 +981,6 @@ def test_4017():
             assert rows["Totals"] == ["399,577,503.28"]
             assert rows["Class A/B Overcollateralization"][:3] == ["131.44%", ">=", "122.60%"]
             assert rows["Weighted Average Life"] == ["4.83", "<=", "9.00", "PASS", "4.92"]
-        elif util._use_layout():
-        
-            tables2_expected = [
-                        [
-                            ['Class A/B Overcollateralization', '131.44%', '>=', '122.60%', '', 'PASS', ],
-                            [None, None, None, None, None, 'PASS', ],
-                            ['Class D Overcollateralization', '112.24%', '>=', '106.40%', '', 'PASS', ],
-                            [None, None, None, None, None, 'PASS', ],
-                            ['Event of Default', '156.08%', '>=', '102.50%', '', 'PASS', ],
-                            [None, None, None, None, None, 'PASS', ],
-                            ['Class A/B Interest Coverage', 'N/A', '>=', '120.00%', '', 'N/A', ],
-                            [None, None, None, None, None, 'N/A', ],
-                            ['Class D Interest Coverage', 'N/A', '>=', '105.00%', '', 'N/A', ],
-                        ],
-                        [
-                            ["Moody's Maximum Rating Factor Test", '2,577', '<=', '3,250', '', 'PASS', '2,581', ],
-                            [None, None, None, None, None, 'PASS', None, ],
-                            ['Minimum Floating Spread', '3.5006%', '>=', '2.0000%', '', 'PASS', '3.4871%', ],
-                            [None, None, None, None, None, 'PASS', None, ],
-                            ['Minimum Weighted Average S&P Recovery\nRate Test', '40.50%', '>=', '40.00%', '', 'PASS', '40.40%', ],
-                            [None, None, None, None, None, 'PASS', None, ],
-                            ['Weighted Average Life', '4.83', '<=', '9.00', '', 'PASS', '4.92', ],
-                        ],
-                        [
-                            ['Issuer', 'OCP CLO 2024-32, LTD.', '', '', 'Count', '', '', 'Current', ],
-                            ['Co-Issuer', 'OCP CLO 2024-32 LLC', 'Delayed Draw Loan', '', '1', '', '', '65,000.00', ],
-                            ['Collateral Trustee', 'Citibank N.A.', 'Revolving Loan', '', '0', '', '', '0.00', ],
-                            ['Collateral Manager', 'Onex Credit Partners, LLC', 'Term Loan', '', '293', '', '', '374,868,985.42', ],
-                            ['Rating Agencies\nCollateral Administrator', 'S&P\nSiepe LLC', 'Miscellaneous Information', None, None, None, None, '', ],
-                            ['Relationship Manager', 'Sabrina Schmidt', 'Aggregate Principal Balance', None, '', '', '', '386,033,985.42', ],
-                            ['', 'sschmidt@siepe.com', 'Principal Cash', '', '', '', '', '12,815,941.62', ],
-                            ['', '281-870-4754', 'PFAI', '', '', '', '', '727,576.24', ],
-                            ['Closing Date', '04/23/2024', 'Totals', '', '', '', '', '399,577,503.28', ],
-                            ['First Payment Date', '10/23/2024', '', '', '', '', '', '', ],
-                            ['Reinvestment Period\nEffective Date', '04/23/2024 - 04/23/2029\n04/25/2024', 'Account Balances', None, '', '', '', '', ],
-                            ['Next Payment Date\nPrior Payment Date', '10/23/2024\n-', 'Principal Cash\nInterest Cash', '', '', '', '', '12,815,941.62\n13,000,090.90', ],
-                            ['Collection Period', '04/23/2024 - 10/08/2024', '', '', '', '', '', '', ],
-                        ],
-                        [
-                            ['Notes', 'Original Balance', 'Current Balance', 'Spread', 'Coupon', 'Interest', ],
-                            ['Class A-1 Notes', '256,000,000', '256,000,000', '1.52000%', '6.82458%', '8,881,053.44', ],
-                            ['Class A-2 Notes', '16,000,000', '16,000,000', '1.72000%', '7.02458%', '571,332.51', ],
-                            ['Class B-1 Notes', '24,000,000', '24,000,000', '2.00000%', '7.30458%', '891,158.76', ],
-                            ['Class B-2 Notes', '8,000,000', '8,000,000', '5.84100%', '5.84100%', '233,640.00', ],
-                            ['Class C Notes', '24,000,000', '24,000,000', '2.50000%', '7.80458%', '952,158.76', ],
-                            ['Class D-1 Notes', '24,000,000', '24,000,000', '3.75000%', '9.05458%', '1,104,658.76', ],
-                            ['Class D-2 Notes', '4,000,000', '4,000,000', '9.05000%', '9.05000%', '181,000.00', ],
-                            ['Class E Notes', '12,000,000', '12,000,000', '6.76000%', '12.06458%', '735,939.38', ],
-                            ['', '368,000,000.00', '368,000,000.00', '', '', '13,550,941.61', ],
-                        ],
-                    ]
-            
-            _check_tables(tables2_expected, tables2)
-        
         else:
             expected_a = [
                 ["Class A/B Overcollateralization", "131.44%", ">=", "122.60%", "", "PASS"],
@@ -2065,13 +1961,8 @@ def test_5198():
     
     items2 = [w[4] for w in page.get_text("words")]
     print(f'{items2=}')
-    # Only the legacy layout gate produces a spurious empty column.
-    if util._use_layout() and not hasattr(pymupdf.layout, "page_table_outputs"):
-        assert items == [[['P for interaction', '', 'Cooking fuel type'], ['0.74', '', '12.5 mg']]]
-        assert items2 == ['P', 'for', 'interaction', 'Cooking', 'fuel', 'type', '0.74', '12.5', 'mg']
-    else:
-        assert items == [[['P for interaction', 'Cooking fuel type'], ['0.74', '12.5 mg']]]
-        assert items2 == ['P', 'for', 'interaction', 'Cooking', 'fuel', 'type', '0.74', '12.5', 'mg']
+    assert items == [[['P for interaction', 'Cooking fuel type'], ['0.74', '12.5 mg']]]
+    assert items2 == ['P', 'for', 'interaction', 'Cooking', 'fuel', 'type', '0.74', '12.5', 'mg']
 
 
 def test_5327():

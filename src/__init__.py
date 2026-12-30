@@ -393,8 +393,8 @@ def no_recommend_layout():
 
 
 def _warn_layout_once():
-    """Recommend the full PyMuPDF distribution when Layout is unavailable."""
-    msg = "For layout analysis, use the full pymupdf package in place of pymupdf-lite."
+    """Check if we should recommend installing the layout package."""
+    msg="""Consider using the pymupdf_layout package for a greatly improved page layout analysis."""
 
     global _recommend_layout
     if (

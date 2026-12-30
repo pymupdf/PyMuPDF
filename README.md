@@ -61,18 +61,10 @@ The full `pymupdf` wheel includes layout analysis and PyMuPDF4LLM.
 model inference and MuOCR (`muocr`) for text recognition.
 
 Install `pymupdf-lite` for the core PDF APIs without MuInfer or MuOCR.
-Choose one package per environment.
+Install only one of `pymupdf` and `pymupdf-lite` in each environment.
+
+Wheels are available for **Windows**, **macOS**, and **Linux** on Python 3.11–3.15. If no pre-built wheel exists for your platform, pip will compile from source (requires a C/C++ toolchain).
 See the [build targets](#supported-python-versions) below.
-
-### Reviewing the 2.4 Layout changes
-
-Check out the matching PyMuPDF, pymupdf_layout and pymupdf4llm PRs in
-sibling directories. In the pymupdf_layout checkout, run
-`python -m wheel_tools.review` with CPython 3.11. The command builds
-MuPDF, the full wheel and its dependencies, then checks the installed
-APIs in a fresh environment. See `REVIEW.md` in that checkout for
-prerequisites and offline use.
-
 
 ## PyMuPDF Config
 
@@ -113,7 +105,7 @@ sudo apt install tesseract-ocr
 
 ## OCR Support
 
-The full 2.4 build runs ViGraph 0.2.4 with MuInfer, a Rust inference engine.
+The full PyMuPDF package runs ViGraph 0.2.4 with MuInfer, a Rust inference engine.
 On x86-64, it selects the optimized library when both AVX2 and FMA3 are
 available and the portable library otherwise. ARM64 uses the portable build.
 With Layout enabled, PyMuPDF4LLM uses MuOCR automatically when a page
@@ -345,14 +337,14 @@ Supports multi-column layouts, natural reading order and page chunking.
 
 ## Supported Python versions
 
-PyMuPDF targets Python **3.11–3.15**. The 2.4 wheel build targets are
+PyMuPDF targets Python **3.11–3.15**. The wheel build targets are
 listed below. Check the files for your release for available wheels.
 
 | Platform | Full (`pymupdf`) | Core only (`pymupdf-lite`) |
 | --- | --- | --- |
 | Windows | x86-64, ARM64 | x86, x86-64, ARM64 |
-| Linux (manylinux) | x86-64, ARM64 | x86-64, ARM64 |
-| Linux (musllinux) | — | x86-64 |
+| Linux (glibc) | x86-64, ARM64 | x86-64, ARM64 |
+| Linux (musl) | — | x86-64 |
 | macOS | ARM64 | x86-64, ARM64 |
 
 ---

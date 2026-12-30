@@ -150,15 +150,11 @@ Environmental variables:
     
     PYMUPDF_SETUP_PATH_LAYOUT
         Location of pymupdf_layout checkout. If set, we embed layout code into
-        the generated wheel.
+        the generated wheel and require MuInfer and MuOCR at runtime.
 
         Also see `General information about PYMUPDF_SETUP_PATH_4LLM and
         PYMUPDF_SETUP_PATH_LAYOUT` below.
     
-    The Layout checkout supplies the Python adapters, inference YAML and
-    ViGraph packs. The full wheel declares MuInfer and MuOCR as separate
-    wheel dependencies. Their sources and the Rust toolchain are not needed.
-
     PYMUPDF_SETUP_PY_LIMITED_API
         If not '0', we build for current Python's stable ABI.
 
@@ -167,7 +163,8 @@ Environmental variables:
         with free threads.
     
     PYMUPDF_SETUP_REQUIRE_LAYOUT_4LLM
-        If '0', omit the empty packages used to support upgrades from 1.x.
+        If '0', we do not depend on the empty pymupdf_layout and pymupdf4llm
+        packages used to support upgrades from 1.x.
         Use this only for standalone installations in clean environments.
     
     PYMUPDF_SETUP_THREAD_SAFE
@@ -317,11 +314,8 @@ g_extras = []
 
 if PYMUPDF_SETUP_PATH_LAYOUT:
     requirements = os.path.join(PYMUPDF_SETUP_PATH_LAYOUT, 'layout-requirements.txt')
-    if os.path.isfile(requirements):
-        with open(requirements, encoding='utf-8') as f:
-            g_requires_dist.extend(line.strip() for line in f if line.strip())
-    else:
-        g_requires_dist += ['numpy', 'pyyaml']
+    with open(requirements, encoding='utf-8') as f:
+        g_requires_dist.extend(line.strip() for line in f if line.strip() and not line.lstrip().startswith('#'))
     # The full wheel uses one copy of the CPU library and the OCR packs.
     g_requires_dist += ['muinfer==0.1.0', 'muocr==0.3.3']
 
@@ -599,21 +593,6 @@ def pyodide():
     return os.environ.get('OS') == 'pyodide'
 
 
-def core_python_files():
-    """Source files shared by source builds and binary-compatible host builds."""
-    names = (
-        '__init__', '__main__', 'pymupdf', 'table', '_textsearch', '_table_refine',
-        '_table_data', '_table_spans', '_table_union', '_table_headers', 'utils',
-        '_wxcolors', '_apply_pages', 'show_features', 'unified_field_model',
-    )
-    return [
-        *((f'{g_root}/src/{name}.py', f'pymupdf/{name}.py') for name in names),
-        (b'', 'pymupdf/py.typed'),
-        *((f'{g_root}/src/fitz_{name}.py', f'fitz/{name}.py')
-          for name in ('__init__', 'table', 'utils')),
-    ]
-
-
 def build():
     '''
     pipcl.py `build_fn()` callback.
@@ -733,9 +712,30 @@ def build():
     to_dir_d = f'{to_dir}/mupdf-devel'
     
     if 1:
-        ret.extend(core_python_files())
+        # Add implementation files.
+        ret.append( (f'{g_root}/src/__init__.py', to_dir) )
+        ret.append( (f'{g_root}/src/__main__.py', to_dir) )
+        ret.append( (f'{g_root}/src/pymupdf.py', to_dir) )
+        ret.append( (f'{g_root}/src/table.py', to_dir) )
+        ret.append( (f'{g_root}/src/_textsearch.py', to_dir) )
+        ret.append( (f'{g_root}/src/_table_refine.py', to_dir) )
+        ret.append( (f'{g_root}/src/_table_data.py', to_dir) )
+        ret.append( (f'{g_root}/src/_table_spans.py', to_dir) )
+        ret.append( (f'{g_root}/src/_table_union.py', to_dir) )
+        ret.append( (f'{g_root}/src/_table_headers.py', to_dir) )
+        ret.append( (f'{g_root}/src/utils.py', to_dir) )
+        ret.append( (f'{g_root}/src/_wxcolors.py', to_dir) )
+        ret.append( (f'{g_root}/src/_apply_pages.py', to_dir) )
+        ret.append( (f'{g_root}/src/show_features.py', to_dir) )
+        ret.append( (f'{g_root}/src/unified_field_model.py', to_dir) )
         ret.append( (f'{g_root}/src/build/extra.py', to_dir) )
+        ret.append( (b'', f'{to_dir}/py.typed') )
         ret.append( (f'{g_root}/src/build/{path_so_leaf}', to_dir) )
+
+        # Add support for `fitz` backwards compatibility.
+        ret.append( (f'{g_root}/src/fitz___init__.py', 'fitz/__init__.py') )
+        ret.append( (f'{g_root}/src/fitz_table.py', 'fitz/table.py') )
+        ret.append( (f'{g_root}/src/fitz_utils.py', 'fitz/utils.py') )
 
     if mupdf_build_dir:
         # Add MuPDF Python API.
@@ -902,7 +902,8 @@ def build():
         log(f'{swig_version=}')
         text = ''
         text += pipcl.git_info_py(g_root, check=0, prefix = 'pymupdf_git_')
-        if os.path.isdir(mupdf_location) and not os.path.exists(os.path.join(mupdf_location, '.git')):
+        if os.path.isdir(mupdf_location) and not any(
+                os.path.exists(os.path.join(mupdf_location, name)) for name in ('.git', '.gitinfo')):
             # An extracted source archive can be inside a different checkout.
             # Never embed its parent's revision, diff or local filesystem path.
             text += 'mupdf_git_branch = mupdf_git_comment = mupdf_git_diff = None\n'
@@ -920,8 +921,15 @@ def build():
         log(f'_build.py is:\n{textwrap.indent(text, "    ")}')
         ret.append( (text.encode(), f'{to_dir}/_build.py') )
     
-    # Build layout and 4llm.
-    #
+    # Allow Git to inspect these checkouts in containers with different
+    # ownership. Limit safe.directory to this build and its subprocesses.
+    for checkout in (PYMUPDF_SETUP_PATH_LAYOUT, PYMUPDF_SETUP_PATH_4LLM):
+        if checkout:
+            index = int(os.environ.get('GIT_CONFIG_COUNT', 0))
+            os.environ[f'GIT_CONFIG_KEY_{index}'] = 'safe.directory'
+            os.environ[f'GIT_CONFIG_VALUE_{index}'] = os.path.realpath(checkout).replace(os.sep, '/')
+            os.environ['GIT_CONFIG_COUNT'] = str(index + 1)
+
     if PYMUPDF_SETUP_PATH_LAYOUT:
         # Build tgif module.
         sharedlibrary_leaf_tgif = pipcl.build_extension(
@@ -977,13 +985,6 @@ def build():
         ret.append( (f'{g_root}/src/build/{sharedlibrary_leaf_tgif}', to_dir) )
         ret.append( (f'{g_root}/src/build/{sharedlibrary_leaf_features}', to_dir) )
 
-    return finish_wheel(ret, p.tag_platform())
-
-
-def finish_wheel(ret, platform_tag):
-    """Add the same versioned product files to source and prebuilt core builds."""
-    version_p_tuple = pipcl.version_to_tuple(version_p)
-    if PYMUPDF_SETUP_PATH_LAYOUT:
         # Use the checked-out Layout build helper even if a different
         # pymupdf.layout or muinfer is installed in the build environment.
         import runpy
@@ -998,7 +999,7 @@ def finish_wheel(ret, platform_tag):
         build_py += f'version_tuple = {version_p_tuple!r}\n'
         build_py += f'git_sha = {sha!r}\n'
         build_py += f'platform_python_implementation = {platform.python_implementation()!r}\n'
-        ret.append( (build_py.encode(), 'pymupdf/layout/_build.py') )
+        ret.append( (build_py.encode(), f'{to_dir}layout/_build.py') )
     
     if PYMUPDF_SETUP_PATH_4LLM:
         # 4llm

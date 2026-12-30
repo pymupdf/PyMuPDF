@@ -301,7 +301,6 @@ def test_5343():
                     subprocess.run(f'markdown_py -f {path_out}.html {path_out}', shell=1)
                 expected_len = expected_markdown_chars[i]
                 if (use_layout and util._use_4llm() and not pymupdf_1_28_2
-                        and hasattr(pymupdf.layout, "page_table_outputs")
                         and (invisible_text == "KEEP" or len(alpha) == 1)):
                     # Layout models can group the same text into different
                     # Markdown blocks. Check the source content directly.

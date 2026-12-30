@@ -44,7 +44,7 @@ def test_release_bug_template():
     '''
     p = f'{g_root}/.github/ISSUE_TEMPLATE/bug_report.yml'
     expected = f'\n        - {setup.version_p}\n'
-    with open(p, encoding='utf-8') as f:
+    with open(p) as f:
         text = f.read()
     assert expected in text, f'{p}:1: Failed to find line for {setup.version_p=}, {expected!r}.'
 
@@ -54,6 +54,7 @@ def test_release_changelog_version():
     In changes.txt, first item must match setup.version_p.
     '''
     p = f'{g_root}/changes.txt'
+    # This file contains Unicode punctuation that fails on Windows CP949.
     with open(p, encoding='utf-8') as f:
         text = f.read()
     # We match `**Changes in version a.b.c**' optionally followed by ` (YYYY-MM-DD)`.

@@ -14,7 +14,6 @@ Change Log
 * Markdown and HTML tables share the cells and spans identified by the
   layout model. Use ``Page.find_tables(strategy="lines_strict")`` for
   geometric detection based on drawn lines.
-* Use MuPDF-1.28.7.
 
 
 **Changes in version 2.3** (2026-12-18)
