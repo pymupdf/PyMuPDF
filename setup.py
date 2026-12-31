@@ -312,10 +312,19 @@ version_mupdf = '1.28.7'
 g_requires_dist = list()
 g_extras = []
 
+
+def _layout_requirements(layout):
+    path = os.path.join(layout, 'layout-requirements.txt')
+    with open(path, encoding='utf-8-sig') as f:
+        lines = (line.strip() for line in f)
+        requirements = [line for line in lines if line and not line.startswith('#')]
+    if not requirements:
+        raise ValueError(f'No dependencies listed in {path}')
+    return requirements
+
+
 if PYMUPDF_SETUP_PATH_LAYOUT:
-    requirements = os.path.join(PYMUPDF_SETUP_PATH_LAYOUT, 'layout-requirements.txt')
-    with open(requirements, encoding='utf-8') as f:
-        g_requires_dist.extend(line.strip() for line in f if line.strip() and not line.lstrip().startswith('#'))
+    g_requires_dist.extend(_layout_requirements(PYMUPDF_SETUP_PATH_LAYOUT))
     # The full wheel uses one copy of the CPU library and the OCR packs.
     g_requires_dist += ['muinfer==0.1.0', 'muocr==0.3.3']
 
