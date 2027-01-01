@@ -9,11 +9,11 @@ Constants and enumerations of :title:`MuPDF` as implemented by |PyMuPDF|. Each o
 Constants
 ---------
 
-.. py:data:: Base14_Fonts
+.. py:data:: Base14_fontnames
 
-    Predefined Python list of valid :ref:`Base-14-Fonts`.
+    Tuple of valid :ref:`Base-14-Fonts` names.
 
-    :type: list
+    :type: tuple
 
 .. py:data:: csRGB
 
@@ -87,11 +87,11 @@ Constants
 
 .. py:data:: VersionBind
 
-    Legacy equivalent to `mupdf_version`.
+    Legacy equivalent to `pymupdf_version`.
 
 .. py:data:: VersionFitz
 
-    Legacy equivalent to `pymupdf_version`.
+    Legacy equivalent to `mupdf_version`.
 
 .. py:data:: VersionDate
 
@@ -331,7 +331,7 @@ The following constants represent the default combinations of the above for text
 
 .. py:data:: TEXTFLAGS_SEARCH
 
-    `TEXT_PRESERVE_WHITESPACE | TEXT_MEDIABOX_CLIP | TEXT_DEHYPHENATE`
+    `TEXT_PRESERVE_WHITESPACE | TEXT_MEDIABOX_CLIP | TEXT_DEHYPHENATE | TEXT_USE_CID_FOR_UNKNOWN_UNICODE`
 
 
 .. _linkDest Kinds:
