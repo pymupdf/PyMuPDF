@@ -284,6 +284,7 @@ PYMUPDF_SETUP_PATH_LAYOUT = os.environ.get('PYMUPDF_SETUP_PATH_LAYOUT')
 PYMUPDF_SETUP_PATH_4LLM = os.environ.get('PYMUPDF_SETUP_PATH_4LLM')
 
 PYMUPDF_SETUP_REQUIRE_LAYOUT_4LLM = os.environ.get('PYMUPDF_SETUP_REQUIRE_LAYOUT_4LLM')
+
 Py_GIL_DISABLED = sysconfig.get_config_var('Py_GIL_DISABLED')
 
 if PYMUPDF_SETUP_THREAD_SAFE == '1':
@@ -315,7 +316,7 @@ g_extras = []
 
 def _layout_requirements(layout):
     path = os.path.join(layout, 'layout-requirements.txt')
-    with open(path, encoding='utf-8-sig') as f:
+    with open(path, encoding='utf-8') as f:
         lines = (line.strip() for line in f)
         requirements = [line for line in lines if line and not line.startswith('#')]
     if not requirements:
@@ -930,16 +931,13 @@ def build():
         log(f'_build.py is:\n{textwrap.indent(text, "    ")}')
         ret.append( (text.encode(), f'{to_dir}/_build.py') )
     
-    # Allow Git to inspect these checkouts in containers with different
-    # ownership. Limit safe.directory to this build and its subprocesses.
-    for checkout in (PYMUPDF_SETUP_PATH_LAYOUT, PYMUPDF_SETUP_PATH_4LLM):
-        if checkout:
-            index = int(os.environ.get('GIT_CONFIG_COUNT', 0))
-            os.environ[f'GIT_CONFIG_KEY_{index}'] = 'safe.directory'
-            os.environ[f'GIT_CONFIG_VALUE_{index}'] = os.path.realpath(checkout).replace(os.sep, '/')
-            os.environ['GIT_CONFIG_COUNT'] = str(index + 1)
-
+    # Build layout and 4llm.
+    #
     if PYMUPDF_SETUP_PATH_LAYOUT:
+        # Build sce module.
+        #
+        pipcl.run(f'git config --global --add safe.directory {PYMUPDF_SETUP_PATH_LAYOUT}', check=0)
+
         # Build tgif module.
         sharedlibrary_leaf_tgif = pipcl.build_extension(
                 name = 'tgif',
@@ -994,24 +992,20 @@ def build():
         ret.append( (f'{g_root}/src/build/{sharedlibrary_leaf_tgif}', to_dir) )
         ret.append( (f'{g_root}/src/build/{sharedlibrary_leaf_features}', to_dir) )
 
-        # Use the checked-out Layout build helper even if a different
-        # pymupdf.layout or muinfer is installed in the build environment.
-        import runpy
-        helper = os.path.join(PYMUPDF_SETUP_PATH_LAYOUT, 'wheel_tools', 'bundle.py')
-        files = runpy.run_path(helper)['distribution_files']
-        ret.extend(files(PYMUPDF_SETUP_PATH_LAYOUT))
-
+        for p in pipcl.git_items(f'{PYMUPDF_SETUP_PATH_LAYOUT}/source/layout'):
+            ret.append( (f'{PYMUPDF_SETUP_PATH_LAYOUT}/source/layout/{p}', f'{to_dir}layout/{p}'))
+        
         build_py = ''
         sha, comment, diff, branch = pipcl.git_info(PYMUPDF_SETUP_PATH_LAYOUT)
-        build_py += 'mupack_only = True\n'
         build_py += f'version = {version_p!r}\n'
         build_py += f'version_tuple = {version_p_tuple!r}\n'
         build_py += f'git_sha = {sha!r}\n'
         build_py += f'platform_python_implementation = {platform.python_implementation()!r}\n'
-        ret.append( (build_py.encode(), f'{to_dir}layout/_build.py') )
+        ret.append( (build_py.encode(), f'{to_dir}/layout/_build.py') )
     
     if PYMUPDF_SETUP_PATH_4LLM:
         # 4llm
+        pipcl.run(f'git config --global --add safe.directory {PYMUPDF_SETUP_PATH_4LLM}', check=0)
         for p in pipcl.git_items(f'{PYMUPDF_SETUP_PATH_4LLM}/src'):
             ret.append((f'{PYMUPDF_SETUP_PATH_4LLM}/src/{p}', f'pymupdf4llm/{p}'))
         ret.append((

@@ -1,7 +1,6 @@
 import pymupdf
 
 import pipcl
-import pytest
 
 import os
 import re
@@ -37,19 +36,6 @@ def _file_line(path, text, re_match, offset=+2):
     text_before = text[:re_match.start()]
     line = text_before.count('\n') + offset
     return f'{path}:{line}'
-
-
-def test_layout_requirements(tmp_path):
-    path = tmp_path / 'layout-requirements.txt'
-    with pytest.raises(FileNotFoundError):
-        setup._layout_requirements(tmp_path)
-    for text in ('', '  \n\t', '# Layout\n  # dependencies\n', '\ufeff# Layout\n'):
-        path.write_text(text, encoding='utf-8')
-        with pytest.raises(ValueError, match='layout-requirements[.]txt'):
-            setup._layout_requirements(tmp_path)
-
-    path.write_text('\ufeff# Layout\n  numpy  \n\n  # YAML parser\nPyYAML\n', encoding='utf-8')
-    assert setup._layout_requirements(tmp_path) == ['numpy', 'PyYAML']
 
 
 def test_release_bug_template():

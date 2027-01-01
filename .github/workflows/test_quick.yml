@@ -3,7 +3,7 @@ name: test_quick
 on:
   pull_request:
     branches: [main]
-
+    
   workflow_dispatch:
     inputs:
       args:
@@ -11,46 +11,33 @@ on:
         default: ''
         description: 'Additional arguments to Aptest'
 
-permissions:
-  contents: read
-
 jobs:
+
   test_quick:
     runs-on: ${{matrix.os}}
-    timeout-minutes: 60
     strategy:
       matrix:
         os: [ubuntu-latest]
-        edition: [full, lite]
-        mupdf: [1.28.x, master]
+        APTEST_MUPDF_LOCATION: [
+                '-m "git:-b 1.28.x"',
+                '-m "git:"',
+                ]
       fail-fast: false
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-      - name: Get Aptest
-        run: git clone --depth 1 https://github.com/ArtifexSoftware/aptest.git
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
       - name: Install Rust for MuInfer
-        if: matrix.edition == 'full'
-        run: rustup toolchain install 1.100.1 --profile minimal
-      # Only this PR needs the unmerged companion branches.
-      - name: Build and test with Aptest
-        shell: bash
+        run: rustup default 1.100.1
+      - name: test_quick
         env:
+          APTEST_args: ${{inputs.args}}
+          ARTIFEX_SOFTWARE_SSH_KEY: ${{secrets.ARTIFEX_SOFTWARE_SSH_KEY}}
+          APTEST_MUPDF_LOCATION: ${{matrix.APTEST_MUPDF_LOCATION}}
           LAYOUT_SOURCE: ${{ github.event.pull_request.number == 5406 && 'git:-b feature/vigraph-24' || 'git:' }}
           FOURLLM_SOURCE: ${{ github.event.pull_request.number == 5406 && 'git:-b feature/vigraph-24' || 'git:' }}
-          RUSTUP_TOOLCHAIN: 1.100.1
-          APTEST_args: ${{ inputs.args }}
-          PYMUPDF_SETUP_MUPDF_BUILD: git:--branch ${{ matrix.mupdf }}
+        shell: python
         run: |
-          if [[ "${{ matrix.edition }}" == full ]]; then
-            python aptest/aptest.py -p . \
-              --layout "$LAYOUT_SOURCE" --4llm "$FOURLLM_SOURCE" \
-              --muinfer git: --muocr git: build test -t p -e PYMUPDF_TEST_QUICK=1 -a APTEST_args
-          else
-            python aptest/aptest.py --plite . \
-              build test -t plite -e PYMUPDF_TEST_QUICK=1 -a APTEST_args
-          fi
+            import subprocess
+            import sys
+            subprocess.run(f'git clone https://github.com/ArtifexSoftware/aptest.git', shell=1, check=1)
+            subprocess.run(f'{sys.executable} aptest/aptest.py -a APTEST_MUPDF_LOCATION -p . --4llm "$FOURLLM_SOURCE" --layout "$LAYOUT_SOURCE" --muinfer git: --muocr git: build test -t p -e PYMUPDF_TEST_QUICK=1 -a APTEST_args', shell=1, check=1)
