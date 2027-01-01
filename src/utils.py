@@ -206,6 +206,13 @@ def get_sorted_text(
         This includes left indentations, inter-line and inter-word distances.
         Any vertical text will be printed after horizontal text.
     """
+    pymupdf.CheckParent(page)
+    if textpage is not None:
+        if (
+            not isinstance(textpage, pymupdf.TextPage)
+            or getattr(textpage, "parent", None) != page
+        ):
+            raise ValueError("not a textpage of this page")
     if remove_rotation:
         page.remove_rotation()
     textout = io.BytesIO()

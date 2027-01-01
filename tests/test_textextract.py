@@ -1087,3 +1087,22 @@ def test_5319():
     text = page.get_text(sort=True)
     assert "7,0" in text
     assert "12,9" in text
+
+
+def test_sorted_text_rejects_other_pages_textpage():
+    with pymupdf.open() as doc:
+        doc.new_page()
+        doc.new_page()
+        first, second = doc[0], doc[1]
+        first.insert_text((72, 72), 'first')
+        second.insert_text((72, 72), 'second')
+        other = first.get_textpage()
+        own = second.get_textpage()
+        assert second.get_text(sort=True, textpage=own).strip() == 'second'
+        second.set_rotation(90)
+        with pytest.raises(ValueError, match='not a textpage of this page'):
+            second.get_text(sort=True, textpage=other)
+        assert second.rotation == 90
+        with pytest.raises(ValueError, match='not a textpage of this page'):
+            second.get_text(sort=True, textpage='invalid')
+        assert second.rotation == 90
