@@ -1,5 +1,7 @@
 import collections
 import os
+import re
+import unicodedata
 import subprocess
 import textwrap
 
@@ -270,10 +272,12 @@ def test_5343():
             with pymupdf.open(path) as document:
                 page = document[0]
                 alpha = collections.Counter()
+                phrases = []
                 for b in page.get_text('dict')['blocks']:
                     for l in b.get('lines', []):
                         for s in l['spans']:
                             alpha[s.get('alpha')] += len(s['text'].strip())
+                            phrases.append(s['text'])
                 if not pymupdf_1_28_2 and use_layout:
                     page.get_layout(return_raw=True)
                     boxes = [f'{b["class_name"]}' for b in page.layout_information if isinstance(b, dict)]
@@ -296,7 +300,19 @@ def test_5343():
                     # Convert .md to .html, ignoring any error.
                     subprocess.run(f'markdown_py -f {path_out}.html {path_out}', shell=1)
                 expected_len = expected_markdown_chars[i]
-                if isinstance(expected_len, int):
+                if (use_layout and util._use_4llm() and not pymupdf_1_28_2
+                        and (invisible_text == "KEEP" or len(alpha) == 1)):
+                    # Layout models can group the same text into different
+                    # Markdown blocks. Check the source content directly.
+                    def normalize(text):
+                        text = unicodedata.normalize("NFKC", text).casefold()
+                        return re.sub("[^a-z0-9]", "", text)
+
+                    source = {normalize(t) for t in phrases if len(normalize(t)) >= 5}
+                    body = normalize(md)
+                    assert source and not {t for t in source if t not in body}
+                    ok = True
+                elif isinstance(expected_len, int):
                     ok = (len(md) == expected_len)
                 else:
                     mi, ma = expected_len

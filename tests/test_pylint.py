@@ -121,6 +121,7 @@ def test_pylint():
             '__init__.py',
             '__main__.py',
             '_apply_pages.py',
+            '_table_data.py',
             '_table_headers.py',
             '_table_refine.py',
             '_table_spans.py',

@@ -51,9 +51,14 @@ This will ensure a clean installation of PyMuPDF.
 
 .. note::
 
-    PyMuPDF uses the ONNX Runtime for certain layout analysis features.
-
-    For more details see: :ref:`PyMuPDF Layout & ONNX Runtime <pymupdf_layout_and_onnx_runtime>`.
+    The full installation includes :ref:`Layout <pymupdf_layout_and_onnx_runtime>`.
+    Running ``pip install pymupdf`` automatically installs MuInfer
+    (``muinfer``) and MuOCR (``muocr``). Lite omits both packages.
+    Run ``python -m pip install "pymupdf[ort]"`` only if you call
+    the original PyMuPDF4LLM page classifier. The default Layout and MuOCR
+    pipeline does not use ONNX Runtime or OpenCV.
+    Use a fresh environment to check the new dependency set. An upgrade
+    can leave packages installed by an older version in the environment.
  
 
 PyMuPDF Config
@@ -208,17 +213,16 @@ Notes
   <https://alpinelinux.org/>`_ on aarch64), and building from source is known
   to fail.
 
-* There are no **mandatory** external dependencies. However, some optional feature are available only if additional components are installed:
+* ``pip`` installs the required Python packages automatically. Some optional
+  features need additional components.
 
   * `Pillow <https://pypi.org/project/Pillow/>`_ is required for :meth:`Pixmap.pil_save` and :meth:`Pixmap.pil_tobytes`.
   * `fontTools <https://pypi.org/project/fonttools/>`_ is required for :meth:`Document.subset_fonts`.
   * `pymupdf-fonts <https://pypi.org/project/pymupdf-fonts/>`_ is a collection of nice fonts to be used for text output methods.
   *
-    `Tesseract-OCR <https://github.com/tesseract-ocr/tesseract>`_ for optical
-    character recognition in images and document pages. Tesseract is separate
-    software, not a Python package. To enable OCR functions in PyMuPDF,
-    Tesseract must be installed and the `tessdata` folder name specified; see
-    below.
+    :meth:`Page.get_textpage_ocr` and :meth:`Pixmap.pdfocr_tobytes` use
+    Tesseract language data (``tessdata``). See :ref:`installation_ocr`
+    for setup instructions. The default MuOCR reader works without these files.
 
   .. note:: You can install these additional components at any time -- before or after installing PyMuPDF. PyMuPDF will detect their presence during import or when the respective functions are being used.
 
@@ -248,6 +252,10 @@ The default is to build/install pymupdf-lite. To build/install pymupdf instead:
 
 * Set PYMUPDF_SETUP_PATH_LAYOUT to the absolute path of a local checkout of pymupdf-layout.
 * Set PYMUPDF_SETUP_PATH_4LLM to the absolute path of a local checkout of pymupdf4llm.
+* For a full installation, make the matching ``muinfer`` and ``muocr``
+  wheels available to pip through your package index or ``--find-links``.
+  You can build the PyMuPDF wheel without checking out either dependency
+  or installing a Rust toolchain.
 
 * For example::
 
@@ -370,7 +378,10 @@ Enabling Integrated OCR Support
 
 .. tip::
 
-   Enabling integrated OCR support requires installing at least one OCR engine, such as RapidOCR or Tesseract. See also: :ref:`OCR Engine Comparison <ocr-engine-comparison>`.
+   Full PyMuPDF 2.4 uses MuOCR by default for Layout conversions.
+   Install an external engine only for a plugin that requires it.
+   The separate :meth:`Page.get_textpage_ocr` API still uses Tesseract.
+   The Lite package omits Layout, MuInfer and MuOCR.
 
 RapidOCR
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

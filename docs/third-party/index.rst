@@ -32,6 +32,9 @@ Bundled libraries
 Required Python packages
 ------------------------
 
+The full package also installs MuInfer for CPU inference and MuOCR
+for text recognition. Lite omits both packages.
+
 .. list-table::
    :header-rows: 1
    :widths: 18 30 16 9 9
@@ -46,19 +49,14 @@ Required Python packages
      - MIT and FTL
      - --
      - Required
-   * - `NetworkX <https://pypi.org/project/networkx/>`__
-     - Graph data structures
-     - BSD-3-Clause
-     - Required
-     - --
    * - `NumPy <https://pypi.org/project/numpy/>`__
      - Array processing
      - BSD-3-Clause [#numpy]_
      - Required
      - --
-   * - `ONNX Runtime <https://pypi.org/project/onnxruntime/>`__
-     - Inference engine for the layout, table and OCR decision models
-     - MIT
+   * - `psutil <https://pypi.org/project/psutil/>`__
+     - Process information
+     - BSD-3-Clause
      - Required
      - --
    * - `PyYAML <https://pypi.org/project/PyYAML/>`__
@@ -75,6 +73,10 @@ Required Python packages
 
 Optional Python packages
 ------------------------
+
+The ``pymupdf[ort]`` extra installs ONNX Runtime for the original
+PyMuPDF4LLM page classifier. ViGraph and MuOCR use MuInfer.
+External OCR plugins can have their own dependencies.
 
 .. list-table::
    :header-rows: 1
@@ -101,7 +103,7 @@ Optional Python packages
      - Optional
      - --
    * - `OpenCV <https://pypi.org/project/opencv-python/>`__
-     - Image operations for some table and text detection functions
+     - Image operations in optional external OCR plugins
      - Apache-2.0
      - Optional
      - --

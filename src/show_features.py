@@ -53,13 +53,13 @@ _other_feature_list = [
         "tesseract",
         "4.0.0",
         "Tesseract OCR Engine",
-        "A popular OCR engine that PyMuPDF can use during document extraction.",
+        "Optional for Layout conversions. Page.get_textpage_ocr() uses Tesseract language data.",
     ),
     (
         "rapidocr",
         "3.9.2",
         "Rapid OCR Engine",
-        "An OCR engine that PyMuPDF can use during document extraction.\n    Its installation is strongly recommended for much better OCR results\n    than with Tesseract OCR alone.",
+        "Optional external OCR engine. Full PyMuPDF uses MuOCR by default for Layout conversions.",
     ),
     (
         "Pillow",
@@ -185,7 +185,7 @@ def config():
     if pyfull:
         print(f"PyMuPDF version {pymupdf.__version__} installed.")
     elif plite:
-        print(f"PyMuPDF lite version {pymupdf.__version__} installed. Consider upgrading for advanced features like layout and more.")
+        print(f"PyMuPDF Lite version {pymupdf.__version__} installed. The full pymupdf package includes Layout and MuOCR.")
     print()
     pymupdf_components, other_packages = collect_features()
     print_feature_dict("PyMuPDF Configuration", pymupdf_components)

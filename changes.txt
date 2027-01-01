@@ -2,6 +2,20 @@ Change Log
 ==========
 
 
+**Changes in version 2.4**
+
+* Installing the full PyMuPDF package now installs MuInfer and MuOCR
+  automatically. ViGraph 0.2.4 uses MuInfer for layout and table analysis.
+  The optional ``pymupdf[ort]`` extra provides ONNX Runtime for the original
+  PyMuPDF4LLM page classifier.
+* With Layout enabled, PyMuPDF4LLM uses MuOCR on pages that need recognition.
+  Pass ``use_ocr=False`` to disable it or supply a custom ``ocr_function``.
+  ``Page.get_textpage_ocr()`` continues to use Tesseract.
+* Markdown and HTML tables share the cells and spans identified by the
+  layout model. Use ``Page.find_tables(strategy="lines_strict")`` for
+  geometric detection based on drawn lines.
+
+
 **Changes in version 2.3** (2026-12-18)
 
 New features:

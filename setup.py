@@ -150,7 +150,7 @@ Environmental variables:
     
     PYMUPDF_SETUP_PATH_LAYOUT
         Location of pymupdf_layout checkout. If set, we embed layout code into
-        the generated wheel.
+        the generated wheel and require MuInfer and MuOCR at runtime.
 
         Also see `General information about PYMUPDF_SETUP_PATH_4LLM and
         PYMUPDF_SETUP_PATH_LAYOUT` below.
@@ -163,7 +163,9 @@ Environmental variables:
         with free threads.
     
     PYMUPDF_SETUP_REQUIRE_LAYOUT_4LLM
-        If '0', we do not depend on empty pymupdf_layout/pymupdf4llm packages.
+        If '0', we do not depend on the empty pymupdf_layout and pymupdf4llm
+        packages used to support upgrades from 1.x.
+        Use this only for standalone installations in clean environments.
     
     PYMUPDF_SETUP_THREAD_SAFE
         Experimental. If '1':
@@ -304,20 +306,28 @@ else:
 
 
 # PyMuPDF version.
-version_p = '2.3'
+version_p = '2.4'
 
 version_mupdf = '1.28.7'
 
 g_requires_dist = list()
+g_extras = []
+
+
+def _layout_requirements(layout):
+    path = os.path.join(layout, 'layout-requirements.txt')
+    with open(path, encoding='utf-8') as f:
+        lines = (line.strip() for line in f)
+        requirements = [line for line in lines if line and not line.startswith('#')]
+    if not requirements:
+        raise ValueError(f'No dependencies listed in {path}')
+    return requirements
+
 
 if PYMUPDF_SETUP_PATH_LAYOUT:
-    g_requires_dist += [
-            'networkx',
-            'numpy',
-            'onnxruntime',
-            'pyyaml',
-            f'pymupdf-layout=={version_p}',
-            ]
+    g_requires_dist.extend(_layout_requirements(PYMUPDF_SETUP_PATH_LAYOUT))
+    # The full wheel uses one copy of the CPU library and the OCR packs.
+    g_requires_dist += ['muinfer==0.1.0', 'muocr==0.3.3']
 
     if PYMUPDF_SETUP_REQUIRE_LAYOUT_4LLM != '0':
         g_requires_dist += [
@@ -325,7 +335,10 @@ if PYMUPDF_SETUP_PATH_LAYOUT:
                 ]
 
 if PYMUPDF_SETUP_PATH_4LLM:
+    # Only the standalone 4LLM page classifier loads ONNX Runtime.
+    g_extras.append('ort')
     g_requires_dist += [
+            'onnxruntime; extra == "ort"',
             'psutil',
             'tabulate',
             ]
@@ -716,6 +729,7 @@ def build():
         ret.append( (f'{g_root}/src/table.py', to_dir) )
         ret.append( (f'{g_root}/src/_textsearch.py', to_dir) )
         ret.append( (f'{g_root}/src/_table_refine.py', to_dir) )
+        ret.append( (f'{g_root}/src/_table_data.py', to_dir) )
         ret.append( (f'{g_root}/src/_table_spans.py', to_dir) )
         ret.append( (f'{g_root}/src/_table_union.py', to_dir) )
         ret.append( (f'{g_root}/src/_table_headers.py', to_dir) )
@@ -898,7 +912,15 @@ def build():
         log(f'{swig_version=}')
         text = ''
         text += pipcl.git_info_py(g_root, check=0, prefix = 'pymupdf_git_')
-        text += pipcl.git_info_py(mupdf_location, check=0, prefix = 'mupdf_git_')
+        if os.path.isdir(mupdf_location) and not any(
+                os.path.exists(os.path.join(mupdf_location, name)) for name in ('.git', '.gitinfo')):
+            # An extracted source archive can be inside a different checkout.
+            # Never embed its parent's revision, diff or local filesystem path.
+            text += 'mupdf_git_branch = mupdf_git_comment = mupdf_git_diff = None\n'
+            text += 'mupdf_git_diff_n = mupdf_git_sha = None\n'
+            mupdf_location = os.path.basename(os.path.normpath(mupdf_location))
+        else:
+            text += pipcl.git_info_py(mupdf_location, check=0, prefix = 'mupdf_git_')
         text += f'mupdf_location = {mupdf_location!r}\n'
         text += f'pymupdf_version = {version_p!r}\n'
         text += f'pymupdf_version_tuple = {version_p_tuple!r}\n'
@@ -1551,6 +1573,7 @@ p = pipcl.Package(
         author = 'Artifex',
         author_email = 'support@artifex.com',
         requires_dist = g_requires_dist,
+        provides_extra = g_extras,
         requires_python = '>=3.11',
         license = 'Dual Licensed - GNU AFFERO GPL 3.0 or Artifex Commercial License',
         #license_expression = 'AGPL-3.0-only OR LicenseRef-Artifex-Commercial-License',

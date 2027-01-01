@@ -26,14 +26,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
+      - name: Install Rust for MuInfer
+        run: rustup default 1.100.1
       - name: test_quick
         env:
           APTEST_args: ${{inputs.args}}
           ARTIFEX_SOFTWARE_SSH_KEY: ${{secrets.ARTIFEX_SOFTWARE_SSH_KEY}}
           APTEST_MUPDF_LOCATION: ${{matrix.APTEST_MUPDF_LOCATION}}
+          LAYOUT_SOURCE: ${{ github.event.pull_request.number == 5406 && 'git:-b feature/vigraph-24' || 'git:' }}
+          FOURLLM_SOURCE: ${{ github.event.pull_request.number == 5406 && 'git:-b feature/vigraph-24' || 'git:' }}
         shell: python
         run: |
             import subprocess
             import sys
             subprocess.run(f'git clone https://github.com/ArtifexSoftware/aptest.git', shell=1, check=1)
-            subprocess.run(f'{sys.executable} aptest/aptest.py -a APTEST_MUPDF_LOCATION -p . --4llm git: --layout git: build test -t p -e PYMUPDF_TEST_QUICK=1 -a APTEST_args', shell=1, check=1)
+            subprocess.run(f'{sys.executable} aptest/aptest.py -a APTEST_MUPDF_LOCATION -p . --4llm "$FOURLLM_SOURCE" --layout "$LAYOUT_SOURCE" --muinfer git: --muocr git: build test -t p -e PYMUPDF_TEST_QUICK=1 -a APTEST_args', shell=1, check=1)

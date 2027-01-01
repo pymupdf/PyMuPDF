@@ -28,15 +28,18 @@ Finding tables
 
    .. method:: find_tables(clip=None, strategy=None, vertical_strategy=None, horizontal_strategy=None, vertical_lines=None, horizontal_lines=None, snap_tolerance=None, snap_x_tolerance=None, snap_y_tolerance=None, join_tolerance=None, join_x_tolerance=None, join_y_tolerance=None, edge_min_length=3, min_words_vertical=3, min_words_horizontal=1, intersection_tolerance=None, intersection_x_tolerance=None, intersection_y_tolerance=None, text_tolerance=None, text_x_tolerance=None, text_y_tolerance=None, add_lines=None, add_boxes=None, paths=None, use_layout=True, union=False, refine=False)
 
-      Find tables on the page and return an object with related information. Typically, the default values of the many parameters will be sufficient. Adjustments should ever only be needed in corner case situations.
+      Find tables on the page. When the installed layout analyzer supplies complete tables (ViGraph), ``page.find_tables()`` uses its table regions, logical cells and text directly. An empty result means no tables were recognized. This method does not run OCR.
+
+      PyMuPDF Lite and installations without a complete table provider use geometric detection. To request geometric detection explicitly, specify a ``strategy``, a clip, lines, boxes, paths, non-default geometric settings or ``refine=True``. For example, ``page.find_tables(strategy="lines")`` retains layout filtering and ``page.find_tables(use_layout=False)`` runs independently of the layout analyzer.
 
       :arg rect_like clip: specify a region to consider within the page rectangle and ignore the rest. Default is the full page.
 
       :arg str strategy: Request a **table detection** strategy. Valid values are "lines", "lines_strict" and "text".
 
-         Default is **"lines"** which uses all vector graphics on the page to detect grid lines.
+         The default geometric strategy is **"lines"**, which uses all vector graphics on the page to detect grid lines.
 
          Strategy **"lines_strict"** ignores borderless rectangle vector graphics. Sometimes single text pieces have background colors which may lead to false columns or lines. This strategy ignores them and can thus increase detection precision.
+         Setting this strategy on both axes explicitly uses the ruled grid without consulting layout predictions. Set ``union=True`` to request fusion with layout results.
 
          If **"text"** is specified, text positions are used to generate "virtual" column and / or row boundaries. Use `min_words_*` to request the number of words for considering their coordinates.
 
@@ -66,11 +69,11 @@ Finding tables
 
       :arg list paths: list of vector graphics in the format as returned be :meth:`Page.get_drawings`. Using this parameter will prevent the method to extract vector graphics itself. This is useful if the vector graphics are already available. This can save execution time significantly.
 
-      :arg bool use_layout: use layout analysis to gate line-based table candidates. Set to `False` for pure line-based detection.
+      :arg bool use_layout: allow completed layout tables by default and use layout regions to filter geometric candidates when geometric detection is requested. Set to `False` to disable layout analysis. Existing raw layout results on an unrotated page are reused. If you prepared these results yourself, refresh them after editing the page.
 
-      :arg bool union: (requires the layout analyzer) detect tables by fusing the layout analyzer's table grids with the line-based candidates: a candidate matching a layout table one-to-one can replace its grid, candidates contained in one layout table can split it, and other candidates are appended. Default is `False`.
+      :arg bool union: combine available layout tables with line-based candidates. A candidate matching a layout table one-to-one can replace its grid, candidates contained in one layout table can split it, and other candidates are appended. Layout tables retained unchanged keep their original text and HTML. Default is `False`.
 
-      :arg bool refine: refine each detected table's cell grid before building the table -- splitting rows / columns that the line grid merged (using page text and background shading) -- and then reconstruct merged cells and header rows. Default is `False`.
+      :arg bool refine: split rows and columns of geometric grids using page text and background shading, then reconstruct merged cells and header rows. In union mode, retained layout tables use the analyzer's own span information. Default is `False`.
 
       .. image:: ../../images/img-findtables.*
 
@@ -83,11 +86,12 @@ Finding tables
          * The `Table` object has the following attributes:
 
            * ``bbox``: the bounding box of the table as a tuple `(x0, y0, x1, y1)`.
-           * ``cells``: bounding boxes of the table's cells (list of tuples). A cell may also be `None`.
-           * ``extract()``: this method returns the text content of each table cell as a list of list of strings.
+           * ``cells``: bounding boxes of the table's cells (list of tuples). For completed layout tables these boxes bound cell content and can differ from the ruled grid. Use ``rows[i].cells`` for logical column positions, including ``None`` for missing boxes.
+           * ``extract()``: return cell text as a list of rows. Positions covered by a merged cell may be ``None``. Passing text extraction options requests character grouping from the page instead of the recognized text.
+           * ``to_html()``: return an HTML table. Completed layout tables retain the analyzer's HTML, including merged cells and styles.
            * ``to_markdown()``: this method returns the table as a **string in markdown format** (compatible to Github). Markdown viewers can render the string as a table. This output is optimized for **small token** sizes, which is especially beneficial for LLM/RAG feeds. Pandas DataFrames (see method `to_pandas()` below) offer an equivalent markdown table output which however is better readable for the human eye. Any line breaks (``\n``) in cells are replaced by HTML line breaks tags `<br>`.
            * `to_pandas()`: this method returns the table as a `pandas <https://pypi.org/project/pandas/>`_ `DataFrame <https://pandas.pydata.org/docs/reference/frame.html>`_. DataFrames are very versatile objects allowing a plethora of table manipulation methods and outputs to almost 20 well-known formats, among them Excel files, CSV, JSON, markdown-formatted tables and more. `DataFrame.to_markdown()` generates a Github-compatible markdown format optimized for human readability. This method however requires the package `tabulate <https://pypi.org/project/tabulate/>`_ to be installed in addition to pandas itself.
-           * ``header``: a `TableHeader` object containing header information of the table.
+           * ``header``: a `TableHeader` object containing header information. For completed layout tables, consecutive column header rows form a single header with newline-separated names. A table explicitly recognized without a header has empty names and no header box. All rows are then included in the DataFrame.
            * ``col_count``: an integer containing the number of table columns.
            * ``row_count``: an integer containing the number of table rows.
            * ``rows``: a list of `TableRow` objects containing two attributes, ``bbox`` is the boundary box of the row, and `cells` is a list of table cells contained in this row.
@@ -203,17 +207,36 @@ The `TableFinder` class is returned by :meth:`Page.find_tables` and has related 
    .. method:: extract()
 
       Extracts table cell text data into a list.
+      On a completed layout table, a merged cell stores its text at the
+      top-left position. Covered positions and gaps are represented by
+      ``None``. An empty recognized cell stores the empty string.
 
       :rtype: list
 
+   .. method:: to_html()
+
+      Return a standalone HTML table. Completed layout tables preserve
+      merged cells, row and column header roles and any recognized inline
+      styles. Calling this method is independent of Markdown generation.
+      Geometric tables use span placements when available.
+
+      :rtype: str
+
    .. method:: to_markdown(clean=False, fill_empty=True)
 
-      Extracts table data into Markdown text format.
-
+      Extracts table data into Markdown text format. For a completed layout
+      table, leading column headers share a single Markdown header row, with
+      levels separated by ``<br>``. If the model explicitly reports no column
+      headers, the Markdown header is empty and the first data row is retained.
+      Use ``Table.to_html()`` for the original header roles and merged cells.
+      A completed layout table checks PDF line breaks and formatting against
+      the recognized text on the first call with a live page. It reuses
+      these results for later calls. Find the table again after editing the page.
 
       :arg bool clean: If ``True`` then markdown syntax is removed from cell content.
-      :arg bool fill_empty: If ``True`` then cell content `None` is replaced by the values above (columns) or left (rows) in an effort to approximate row and columns spans.
-
+      :arg bool fill_empty: With recognized cell spans, repeat the anchor text
+         in covered body slots if ``True``. Other missing cells stay empty.
+         Geometric tables approximate spans using adjacent cells as before.
 
       :rtype: str
 

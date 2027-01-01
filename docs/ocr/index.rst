@@ -20,7 +20,7 @@ Overview
 
 |PyMuPDF| includes built-in OCR support for scanned documents and image-based PDFs. By default, OCR runs **automatically** when needed — you don't have to opt in. For more control, you can force OCR on specific pages, disable it entirely, or swap in a different OCR engine using the adaptor interface.
 
-|PyMuPDF| will use RapidOCR and/or Tesseract engines depending on availability and suitability for the task.
+Full PyMuPDF 2.4 selects MuOCR for Layout conversions by default. A caller-supplied ``ocr_function`` takes precedence.
 
 
 .. _ocr-engine-comparison:
@@ -28,7 +28,7 @@ Overview
 OCR Engine Comparison
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-We compared both OCR engines **accuracy** on the `ExtractBench <https://www.extractbench.ai/>`_ document corpus on a set of 370 various types of documents:
+The following historical comparison covers two external engines on the `ExtractBench <https://www.extractbench.ai/>` corpus of 370 documents. It contains no MuOCR measurements.
 
 
 .. list-table::
@@ -42,22 +42,18 @@ We compared both OCR engines **accuracy** on the `ExtractBench <https://www.extr
      - **85.20%**
 
 
-Overall, for the best OCR accuracy, it is recommended to use **RapidOCR**.
+These scores refer only to the external plugins tested.
 
 .. tip::
 
-   OCR requires a working installation. See `OCR Installation <installation_ocr>` for setup instructions.
+   For optional plugins see :ref:`OCR installation <installation_ocr>`.
  
 ----
 
 Hybrid OCR strategy
 ------------------------------------
 
-|PyMuPDF| applies OCR only when it is genuinely required to obtain the complete text of a PDF page. If a page already contains sufficient extractable text, OCR is skipped entirely — avoiding unnecessary work and eliminating the risk of degrading high-quality digital text.
-
-When OCR is needed, |PyMuPDF| automatically selects the most suitable OCR plugin available in the runtime environment, balancing detection accuracy with processing speed.
-
-Its built-in OCR plugins implement a Hybrid OCR strategy: only those regions lacking extractable, legible text are passed to the OCR engine. This selective approach typically reduces OCR processing time by around 50% while improving recognition accuracy, since the engine focuses exclusively on the problematic regions. The recognized text is then merged back into the original page, enriching it without disturbing existing digital content.
+Layout considers the native text and page content before running OCR. A mixed page may need recognition even when part of its text is usable. The built-in reader uses a fixed dictionary. For language-specific recognition, supply a plugin that supports ``ocr_language``.
 
 
 
@@ -65,15 +61,13 @@ Its built-in OCR plugins implement a Hybrid OCR strategy: only those regions lac
 Auto-OCR Behaviour
 ------------------
 
-|PyMuPDF| inspects each page before extracting text. If a page contains **no selectable text** — meaning all content is rasterised into images — OCR is triggered automatically for that page.
-
-Pages that contain native text are never sent through OCR, even if they also contain embedded images. This keeps processing fast and avoids degrading already-clean text.
+The parser checks for missing or damaged text. A page containing an image does not automatically require recognition.
 
 .. code-block:: python
 
    import pymupdf
 
-   # OCR runs automatically on any page with no selectable text
+   # Layout selects pages for OCR automatically.
    doc = pymupdf.open("scanned-document.pdf")
    md_text = doc.to_markdown()
 
@@ -84,55 +78,38 @@ The resulting Markdown is seamless — pages extracted via OCR and pages extract
 How OCR is Triggered
 --------------------
 
-There are two scenarios where OCR is applied automatically:
-
-**No text at all** — if a page contains roughly no text but is covered with images or many character-sized vectors, PyMuPDF checks whether text is *probably* detectable on the page. This distinguishes image-based text (e.g. a scanned document) from ordinary pictures like photographs.
-
-**Garbled text** — if a page does contain text but too many characters are unreadable (e.g. text extraction results in "�" replacements for the characters), OCR is applied **for the affected text areas only**, not the full page. This preserves already-readable text, images, and vectors while recovering only what is broken.
+With the default Layout settings, PyMuPDF4LLM checks for damaged text
+and existing OCR layers. ViGraph can also flag text in images or vector
+graphics, even on a page that already contains readable text. An image
+alone does not trigger OCR. MuOCR reads the selected pages.
 
 .. note::
 
-   For these heuristics to work, at least one of the supported default OCR engines, `Tesseract <installation_ocr>` or `RapidOCR <rapid_ocr>` must be installed. Otherwise, the behavior is the same as if `use_ocr=False` was specified. If you have your own, non-default OCR engine, you must supply the respective plugin.
-
-----
-
-Decision Tree
-~~~~~~~~~~~~~
-
-OCR is applied only when all four of the following conditions are met:
-
-1. **PyMuPDF Layout is imported** — The Layout analysis module must be active. This is ``True`` by default.
-2. **use_ocr is enabled** — The ``use_ocr`` parameter in the PyMuPDF API must be ``True``. This is the default value.
-3. **Tesseract is installed** — Tesseract must be correctly installed on your system. See `OCR installation <installation_ocr>`.
-4. **OpenCV is available** — The ``opencv-python`` package must be available in your Python environment.
+   The built-in reader is available with the full installation. It does not
+   require OpenCV, ONNX Runtime, Tesseract or RapidOCR. External plugins
+   may still depend on those packages.
 
 ----
 
 Forcing OCR
 -----------
 
-In some cases you may want to force OCR even on pages that contain selectable text — for example, when the native text layer is corrupt, misencoded, or misaligned with the visual content.
-
-Use ``force_ocr=True`` to bypass the auto-detection check entirely:
-
-.. code-block:: python
-
-   doc = pymupdf.open("document.pdf")
-   md_text = doc.to_markdown(force_ocr=True)
-
-.. warning::
-
-   Forcing OCR on clean, text-based PDFs will slow down processing significantly and may reduce output quality. Only use ``force_ocr=True`` when you have reason to distrust the native text layer.
-
-You can also force OCR on specific pages rather than the whole document:
+For scans that automatic selection misses, choose an OCR mode explicitly.
+``FORCE_KEEP_OLD`` preserves existing OCR text. To replace it, use
+``FORCE_DROP_OLD``. Restrict the conversion to specific pages with ``pages``.
 
 .. code-block:: python
-   
-   doc = pymupdf.open("document.pdf")
-   md_text = doc.to_markdown(
-       pages=[2, 3, 4],
-       force_ocr=True
-   )
+
+   import pymupdf
+   from pymupdf4llm.ocr import OCRMode
+
+   with pymupdf.open("document.pdf") as doc:
+       md_text = doc.to_markdown(
+           pages=[2, 3, 4], use_ocr=OCRMode.FORCE_KEEP_OLD
+       )
+
+The deprecated ``force_ocr=True`` option maps to ``OCRMode.FORCE_KEEP_OLD``.
+Forcing OCR can increase processing time and reduce output quality.
 
 ----
 
@@ -153,10 +130,10 @@ Pages with no selectable text will return empty strings in this mode. This is us
 OCR Adaptors
 ------------
 
-By default, PyMuPDF uses **Tesseract** and internal models for image pre-processing. If you need a different OCR engine you can plug in a custom adaptor.
+To override MuOCR for a conversion, pass an OCR function using the examples below.
 
-Built-in Adaptors
-~~~~~~~~~~~~~~~~~
+Optional Adaptors
+~~~~~~~~~~~~~~~~~~
 
 
 .. _rapid_ocr:
@@ -164,37 +141,37 @@ Built-in Adaptors
 RapidOCR
 ^^^^^^^^
 
-If `RapidOCR <https://github.com/RapidAI/RapidOCR?tab=readme-ov-file>`_ and the RapidOCR ONNX Runtime are available, you can use a pre-made callable OCR function for it, which is provided in the ``pymupdf4llm.ocr`` module as ``rapidocr_api.exec_ocr``.
+Install the external RapidOCR plugin and its dependencies before selecting ``rapidocr_api.exec_ocr``.
 
 **Example**
 
 .. code-block:: python
 
+   import pymupdf
    from pymupdf4llm.ocr import rapidocr_api
 
    doc = pymupdf.open("document.pdf")
    md = doc.to_markdown(
-       ocr_function=rapidocr_api.exec_ocr,
-       force_ocr=True
+       ocr_function=rapidocr_api.exec_ocr
    )
 
-In this way RapidOCR can be used as an alternative OCR engine to Tesseract for all pages (if ``force_ocr=True``) or just for those pages which meet the default criteria for applying OCR (if ``force_ocr=False`` or omitted).
+Passing this callback overrides MuOCR for that conversion.
 
 RapidOCR & Tesseract Side-by-Side
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-If both OCR engines are installed, Tesseract and one of RapidOCR / RapidOCR-ONNXRuntime, they can be combined together. This pre-made default callable OCR function can be found in the ``pymupdf4llm.ocr`` module as ``rapidtess_api.exec_ocr``.
+Use ``rapidtess_api.exec_ocr`` to detect text with RapidOCR and recognize it with Tesseract. This plugin requires both RapidOCR and Tesseract language data.
 
 **Example**
 
 .. code-block:: python
 
+   import pymupdf
    from pymupdf4llm.ocr import rapidtess_api
 
    doc = pymupdf.open("document.pdf")
    md = doc.to_markdown(
-       ocr_function=rapidtess_api.exec_ocr,
-       force_ocr=True
+       ocr_function=rapidtess_api.exec_ocr
    )
 
 .. list-table::
@@ -223,7 +200,7 @@ An OCR adaptor can be defined by passing your own Python ``ocr_function`` method
 
    def exec_ocr(page, dpi=300, pixmap=None, language="eng", keep_ocr_text=False):
        """
-       Custom OCR function to replace the default Tesseract-based implementation.
+       Custom OCR function to use in place of MuOCR.
 
        Parameters:
        - page: The PyMuPDF page object being processed.
@@ -254,14 +231,22 @@ An OCR adaptor can be defined by passing your own Python ``ocr_function`` method
 OCR Language Support
 --------------------
 
-When using the default Tesseract adaptor, you can specify one or more languages using Tesseract's language codes.
+MuOCR uses a fixed dictionary. Setting ``ocr_language`` alone leaves the
+reader and its dictionary unchanged. PyMuPDF4LLM passes the value to an
+explicit OCR callback as ``language``.
 
-Specify the language to be used by the Tesseract OCR engine. Default is ``"eng"`` (English). Make sure that the respective language data files are installed. Remember to use correct Tesseract language codes. Multiple languages can be specified by concatenating the respective codes with a plus sign ``"+"``, for example ``"eng+deu"`` for English and German.
+For example, install the English and German Tesseract language data,
+then select the Tesseract adaptor and combine the language codes with ``+``.
 
 .. code-block:: python
-   
-   doc = pymupdf.open("multilingual.pdf")
-   md_text = doc.to_markdown(ocr_language="eng+deu")
+
+   import pymupdf
+   from pymupdf4llm.ocr import tesseract_api
+
+   with pymupdf.open("multilingual.pdf") as doc:
+       md_text = doc.to_markdown(
+           ocr_function=tesseract_api.exec_ocr, ocr_language="eng+deu"
+       )
 
 Tesseract language packs must be installed separately on your system. For example, on Ubuntu:
 
@@ -300,7 +285,10 @@ When RapidOCR is used for text recognition (adaptor ``rapidocr_api``), no langua
 
 How to OCR an Image 
 --------------------
-A supported image must first be converted to a :ref:`Pixmap`. The Pixmap can then be saved to a 1-page PDF. This page will look like the original image with the same width and height. It will contain a layer of text as recognized by Tesseract.
+The following image and page APIs use Tesseract and require its language data.
+For automatic OCR during Layout conversions, use MuOCR as described above.
+
+To create a searchable PDF from an image, first convert it to a :ref:`Pixmap`. The Pixmap can then be saved to a 1-page PDF. This page will look like the original image with the same width and height. It will contain a layer of text as recognized by Tesseract.
 
 The PDF can be generated via one of the methods :meth:`Pixmap.pdfocr_save` or :meth:`Pixmap.pdfocr_tobytes`, as a file on disk or as a PDF in memory.
 
@@ -318,7 +306,7 @@ This approach is also recommended to OCR a complete scanned PDF:
 
 How to OCR a Document Page
 ----------------------------
-Any supported document page can be OCR-ed -- either the complete page or only the image areas on it.
+Use :meth:`Page.get_textpage_ocr` with Tesseract language data to recognize a complete page or only the image areas on it.
 
 Because optical character recognition is about one thousand times slower than standard text extraction, we make sure to do OCR only once per page and store the result in a :ref:`TextPage`. Using this TextPage for all subsequent extractions and text searches will then happen with |PyMuPDF|'s usual top speed.
 
@@ -339,11 +327,11 @@ To OCR a document page, follow this approach:
 Performance Tips
 ----------------
 
-OCR is the most compute-intensive part of the extraction pipeline. A few ways to keep it fast:
+To reduce the time spent on OCR, consider the following options.
 
 - **Process only the pages you need** using the ``pages`` parameter to avoid running OCR on the entire document.
 - **Cache results** — write the output to disk after the first run so you don't re-process the same file.
-- **Use** ``force_ocr=False`` (the default) so clean pages skip OCR entirely.
+- **Keep automatic OCR enabled** to let Layout skip pages that already have usable text.
 - **Resize images before passing to OCR** — very high DPI scans can slow Tesseract down without improving accuracy.
 
 ----

@@ -352,7 +352,7 @@ g_use_extra = get_env_bool( 'PYMUPDF_USE_EXTRA', True)
 class _Globals:
     def __init__(self):
         self.no_device_caching = 0
-        self.small_glyph_heights = 0
+        self.small_glyph_heights = False
         self.subset_fontnames = 0
         self.skip_quad_corrections = 0
         
@@ -11381,12 +11381,40 @@ class Page:
         if not doc.is_pdf:
             raise ValueError("is no PDF")
 
-        redact_annots = []  # storage of annot values
-        for annot in page.annots(
-            types=(mupdf.PDF_ANNOT_REDACT,)  # pylint: disable=no-member
-        ):
-            # loop redactions
-            redact_annots.append(annot._get_redact_values())  # save annot values
+        # OCR can create thousands of redactions. Each load_annot(xref)
+        # starts at the head of MuPDF's linked list. Snapshot values in a
+        # single walk before mutating the page, preserving /Annots order
+        # for overlapping fills and replacement text.
+        xrefs = [a[0] for a in page.annot_xrefs() if a[1] == mupdf.PDF_ANNOT_REDACT]
+        pending = set(xrefs)
+        values = {}
+        if len(xrefs) > 1 and len(pending) == len(xrefs) and 0 not in pending:
+            # Annot.next creates a parent Page that can keep the old native
+            # page alive until cyclic GC. Bind temporary readers to this page
+            # instead, so reload_page works immediately after redaction.
+            current = mupdf.pdf_first_annot(page._pdf_page())
+            while current.m_internal:
+                xref = mupdf.pdf_to_num(mupdf.pdf_annot_obj(current))
+                if xref in pending:
+                    annot = Annot(current)
+                    annot.parent = weakref.proxy(page)
+                    values[xref] = annot._get_redact_values()
+                    del annot
+                    pending.remove(xref)
+                    if not pending:
+                        break
+                current = mupdf.pdf_next_annot(current)
+            del current
+
+        redact_annots = []
+        for xref in xrefs:
+            if xref in values:
+                redact_annots.append(values[xref])
+            else:
+                # Keep load_annot's handling of missing or unusual xrefs.
+                annot = page.load_annot(xref)
+                if annot:
+                    redact_annots.append(annot._get_redact_values())
 
         if redact_annots == []:  # any redactions on this page?
             return False  # no redactions
