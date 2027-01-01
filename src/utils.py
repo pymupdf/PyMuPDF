@@ -329,11 +329,12 @@ def get_sorted_text(
                         chars.append(cdict)  # all chars on page
         return chars, rows, left, right, rowheight, vertical_lines
 
-    def make_textline(left, slot, minslot, lchars):
+    def make_textline(left, right, slot, minslot, lchars):
         """Produce the text of one output line.
 
         Args:
             left: (float) left most coordinate used on page
+            right: (float) right most coordinate used on page
             slot: (float) avg width of one character in any font in use.
             minslot: (float) min width for the characters in this line.
             lchars: (dict) characters of this line.
@@ -344,13 +345,21 @@ def get_sorted_text(
         old_char = ""
         old_x1 = 0  # end coordinate of last char
         old_ox = 0  # x-origin of last char
+        old_rtl = 0
         if minslot <= pymupdf.EPSILON:
             raise RuntimeError(f"program error: minslot too small = {minslot:g}")
 
         for c in lchars:  # loop over characters
-            char, ox, _, cwidth = c["ch"], c["x"], c["y"], c["w"]
-            ox = ox - left  # its (relative) start coordinate
+            char, ox, _, cwidth, rtl = c["ch"], c["x"], c["y"], c["w"], c["rtl"]
+            ox = ox - left if rtl > 0 else right - ox  # its (relative) start coordinate
             x1 = ox + cwidth  # ending coordinate
+            if old_rtl and rtl != old_rtl:
+                old_char = ""
+                old_x1 = 0
+                old_ox = 0
+                if text and not text.endswith(" "):
+                    text += " "
+            old_rtl = rtl
 
             # eliminate overprint effect
             if old_char == char and ox - old_ox <= cwidth * 0.2:
@@ -440,7 +449,7 @@ def get_sorted_text(
         while rowpos < y:  # honor distance between lines
             textout.write(b"\n")
             rowpos += rowheight
-        text = make_textline(left, slot, minslots[y], lines[y])
+        text = make_textline(left, right, slot, minslots[y], lines[y])
         textout.write((text + "\n").encode("utf8", errors="surrogatepass"))
         rowpos = y + rowheight
 

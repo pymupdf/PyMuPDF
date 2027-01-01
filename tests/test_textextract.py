@@ -1087,3 +1087,51 @@ def test_5319():
     text = page.get_text(sort=True)
     assert "7,0" in text
     assert "12,9" in text
+
+
+@pytest.mark.parametrize('rotation', [0, 90, 180, 270])
+@pytest.mark.parametrize('rotate_page', [False, True])
+@pytest.mark.parametrize('sample', ['100.00', '111.55', 'HELLO WORLD', '100.00 200.00'])
+def test_sorted_text_rotated_chars_and_spaces(rotation, rotate_page, sample):
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        page.insert_text((210, 210), sample, rotate=0 if rotate_page else rotation)
+        if rotate_page:
+            page.set_rotation(rotation)
+        assert page.get_text(sort=True).strip() == sample
+
+
+@pytest.mark.parametrize('rotation', [0, 180])
+def test_sorted_text_overprint_dedup(rotation):
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        for _ in range(2):
+            page.insert_text((210, 210), '100.00', rotate=rotation)
+        assert page.get_text(sort=True).strip() == '100.00'
+
+
+def test_sorted_text_180_column_gap():
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        page.insert_text((350, 200), '100.00', rotate=180)
+        page.insert_text((200, 200), '200.00', rotate=180)
+        text = page.get_text(sort=True).strip()
+        assert text.startswith('100.00')
+        assert text.endswith('200.00')
+        assert '  ' in text
+
+
+def test_sorted_text_mixed_0_and_180_same_row():
+    with pymupdf.open() as probe:
+        p = probe.new_page()
+        p.insert_text((150, 200), 'UPSIDE 100', rotate=180, fontsize=11)
+        y_180 = p.get_text('rawdict')['blocks'][0]['lines'][0]['bbox'][3]
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        page.insert_text((300, 200), 'normal 100', rotate=0, fontsize=11)
+        y_0 = page.get_text('rawdict')['blocks'][0]['lines'][0]['bbox'][3]
+        page.insert_text((150, 200 + (y_0 - y_180)), 'UPSIDE 100', rotate=180, fontsize=11)
+        text = page.get_text(sort=True).strip()
+        assert 'UPSIDE 100' in text
+        assert 'normal 100' in text
+        assert '100normal' not in text
