@@ -19,6 +19,9 @@ DisplayList is a list containing drawing commands (text, images, etc.). The inte
 
 A display list is populated with objects from a page, usually by executing :meth:`Page.get_displaylist`. There also exists an independent constructor.
 
+Pass ``structure=False`` to :meth:`Page.get_displaylist` to skip processing the
+PDF structure tree for that display list. This leaves the document unchanged.
+
 "Replay" the list (once or many times) by invoking one of its methods :meth:`~DisplayList.run`, :meth:`~DisplayList.get_pixmap` or :meth:`~DisplayList.get_textpage`.
 
 

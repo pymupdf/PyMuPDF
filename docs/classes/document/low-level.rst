@@ -184,7 +184,6 @@ Objects and keys
 
         :rtype: str
 
-
 Streams
 -------
 

@@ -7196,6 +7196,18 @@ class Document:
         self.xref_set_key(xref, "MarkInfo", pdfdict)
         return True
 
+    def drop_structure_tree(self):
+        """Remove the PDF structure tree from the document.
+
+        The change affects the document in memory and is persisted when the
+        document is saved. This can significantly reduce rendering time for
+        heavily tagged PDFs when their logical structure is not needed.
+        """
+        xref = self.pdf_catalog()
+        if xref == 0:
+            raise ValueError("not a PDF")
+        self.xref_set_key(xref, "StructTreeRoot", "null")
+
     def set_metadata(doc: 'Document', m: dict = None) -> None:
         """Update the PDF /Info object.
 
@@ -12234,14 +12246,17 @@ class Page:
             ret.append( xref)
         return ret
 
-    def get_displaylist(self, annots=1):
+    def get_displaylist(self, annots=1, *, structure=True):
         '''
         Make a DisplayList from the page for Pixmap generation.
 
         Include (default) or exclude annotations.
+        Process (default) or ignore the PDF structure tree.
         '''
         CheckParent(self)
-        if annots:
+        if not structure:
+            dl = extra.JM_new_display_list_from_page(self.this, bool(annots), False)
+        elif annots:
             dl = mupdf.fz_new_display_list_from_page(self.this)
         else:
             dl = mupdf.fz_new_display_list_from_page_contents(self.this)
@@ -12565,6 +12580,7 @@ class Page:
                 clip: rect_like=None,
                 alpha: bool=False,
                 annots: bool=True,
+                structure: bool=True,
                 ) -> 'Pixmap':
         """Create pixmap of page.
 
@@ -12575,6 +12591,7 @@ class Page:
             clip: (irect-like) restrict rendering to this area.
             alpha: (bool) whether to include alpha channel
             annots: (bool) whether to also render annotations
+            structure: (bool) whether to process the PDF structure tree
         """
         if colorspace is None:
             colorspace = csRGB
@@ -12592,7 +12609,7 @@ class Page:
         if colorspace.n not in (1, 3, 4):
             raise ValueError("unsupported colorspace")
 
-        dl = page.get_displaylist(annots=annots)
+        dl = page.get_displaylist(annots=annots, structure=structure)
         pix = dl.get_pixmap(matrix=matrix, colorspace=colorspace, alpha=alpha, clip=clip)
         dl = None
         if dpi:
