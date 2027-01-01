@@ -3626,6 +3626,8 @@ class Document:
             acro_fields.pdf_array_push(parent_ind)
             parents[xref]["new_xref"] = parent_xref_new
             parents[xref]["new_kids"] = kids_xrefs_new
+            if mupdf.pdf_is_dict(mupdf.pdf_dict_getp(parent, "AA/C")):
+                tar_co.pdf_array_push(parent_ind)
 
         for i in range(len(src_range)):
             # read first copied over page in target
@@ -5546,9 +5548,16 @@ class Document:
             raise ValueError("document closed or encrypted")
         if self._graft_id == docsrc._graft_id:
             raise ValueError("source and target cannot be same object")
+
         if widgets:
-            for page in docsrc:
-                page.repair_flat_rbgs()
+            if not docsrc.is_form_pdf:
+                # Skip subsequent checks
+                widgets = 0
+            elif not getattr(docsrc, "form_fields_repaired", False):
+                # Perform any required repairs (once only for this PDF)
+                docsrc.get_form_fields(repair=True)
+                docsrc.form_fields_repaired = True
+
         sa = start_at
         if sa < 0:
             sa = self.page_count

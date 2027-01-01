@@ -933,6 +933,11 @@ class FormFields:
         entry = self.fields.get(field_name)
         if not entry:
             return False  # field not found
+        if not entry.get("rbg_type"):
+            return False
+        diagnosis = entry.get("diagnosis")
+        if not diagnosis or not diagnosis.get("ok") is True:
+            return False
         widgets = entry["widgets"]  # the widgets associated with this field
 
         if not widgets or entry.get("rbg_type") != "flat":
@@ -1019,8 +1024,14 @@ class FormFields:
         entry = self.fields.get(field_name)
         if not entry:
             return False  # field not found
+
         if not entry.get("invalid_parent_structure", False):
             return False  # not a flat field
+
+        diagnosis = entry.get("diagnosis")
+        if not diagnosis or not diagnosis.get("ok") is True:
+            return False
+
         widgets = entry["widgets"]
         doc = self.doc
         pdf = self.pdfdoc
@@ -1074,6 +1085,11 @@ class FormFields:
             return False  # field not found
         if not entry.get("is_widget", False):
             return False  # nothing to do
+
+        diagnosis = entry.get("diagnosis")
+        if not diagnosis or not diagnosis.get("ok") is True:
+            return False
+
         # the root fields array
         fields = mupdf.pdf_dict_getl(
             mupdf.pdf_trailer(pdf),
@@ -1081,9 +1097,21 @@ class FormFields:
             PDF_NAME("AcroForm"),
             PDF_NAME("Fields"),
         )
+        # the array of cross-computed field objects (CO)
+        CO = mupdf.pdf_dict_getl(
+            mupdf.pdf_trailer(pdf),
+            PDF_NAME("Root"),
+            PDF_NAME("AcroForm"),
+            PDF_NAME("CO"),
+        )
         widget = entry["widgets"][0]
         wxref = widget.xref
         widget_obj = mupdf.pdf_new_indirect(pdf, wxref, 0)
+        CO_idx = -1  # index of widget in CO array
+        for i in range(CO.pdf_array_len()):
+            if CO.pdf_array_get(i).pdf_to_num() == wxref:
+                CO_idx = i
+                break
 
         if "." in field_name:  # a name hierarchy: widget has a parent
             parent = widget_obj.pdf_dict_get(PDF_NAME("Parent"))
@@ -1128,6 +1156,9 @@ class FormFields:
         # field replaces widget in parent kids array
         kids.pdf_array_put(kid_idx, field_obj)
 
+        # field replaces widget in the CO array if present
+        if CO_idx != -1:
+            CO.pdf_array_put(CO_idx, field_obj)
         # Update internal model
         entry["is_widget"] = False
         entry["terminal"] = True
@@ -1217,10 +1248,12 @@ class FormFields:
             # Text field
             if w.field_type == pymupdf.PDF_WIDGET_TYPE_TEXT:
                 mupdf.pdf_set_annot_field_value(pdf, widget, value, 1)
+                mupdf.pdf_update_widget(widget)
                 return
 
             # fallback
             mupdf.pdf_set_annot_field_value(pdf, widget, value, 1)
+            mupdf.pdf_update_widget(widget)
             return
 
         if value is None:
