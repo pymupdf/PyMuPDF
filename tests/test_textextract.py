@@ -1081,6 +1081,38 @@ def test_5218():
         assert num_errors
 
 
+@pytest.mark.parametrize("angle", [90, 270])
+@pytest.mark.parametrize("cached", [False, True])
+@pytest.mark.parametrize("scale", [1, 2])
+def test_sorted_text_rotated_page(angle, cached, scale):
+    with pymupdf.open() as doc:
+        page = doc.new_page(width=300, height=500)
+        page.insert_text((40, 60), "TOP")
+        page.insert_text((40, 450), "END")
+        page.insert_text((200, 250), "SECOND", rotate=angle)
+        page.insert_text((80, 250), "FIRST", rotate=angle)
+        doc.xref_set_key(page.xref, "UserUnit", str(scale))
+        page.set_rotation(angle)
+        data = doc.tobytes()
+
+    with pymupdf.open(stream=data, filetype="pdf") as doc:
+        page = doc[0]
+        contents = page.get_contents()
+        tp = page.get_textpage() if cached else None
+
+        expected = ["FIRST", "SECOND"] if angle == 90 else ["SECOND", "FIRST"]
+        assert page.get_text(sort=True, textpage=tp).split() == expected + ["TOP", "END"]
+        if not cached:
+            assert not doc.is_dirty
+        assert page.rotation == angle
+        assert page.get_contents() == contents
+
+        x = 0 if angle == 90 else 400 * scale
+        clip = pymupdf.Rect(x, 0, x + 100 * scale, 300 * scale)
+        assert page.get_text(sort=True, clip=clip, textpage=tp).split() == ["END"]
+        assert page.rotation == angle
+
+
 def test_5380():
     """Keep zero-width spans at the end of a line in dict extraction."""
     with pymupdf.open() as doc:
