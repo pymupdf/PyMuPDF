@@ -650,6 +650,8 @@ Supported Output Image Formats
 ---------------------------------------------------------------------------
 A number of image **output** formats are supported. You have the option to either write an image directly to a file (:meth:`Pixmap.save`), or to generate a bytes object (:meth:`Pixmap.tobytes`). Both methods accept a string identifying the desired format (**Format** column below). Please note that not all combinations of pixmap colorspace, transparency support (alpha) and image format are possible.
 
+Use ``pix.tobytes("png-fast")`` or ``pix.save("page.png", output="png-fast")`` to reduce compression work on opaque grayscale and RGB images. The PNG remains lossless but may be larger. Unsupported layouts, images with alpha and pixel buffers over 32 MiB use the normal PNG encoder.
+
 ========== =============== ========= ============== =================================
 **Format** **Colorspaces** **alpha** **Extensions** **Description**
 ========== =============== ========= ============== =================================
