@@ -22,7 +22,7 @@ jobs:
       matrix:
         os: [ubuntu-latest]
         edition: [full, lite]
-        mupdf: ['git:--branch 1.28.x', 'git:']
+        mupdf: [1.28.x, master]
       fail-fast: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -44,7 +44,7 @@ jobs:
           FOURLLM_SOURCE: ${{ github.event.pull_request.number == 5406 && 'git:-b feature/vigraph-24' || 'git:' }}
           RUSTUP_TOOLCHAIN: 1.100.1
           APTEST_args: ${{ inputs.args }}
-          PYMUPDF_SETUP_MUPDF_BUILD: ${{ matrix.mupdf }}
+          PYMUPDF_SETUP_MUPDF_BUILD: git:--branch ${{ matrix.mupdf }}
         run: |
           if [[ "${{ matrix.edition }}" == full ]]; then
             python aptest/aptest.py -p . \
