@@ -6,6 +6,7 @@
 import os
 
 import pymupdf
+import pytest
 
 
 def test_rect():
@@ -317,6 +318,32 @@ def test_quad():
     except:
         failed = True
     assert failed
+
+
+@pytest.mark.parametrize('coords', [(-8, -1, 1, 8), (-1, -8, 8, 1)])
+@pytest.mark.parametrize('rect_type', [pymupdf.Rect, pymupdf.IRect, tuple, list])
+def test_quad_rect_containment(coords, rect_type):
+    # Both diagonal corners lie inside the diamond, but one of the other
+    # corners does not.  Rect-like inputs should agree with their Quad form.
+    q = pymupdf.Quad((0, -10), (10, 0), (-10, 0), (0, 10))
+    r = pymupdf.Rect(coords)
+    assert r.tl in q and r.br in q
+    assert r.quad not in q
+    assert rect_type(coords) not in q
+
+
+def test_quad_rect_containment_controls():
+    q = pymupdf.Quad((0, -10), (10, 0), (-10, 0), (0, 10))
+    for r in (pymupdf.Rect(-4, -4, 4, 4), pymupdf.Rect(-5, -5, 5, 5)):
+        assert r.quad in q
+        for rect_like in (r, r.irect, tuple(r), list(r)):
+            assert rect_like in q
+    for r in (pymupdf.Rect(10, 10, 11, 11), pymupdf.Rect(1, 1, 1, 1),
+              pymupdf.Rect(1, 1, -1, -1), pymupdf.INFINITE_RECT()):
+        assert r not in q
+    axis_aligned = pymupdf.Rect(-10, -10, 10, 10).quad
+    assert pymupdf.Rect(-5, -5, 5, 5) in axis_aligned
+    assert pymupdf.Rect(-11, -11, 5, 5) not in axis_aligned
 
 
 def test_pageboxes():
