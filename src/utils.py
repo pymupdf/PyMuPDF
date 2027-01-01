@@ -199,7 +199,8 @@ def get_sorted_text(
         textpage: use if a TextPage
         tolerance: (float) consider characters to be on the same line if their
             bottom coordinates do not differ more than this.
-        remove_rotation: (bool) if True, remove page rotation
+        remove_rotation: (bool) if True, apply page rotation to the text layout
+            without changing the page rotation.
 
     Returns:
         A text string reflecting the visual appearance as much as possible.
@@ -207,7 +208,11 @@ def get_sorted_text(
         Any vertical text will be printed after horizontal text.
     """
     if remove_rotation:
-        page.remove_rotation()
+        bounds = page.rect
+    elif page.rotation in (90, 270):
+        bounds = pymupdf.Rect(0, 0, page.rect.height, page.rect.width)
+    else:
+        bounds = page.rect
     textout = io.BytesIO()
     # accept flags if provided, but make sure we always preserve
     # ligatures and whitespace
@@ -220,17 +225,22 @@ def get_sorted_text(
             | pymupdf.TEXT_ACCURATE_BBOXES
         )
 
-    # accept or create a textpage
+    clip = bounds if clip is None else bounds & clip
+    rotation = None
     if isinstance(textpage, pymupdf.TextPage):
         tp = textpage
+        if remove_rotation and page.rotation:
+            # Map the unrotated TextPage to display coordinates. Use the
+            # scaled page bounds so the translation includes PDF UserUnit.
+            direction = pymupdf.Matrix(page.rotation)
+            origin = bounds * ~direction
+            rotation = pymupdf.Matrix(direction).pretranslate(origin.x0, origin.y0)
+            clip = clip * ~rotation
+    elif remove_rotation and page.rotation:
+        # Extract in display coordinates without resetting the page rotation.
+        tp = pymupdf.TextPage(page._get_textpage(clip, flags, pymupdf.Identity))
     else:
         tp = page.get_textpage(clip=clip, flags=flags)
-
-    # curate clip parameter
-    if clip is None:
-        clip = page.rect
-    else:
-        clip = page.rect & clip
 
     def find_line_y(values: List[int], value: int) -> int:
         """Find the right row coordinate.
@@ -270,12 +280,12 @@ def get_sorted_text(
         inter_area = max(0, inter_x1 - inter_x0) * max(0, inter_y1 - inter_y0)
         return inter_area > 0.5 * item_area
 
-    def process_blocks(blocks: List[Dict], page: pymupdf.Page, clip):
+    def process_blocks(blocks: List[Dict], bounds: pymupdf.Rect, clip):
         """Extract characters and row information from text blocks.
 
         Args:
             blocks: (list) "rawdict" text blocks from the page.
-            page: (pymupdf.Page) the page object.
+            bounds: (pymupdf.Rect) page bounds in layout coordinates.
         Returns:
             chars: (list) all characters on the page.
             rows: (set) y-coordinates of rows.
@@ -284,8 +294,8 @@ def get_sorted_text(
             rowheight: (float) maximum row height encountered.
         """
         rows = set()
-        page_width = page.rect.width
-        page_height = page.rect.height
+        page_width = bounds.width
+        page_height = bounds.height
         rowheight = page_height
         left = page_width
         right = 0
@@ -296,6 +306,8 @@ def get_sorted_text(
                 continue
             for line in block["lines"]:
                 x_dir, y_dir = line["dir"]
+                if rotation:
+                    x_dir, y_dir = pymupdf.Point(line["dir"]) * direction
                 if x_dir != 0 and y_dir != 0:  # ignore "diagonal" lines
                     continue
                 if x_dir == 0:
@@ -303,10 +315,13 @@ def get_sorted_text(
                     vertical_lines.append(line)
                     continue
                 rtl = 1 if x_dir >= 0 else -1  # mark as right to left
-                line_y = int(round(line["bbox"][3]))
+                bbox = line["bbox"]
+                if rotation:
+                    bbox = pymupdf.Rect(bbox) * rotation
+                line_y = int(round(bbox[3]))
                 rows.add(line_y)
                 # update row height
-                rowheight = max(rowheight, abs(line["bbox"][3] - line["bbox"][1]))
+                rowheight = max(rowheight, abs(bbox[3] - bbox[1]))
                 for span in line["spans"]:
                     if span["size"] <= tolerance:
                         # ignore small text
@@ -314,7 +329,10 @@ def get_sorted_text(
                     for c in span["chars"]:
                         if not bbox_in_clip(c["bbox"], clip):
                             continue
-                        x0, _, x1, _ = c["bbox"]
+                        bbox = c["bbox"]
+                        if rotation:
+                            bbox = pymupdf.Rect(bbox) * rotation
+                        x0, _, x1, _ = bbox
                         cwidth = abs(x1 - x0)  # character width
                         if not c["c"].isspace():  # adjust left / right limits
                             left = min(left, x0)
@@ -385,7 +403,7 @@ def get_sorted_text(
     # extract page text by single characters ("rawdict")
     blocks = tp.extractRAWDICT()["blocks"]
     chars, rows, left, right, rowheight, vertical_lines = process_blocks(
-        blocks, page, clip
+        blocks, bounds, clip
     )
 
     if not chars and not vertical_lines:  # no text on page
