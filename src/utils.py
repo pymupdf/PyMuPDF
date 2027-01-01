@@ -707,7 +707,8 @@ def get_text(
     pymupdf.CheckParent(page)
     cb = None
     if option in ("html", "xml", "xhtml"):  # no clipping for MuPDF functions
-        clip = page.cropbox
+        # The textpage has its origin at the top-left of the CropBox.
+        clip = pymupdf.Rect(0, 0, page.cropbox.width, page.cropbox.height)
     if clip is not None:
         clip = pymupdf.Rect(clip)
         cb = None
