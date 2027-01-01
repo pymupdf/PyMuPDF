@@ -13,6 +13,27 @@ import pytest
 import util
 
 
+def test_extract_bilingual_table_cell_in_logical_order():
+    with pymupdf.open() as document:
+        page = document.new_page()
+        for x in (40, 120, 300, 400):
+            page.draw_line((x, 50), (x, 108))
+        for y in (50, 79, 108):
+            page.draw_line((40, y), (400, y))
+        for x, heading in ((45, "ID"), (125, "Description"), (305, "Amount")):
+            page.insert_text((x, 69), heading)
+        page.insert_text((45, 98), "0007")
+        page.insert_text((305, 98), "-9.50")
+        page.insert_htmlbox(pymupdf.Rect(123, 81, 299, 105), 'VALUE <span dir="rtl">قيمة</span>')
+
+        table = page.find_tables(use_layout=False).tables[0]
+        assert page.get_textbox(table.rows[1].cells[1]) == "VALUE قيمة"
+        assert table.extract() == [
+            ["ID", "Description", "Amount"],
+            ["0007", "VALUE قيمة", "-9.50"],
+        ]
+
+
 def _str_tables(tables):
     '''
     Returns a readable string description of tables that is also valid python

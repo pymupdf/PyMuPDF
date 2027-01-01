@@ -76,10 +76,12 @@ import inspect
 import itertools
 import string
 import html
+from collections import Counter
 from collections.abc import Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass
 from operator import itemgetter
+from unicodedata import bidirectional, normalize
 import weakref
 import pymupdf
 from pymupdf import mupdf
@@ -1801,6 +1803,7 @@ class Table:
 
     def extract(self, **kwargs) -> list:
         chars = self._chars if self._chars is not None else CHARS
+        default_extraction = not kwargs
         table_arr = []
 
         def char_in_bbox(char, bbox) -> bool:
@@ -1830,6 +1833,21 @@ class Table:
                             kwargs["layout_width"] = cell[2] - cell[0]
                             kwargs["layout_height"] = cell[3] - cell[1]
                         cell_text = extract_text(cell_chars, **kwargs)
+                        # Coordinate sorting can reverse RTL text. Reuse MuPDF's
+                        # logical order when both paths selected the same text.
+                        if default_extraction and self.textpage is not None and any(
+                            bidirectional(ch) in ("R", "AL") for ch in cell_text
+                        ):
+                            logical_text = "".join(
+                                normalize("NFKC", ch)
+                                if "\ufb50" <= ch <= "\ufdff" or "\ufe70" <= ch <= "\ufeff"
+                                else ch
+                                for ch in self.textpage.extractTextbox(cell)
+                            )
+                            if Counter("".join(normalize("NFKC", logical_text).split())) == Counter(
+                                "".join(normalize("NFKC", cell_text).split())
+                            ):
+                                cell_text = logical_text
                     else:
                         cell_text = ""
                 arr.append(cell_text)
