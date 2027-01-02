@@ -319,6 +319,18 @@ def test_quad():
     assert failed
 
 
+def test_quad_collinear_corners():
+    q = pymupdf.Rect(0, 0, 2, 3).quad * pymupdf.Matrix(1, 1, 1, 1, 0, 0)
+    assert q.is_empty
+    assert not q
+    assert abs(q) == 0
+
+    # Three collinear corners still leave a triangle if the fourth is off the line.
+    q.lr = pymupdf.Point(5, 6)
+    assert not q.is_empty
+    assert not pymupdf.Quad((0, 0), (0, 0), (0, 1), (1, 1)).is_empty
+
+
 def test_pageboxes():
     """Tests concerning ArtBox, TrimBox, BleedBox."""
     doc = pymupdf.open()
