@@ -41,3 +41,18 @@ def test_4050():
                 'length': 6,
                 }
             
+
+
+def test_embedded_non_ascii_names():
+    name = "Übersicht März.txt"
+    doc = pymupdf.open()
+    page = doc.new_page()
+    doc.embfile_add(name, b"abc", filename=name, ufilename=name)
+    assert doc.embfile_names() == [name]
+    info = doc.embfile_info(name)
+    assert info["name"] == name
+    assert info["filename"] == name
+    assert info["ufilename"] == name
+    assert doc.embfile_get(name) == b"abc"
+    annot = page.add_file_annot((50, 50), b"abc", name)
+    assert annot.file_info["filename"] == name
