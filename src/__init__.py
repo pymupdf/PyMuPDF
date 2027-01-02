@@ -14037,7 +14037,9 @@ class Page:
         if self.rotation % 360 == 0:
             val = Matrix(val)
         else:
-            val = Matrix(1, 0, 0, -1, 0, self.cropbox.height)
+            # Same matrix as without rotation: the page may not start at (0, 0).
+            x0, y0 = self.cropbox.tl
+            val = Matrix(1, 0, 0, -1, 0 - x0, self.mediabox.y1 - y0)
         return val
 
     @property

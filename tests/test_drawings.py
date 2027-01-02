@@ -298,3 +298,26 @@ def test_cdrawings_callback_exception():
     assert cp.returncode == 0
     assert 'calling cdrawings callback function/method failed!\n' in cp.stdout
     assert 'returned' in cp.stdout
+
+
+def test_5396():
+    """Drawings must land in the given rectangle on rotated pages which do not start at (0, 0)."""
+    rect = pymupdf.Rect(60, 260, 110, 360)
+    for mediabox, cropbox in (
+            ((0, 100, 400, 700), None),
+            ((30, 100, 430, 700), None),
+            ((0, 0, 400, 600), (20, 40, 380, 500)),
+            ):
+        matrices = set()
+        for rotation in 0, 90, 180, 270:
+            with pymupdf.open() as doc:
+                page = doc.new_page()
+                page.set_mediabox(mediabox)
+                if cropbox:
+                    page.set_cropbox(cropbox)
+                page.set_rotation(rotation)
+                page = doc.reload_page(page)
+                page.draw_rect(rect)
+                assert page.get_drawings()[0]["rect"] == rect, f"{mediabox=} {cropbox=} {rotation=}"
+                matrices.add(tuple(page.transformation_matrix))
+        assert len(matrices) == 1
